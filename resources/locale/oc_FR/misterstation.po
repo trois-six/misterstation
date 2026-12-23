@@ -1059,6 +1059,9 @@ msgstr "MOSTRAR LAS INFO DEL JÒC"
 msgid "left"
 msgstr "ESQUÈRRA"
 
+msgid "CONNECTED"
+msgstr "CONNECTAT"
+
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "CAP DE RET WIFI PAS TROBAT"
 
@@ -1172,9 +1175,6 @@ msgstr "DECORACIONS"
 
 msgid "COLORIZATION"
 msgstr "COLORIZACION"
-
-msgid "CONNECTED"
-msgstr "CONNECTAT"
 
 msgid "NOT CONNECTED"
 msgstr "PAS CONNECTAT"

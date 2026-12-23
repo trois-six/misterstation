@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T05:45:55Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -36,6 +36,8 @@ sources:
   - { id: b43-keyboardlayout, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiKeyboardLayout.cpp, title: "Batocera 43.1 GuiKeyboardLayout.cpp (key picker)" }
   - { id: b43-filedata-keys, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (getKeyboardMappingFilePath, hasKeyboardMapping, p2k files)" }
   - { id: b43-guiwifi, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiWifi.cpp, title: "Batocera 43.1 GuiWifi.cpp" }
+  - { id: bato-menu-703, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp at 703116c6 (openWifiNetworks, useWifiNetwork)" }
+  - { id: bato-wifi-script, resource: https://github.com/batocera-linux/batocera.linux/blob/master/package/batocera/core/batocera-scripts/scripts/batocera-wifi, title: "batocera-wifi" }
   - { id: b43-threadedbt, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/ThreadedBluetooth.cpp, title: "Batocera 43.1 ThreadedBluetooth.cpp" }
   - { id: b43-btpair, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBluetoothPair.cpp, title: "Batocera 43.1 GuiBluetoothPair.cpp" }
   - { id: b43-btdevices, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBluetoothDevices.cpp, title: "Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp" }
@@ -335,7 +337,7 @@ the MiSTer menus, unchanged.
 | USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
 | GAME COLLECTION SETTINGS | Batocera 43.1's: COLLECTIONS TO DISPLAY, CREATE CUSTOM COLLECTION, OPTIONS (with START ON SYSTEM and START ON GAMELIST), see the [collections notes](app-collections.md), "Batocera 43.1's menu"[^app-collections] |
 | SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
-| NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9; not in Batocera, air-gap rule: the three at once, on a thread of their own, the row showing `...` until they answer; Batocera pings them in turn while it builds the menu, which blocked the UI up to 6 s with a link but no uplink, and cost six process starts even when they failed at once; now the menu opens at once and the status comes within 2 s), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
+| NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9; not in Batocera, air-gap rule: the three at once, on a thread of their own, the row showing `...` until they answer; Batocera pings them in turn while it builds the menu, which blocked the UI up to 6 s with a link but no uplink, and cost six process starts even when they failed at once; now the menu opens at once and the status comes within 2 s), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY (or [WI-FI NETWORKS](#bluetooth-wi-fi-networks-hotkeys-and-keyboard-to-pads)), WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
 | SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
 | UPDATES & DOWNLOADS | DOWNLOADS (CONTENT DOWNLOADER with `batocera-store`, THEMES, THE BEZEL PROJECT with `batocera-es-thebezelproject`, each after the network check), SOFTWARE UPDATES with `batocera-upgrade` (CHECK FOR UPDATES `updates.enabled`, `1` when `batocera.conf` has no line, the automatic check of the [updater notes](mister-system-update.md) running `batocera-config canupdate` 30 s after the start then every 24 h, UPDATE TYPE `updates.type` stable / butterfly, saved at once, START UPDATE or APPLY UPDATE) |
 | SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight` and SHOW OVERLAY WHEN BRIGHTNESS CHANGES, BATTERY CHARGING with `batocera-battery-charge`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
@@ -962,6 +964,30 @@ Bluetooth and Wi-Fi screens).
   opening it with no network known or the NO WI-FI NETWORKS FOUND row;
   INPUT MANUALLY opens the text popup (the on-screen keyboard with
   `UseOSK`).
+* **WI-FI NETWORKS** (after 43.1[^bato-menu-703], with upstream's
+  c690c327; `gui_menu/batocera/wifi_networks.rs`) takes the place of WIFI
+  SSID and WIFI KEY where the installed `batocera-wifi` keeps several
+  networks: the script has the commands `connected`, `configure` and
+  `connect`[^bato-wifi-script]. Batocera's ES does not look, it is built
+  for the script it ships with; here `/usr/bin/batocera-wifi` is read
+  when NETWORK SETTINGS or the picker opens, and 43.1's script keeps
+  43.1's rows.
+  * The networks of `batocera.conf` (`wifi.ssid` / `wifi.key`, then
+    `wifi2.*`, `wifi3.*`...), the connected one marked; ADD A WI-FI
+    NETWORK, connected as soon as its menu closes; a network's menu with
+    its name and key, USE and FORGET (asked first, the others are
+    renumbered). Once a new network answered, the list is made again
+    before the result is said, so that it shows it connected (c690c327).
+  * Closing NETWORK SETTINGS runs `batocera-wifi enable` after a change
+    of country, `configure` after a change of networks.
+  * The picker marks the connected network; picking it says ALREADY
+    CONNECTED.
+  * Off the UI thread, where Batocera waits on it: `connected` (the list
+    shows, then the mark), `configure`, and `enable` on closing (behind
+    PLEASE WAIT). ENABLE WIFI itself still waits for its script, as on
+    43.1. The keys are never logged.
+  * Written from the sources, not tried with a `batocera-wifi` that has
+    these commands (the cabinet runs 43.1).
 * **BLUETOOTH**, with Bluetooth on (`controllers.bluetooth.enabled`, the
   entries appear when the menu reopens after ENABLE BLUETOOTH):
   * PAIR BLUETOOTH PADS AUTOMATICALLY (`ThreadedBluetooth`[^b43-threadedbt]):
@@ -1157,6 +1183,8 @@ On the cabinet, without formatting anything:
 [^b43-keyboardlayout]: Batocera 43.1 GuiKeyboardLayout.cpp (key picker)
 [^b43-filedata-keys]: Batocera 43.1 FileData.cpp (getKeyboardMappingFilePath, hasKeyboardMapping, p2k files)
 [^b43-guiwifi]: Batocera 43.1 GuiWifi.cpp
+[^bato-menu-703]: Batocera GuiMenu.cpp at 703116c6 (openWifiNetworks, useWifiNetwork)
+[^bato-wifi-script]: batocera-wifi
 [^b43-threadedbt]: Batocera 43.1 ThreadedBluetooth.cpp
 [^b43-btpair]: Batocera 43.1 GuiBluetoothPair.cpp
 [^b43-btdevices]: Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp

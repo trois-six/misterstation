@@ -3594,10 +3594,16 @@ msgstr ""
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr ""
 
+msgid "CONNECTED"
+msgstr ""
+
 msgid "INPUT MANUALLY"
 msgstr ""
 
 msgid "NO WI-FI NETWORKS FOUND"
+msgstr ""
+
+msgid "ALREADY CONNECTED"
 msgstr ""
 
 msgid "SEARCHING WI-FI NETWORKS"
@@ -4354,9 +4360,6 @@ msgstr ""
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr ""
 
-msgid "CONNECTED"
-msgstr ""
-
 msgid "NOT CONNECTED"
 msgstr ""
 
@@ -4372,19 +4375,22 @@ msgstr ""
 msgid "ENABLE WIFI"
 msgstr ""
 
+msgid "WI-FI NETWORKS"
+msgstr ""
+
 msgid "WIFI SSID"
 msgstr ""
 
 msgid "WIFI KEY"
 msgstr ""
 
-msgid "WIFI COUNTRY"
-msgstr ""
-
 msgid "WIFI ENABLED"
 msgstr ""
 
 msgid "WIFI CONFIGURATION ERROR"
+msgstr ""
+
+msgid "WIFI COUNTRY"
 msgstr ""
 
 msgid "DECORATION SET"
@@ -4656,6 +4662,21 @@ msgid "UPDATE IS READY"
 msgstr ""
 
 msgid "REBOOT TO APPLY"
+msgstr ""
+
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr ""
+
+msgid "ADD A WI-FI NETWORK"
+msgstr ""
+
+msgid "USE"
+msgstr ""
+
+msgid "use"
+msgstr ""
+
+msgid "forget"
 msgstr ""
 
 msgid "GAME ARTWORK DATABASES"
@@ -6390,9 +6411,6 @@ msgstr ""
 msgid "ENABLE WI-FI"
 msgstr ""
 
-msgid "WI-FI NETWORKS"
-msgstr ""
-
 msgid "WI-FI COUNTRY"
 msgstr ""
 
@@ -7792,6 +7810,17 @@ msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr ""
 
 msgid "Local files"
+msgstr ""
+
+msgid ""
+"THE WEB PAGE IS NOT OPEN TO THE NETWORK.\n"
+"TURN ON ENABLE WEB API AND ENABLE PUBLIC WEB API ACCESS, THEN CLOSE THIS MENU TO APPLY."
+msgstr ""
+
+msgid "THE PAGE ASKS FOR THE WEB API TOKEN"
+msgstr ""
+
+msgid "WEB PAGE ADDRESS"
 msgstr ""
 
 msgid "ENABLE WEB API"

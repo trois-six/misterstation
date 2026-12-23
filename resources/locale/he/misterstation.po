@@ -1567,6 +1567,9 @@ msgstr "שמאל"
 msgid "USE CUSTOM VIDEOS"
 msgstr "שימוש בסרטון בבחירה אישית"
 
+msgid "CONNECTED"
+msgstr "מחובר"
+
 msgid "INPUT MANUALLY"
 msgstr "הזן ידנית"
 
@@ -1826,9 +1829,6 @@ msgstr "רזולוציה פנימית"
 
 msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
 msgstr "מתיחת BEZEL  (למסכים רחבים או 4K)"
-
-msgid "CONNECTED"
-msgstr "מחובר"
 
 msgid "NOT CONNECTED"
 msgstr "לא מחובר"

@@ -21,6 +21,7 @@
 //! GET  /runningGame/achievements     its achievements, the earned ones first
 //! GET  /runningGame/achievements/summary  "40% (4 of 10)" (text)
 //! GET  /music, POST /music/...        the menu music (see `http_music`)
+//! GET  /web/..., POST /web/...       what the web page needs besides (see `http_web`)
 //! GET  /isIdle                       [ true ] (200) or [ false ] (201)
 //! GET  /systems                      every system
 //! GET  /systems/{s}                  one system (?localpaths=true)
@@ -112,6 +113,11 @@ pub fn handler(ui: UiThread, cfg: ApiConfig) -> Handler {
 }
 
 // Access ---------------------------------------------------------------------
+
+/// The header value forgetting the token's cookie.
+pub(super) fn expired_cookie() -> String {
+    format!("{TOKEN_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+}
 
 /// How a request may be served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -416,7 +422,7 @@ pub(super) fn text_body(ex: &mut Exchange<'_>, max: usize) -> Option<String> {
     }
 }
 
-fn forbidden_destructive(ex: &mut Exchange<'_>) {
+pub(super) fn forbidden_destructive(ex: &mut Exchange<'_>) {
     html(ex, 403, forbidden_destructive_text());
 }
 
@@ -442,6 +448,67 @@ fn resource(ex: &mut Exchange<'_>, path: &str) {
     let mime = mime_type(&real);
     let _ = ex.respond_file(&real, mime);
 }
+
+/// What the web page may load.
+const PAGE_POLICY: &str = "default-src 'self'; object-src 'none'; base-uri 'none'; \
+    form-action 'self'; frame-ancestors 'none'";
+
+/// Whether a browser opens the web page (not a script, nor a picture of
+/// the page).
+fn opens_the_page(req: &Request) -> bool {
+    req.method == "GET"
+        && matches!(req.path.as_str(), "/" | "/index.html")
+        && req
+            .header("accept")
+            .is_some_and(|types| types.contains("text/html"))
+}
+
+/// The page asking for the token, in place of the bare `401`: the same
+/// request with `token=` sets the cookie. (Without scripts the form does
+/// it, the token staying in the browser's history.)
+const SIGN_IN: &str = r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>MiSTerStation</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 16px; box-sizing: border-box; background: #15181d; color: #eceff3; font: 16px/1.45 system-ui, sans-serif; }
+form { display: grid; gap: 12px; max-width: 24rem; }
+h1 { margin: 0; font-size: 1.5rem; }
+p { margin: 0; color: #a4aebb; }
+label { display: grid; gap: 4px; }
+input, button { font: inherit; min-height: 44px; padding: 8px 12px; border-radius: 6px; border: 1px solid #3a434f; background: #1f242c; color: inherit; }
+button { background: #f2b441; color: #1d1503; font-weight: 600; cursor: pointer; }
+#wrong { color: #ff8f7a; }
+</style>
+</head>
+<body>
+<form method="get" action="/index.html">
+<h1>MiSTerStation</h1>
+<label>Web API token <input type="password" name="token" required autofocus autocomplete="current-password"></label>
+<p id="wrong" role="alert"></p>
+<button type="submit">Sign in</button>
+<p>The token is in the settings on the TV, under WEB API TOKEN.</p>
+</form>
+<script>
+"use strict";
+document.forms[0].addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const wrong = document.getElementById("wrong");
+  wrong.textContent = "";
+  try {
+    const answer = await fetch("/caps?token=" + encodeURIComponent(e.target.token.value.trim()));
+    if (answer.ok) location.reload();
+    else wrong.textContent = "This is not the token.";
+  } catch { wrong.textContent = "MiSTerStation does not answer."; }
+});
+</script>
+</body>
+</html>
+"#;
 
 /// Whether a path relative to the resources stays inside them.
 fn is_safe_relative(path: &str) -> bool {
@@ -476,7 +543,11 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             if status == 401 {
                 ex.add_header("WWW-Authenticate", "Bearer");
             }
-            html(ex, status, text);
+            if status == 401 && opens_the_page(&ex.req) {
+                let _ = ex.respond_text(status, "text/html; charset=utf-8", SIGN_IN);
+            } else {
+                html(ex, status, text);
+            }
             if status == 401 {
                 // one thread serves one request at a time: the token can
                 // only be tried about once a second
@@ -517,6 +588,10 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             if page.starts_with(":/") {
                 html(ex, 200, FALLBACK_INDEX);
             } else {
+                // everything of the page comes from here, and no other
+                // site may show it in a frame
+                ex.add_header("Content-Security-Policy", PAGE_POLICY);
+                ex.add_header("Referrer-Policy", "same-origin");
                 let _ = ex.respond_file(&page, "text/html");
             }
         }
@@ -584,6 +659,9 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             polled(ex, "text/plain", summary.as_deref().unwrap_or(""));
         }
         (_, ["music", rest @ ..]) => super::http_music::handle(ui, stopping, &method, rest, ex),
+        (_, ["web", rest @ ..]) => {
+            super::http_web::handle(ui, destructive, &method, rest, ex);
+        }
         ("GET", ["isIdle"]) => {
             let idle =
                 !super::game_running() && on_ui(ui, stopping, ui_side::is_idle).unwrap_or(false);
@@ -961,7 +1039,7 @@ pub fn file_id(path: &str) -> String {
 }
 
 /// The id as the 16 bytes of the MD5, `None` when it is not one.
-fn parse_id(id: &str) -> Option<[u8; 16]> {
+pub(super) fn parse_id(id: &str) -> Option<[u8; 16]> {
     if id.len() != 32 {
         return None;
     }
@@ -1105,7 +1183,7 @@ fn theme_logo(sys: &SystemDataRef) -> Option<String> {
 }
 
 /// What the routes run on the UI thread.
-mod ui_side {
+pub(super) mod ui_side {
     use std::cell::RefCell;
 
     use super::*;
@@ -1117,11 +1195,11 @@ mod ui_side {
     use crate::core::{input_manager, window};
 
     /// `SystemData::getSystem(name)`.
-    fn find_system(name: &str) -> Option<SystemDataRef> {
+    pub fn find_system(name: &str) -> Option<SystemDataRef> {
         system_data::with_system_vector(|v| v.iter().find(|s| s.get_name() == name).cloned())
     }
 
-    fn find_game(system: &str, id: &str) -> Option<FileDataRef> {
+    pub fn find_game(system: &str, id: &str) -> Option<FileDataRef> {
         find_file_data(&find_system(system)?, id)
     }
 
@@ -1751,4 +1829,4 @@ mod ext {
 use tests::ext;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

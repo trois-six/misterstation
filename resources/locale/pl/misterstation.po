@@ -2581,11 +2581,17 @@ msgstr "UŻYWAJ FILMÓW W PODFOLDERACH KATALOGU NIESTANDARDOWEGO"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ROZSZERZENIA PLIKÓW FILMÓW NIESTANDARDOWYCH"
 
+msgid "CONNECTED"
+msgstr "POŁĄCZONO"
+
 msgid "INPUT MANUALLY"
 msgstr "WPROWADŹ RĘCZNE"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NIE ZNALEZIONO SIECI WIFI"
+
+msgid "ALREADY CONNECTED"
+msgstr "JUŻ POŁĄCZONO"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WYSZUKIWANIE SIECI WIFI"
@@ -3201,9 +3207,6 @@ msgstr "LEWY DOLNY"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ŚCIEŻKA NIESTANDARDOWEGO OBRAZU .PNG"
 
-msgid "CONNECTED"
-msgstr "POŁĄCZONO"
-
 msgid "NOT CONNECTED"
 msgstr "NIE POŁĄCZONO"
 
@@ -3219,20 +3222,23 @@ msgstr "NAZWA HOSTA"
 msgid "ENABLE WIFI"
 msgstr "WŁĄCZ WIFI"
 
+msgid "WI-FI NETWORKS"
+msgstr "SIECI WI-FI"
+
 msgid "WIFI SSID"
 msgstr "WIFI SSID"
 
 msgid "WIFI KEY"
 msgstr "HASŁO WIFI"
 
-msgid "WIFI COUNTRY"
-msgstr "KRAJ WI-FI"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI WŁĄCZONE"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "BŁĄD KONFIGURACJI WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "KRAJ WI-FI"
 
 msgid "DECORATION SET"
 msgstr "ZESTAW DEKORACJI"
@@ -3492,6 +3498,24 @@ msgstr "AKTUALIZACJA JEST GOTOWA"
 msgid "REBOOT TO APPLY"
 msgstr "ZRESTARTUJ ABY ZASTOSOWAĆ"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "NIE MOŻNA POŁĄCZYĆ SIĘ Z '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "DODAJ SIEĆ WI-FI"
+
+msgid "USE"
+msgstr "UŻYJ"
+
+#. Batocera: USE
+msgid "use"
+msgstr "UŻYJ"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ZAPOMNIJ"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Zainstalowane"
@@ -3530,9 +3554,6 @@ msgstr "Pełny"
 
 msgid "ENABLE WI-FI"
 msgstr "WŁĄCZ WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "SIECI WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "KRAJ WI-FI"

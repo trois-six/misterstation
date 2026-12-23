@@ -2568,6 +2568,9 @@ msgstr "GUNAKAN VIDEO DALAM SUBFOLDER DIREKTORI KUSTOM"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EKSTENSI FILE VIDEO KUSTOM"
 
+msgid "CONNECTED"
+msgstr "TERHUBUNG"
+
 msgid "INPUT MANUALLY"
 msgstr "INPUT MANUAL"
 
@@ -3186,9 +3189,6 @@ msgstr "BARAT DAYA"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "LOKASI GAMBAR KUSTOM .PNG"
 
-msgid "CONNECTED"
-msgstr "TERHUBUNG"
-
 msgid "NOT CONNECTED"
 msgstr "TIDAK TERHUBUNG"
 
@@ -3210,14 +3210,14 @@ msgstr "NAMA WIFI"
 msgid "WIFI KEY"
 msgstr "PASSWORD WIFI"
 
-msgid "WIFI COUNTRY"
-msgstr "NEGARA WIFI"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI AKTIF"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "KESALAHAN KONFIGURASI WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "NEGARA WIFI"
 
 msgid "DECORATION SET"
 msgstr "SET DEKORASI"
@@ -3475,6 +3475,10 @@ msgstr "PEMBARUAN SUDAH SIAP"
 
 msgid "REBOOT TO APPLY"
 msgstr "MULAI ULANG UNTUK MENERAPKAN"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "LUPAKAN"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"

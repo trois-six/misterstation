@@ -568,12 +568,11 @@ pub fn entries_of(file: &FileDataRef) -> Vec<(SystemDataRef, FileDataRef)> {
     })
 }
 
-/// A on the entry `folder` of a list: opens the target it names; false for
-/// any other folder.
-pub fn open_target(folder: &FileDataRef) -> bool {
-    let Some(target) = folder.get_path().strip_prefix(TARGET_PREFIX) else {
-        return false;
-    };
+/// What the entry `folder` of a list opens: the system, and the folder in
+/// it (`None`: its top). `None` for any other folder, `Some(None)` when the
+/// target is gone.
+pub fn target_of(folder: &FileData) -> Option<Option<(SystemDataRef, Option<FileDataRef>)>> {
+    let target = folder.get_path().strip_prefix(TARGET_PREFIX)?;
     let target = target.replace(SLASH, "/");
     let (kind, rest) = target.split_once('/').unwrap_or((&target, ""));
     let (name, inner) = match kind {
@@ -581,13 +580,21 @@ pub fn open_target(folder: &FileDataRef) -> bool {
         "library" => rest.split_at(rest.find('/').unwrap_or(rest.len())),
         _ => ("", ""),
     };
-    let found = system_named(name).and_then(|system| {
+    Some(system_named(name).and_then(|system| {
         if inner.is_empty() {
             return Some((system, None));
         }
         let folder = gamelist::find_file(&system, inner)?;
         Some((system, Some(folder)))
-    });
+    }))
+}
+
+/// A on the entry `folder` of a list: opens the target it names; false for
+/// any other folder.
+pub fn open_target(folder: &FileDataRef) -> bool {
+    let Some(found) = target_of(folder) else {
+        return false;
+    };
     let Some((system, inner)) = found else {
         window::defer(|| {
             window::push_gui(gui_component::make(GuiMsgBox::new(tr(
@@ -700,6 +707,43 @@ pub fn free_folder_name(wanted: &str, parent: &Folder) -> String {
             .filter_map(Item::as_folder)
             .any(|f| f.name == name)
     })
+}
+
+/// Whether an organisation made elsewhere (the web page) can be saved as
+/// it is: names [`free_system_name`] would have given, folders within
+/// [`MAX_DEPTH`], a name used once in its place.
+#[must_use]
+pub fn is_valid(home: &Home) -> bool {
+    fn valid(folder: &Folder, depth: usize) -> bool {
+        let names: Vec<&str> = folder
+            .items
+            .iter()
+            .filter_map(Item::as_folder)
+            .map(|f| f.name.as_str())
+            .collect();
+        depth <= MAX_DEPTH
+            && !folder.name.is_empty()
+            && clean_name(&folder.name) == folder.name
+            && all_differ(&names)
+            && folder
+                .items
+                .iter()
+                .filter_map(Item::as_folder)
+                .all(|f| valid(f, depth + 1))
+    }
+    fn all_differ(names: &[&str]) -> bool {
+        names
+            .iter()
+            .enumerate()
+            .all(|(i, n)| !names[..i].contains(n))
+    }
+    let names: Vec<&str> = home.folders.iter().map(|f| f.name.as_str()).collect();
+    all_differ(&names)
+        && home.folders.iter().all(|f| valid(f, 1))
+        // (a system or a collection already has the name)
+        && names
+            .iter()
+            .all(|n| system_named(n).is_none_or(|s| s.is_personal_home()))
 }
 
 fn clean_name(wanted: &str) -> String {

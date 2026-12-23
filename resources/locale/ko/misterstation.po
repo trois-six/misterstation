@@ -2987,6 +2987,9 @@ msgstr "커스텀 디렉터리의 하위 폴더에 있는 비디오 사용"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "커스텀 비디오 파일 확장자"
 
+msgid "CONNECTED"
+msgstr "연결됨"
+
 msgid "INPUT MANUALLY"
 msgstr "수동 입력"
 
@@ -3617,9 +3620,6 @@ msgstr "↙"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "커스텀 .PNG 이미지 경로"
 
-msgid "CONNECTED"
-msgstr "연결됨"
-
 msgid "NOT CONNECTED"
 msgstr "연결되지 않음"
 
@@ -3635,20 +3635,23 @@ msgstr "호스트 이름"
 msgid "ENABLE WIFI"
 msgstr "WIFI 활성화"
 
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 네트워크"
+
 msgid "WIFI SSID"
 msgstr "WIFI SSID"
 
 msgid "WIFI KEY"
 msgstr "WIFI 비밀번호"
 
-msgid "WIFI COUNTRY"
-msgstr "WIFI 국가"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI 활성화됨"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI 구성 오류"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI 국가"
 
 msgid "DECORATION SET"
 msgstr "꾸미기 설정"
@@ -3900,6 +3903,10 @@ msgstr "업데이트 준비됨"
 
 msgid "REBOOT TO APPLY"
 msgstr "적용하려면 재부팅"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "제거"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5350,9 +5357,6 @@ msgstr "WI-FI 어댑터"
 
 msgid "ENABLE WI-FI"
 msgstr "WI-FI 활성화"
-
-msgid "WI-FI NETWORKS"
-msgstr "WI-FI 네트워크"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI 국가"

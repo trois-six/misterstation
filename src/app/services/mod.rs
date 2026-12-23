@@ -17,6 +17,7 @@
 //! * [`http_server`]: the HTTP/1.1 server, one thread while on.
 //! * [`http_api`]: the routes (`HttpServerThread` + `HttpApi`).
 //! * [`http_music`]: the `/music` routes.
+//! * [`http_web`]: the `/web` routes of the web page.
 //! * [`running_game`]: the running game's save states and achievements.
 //! * [`json`]: the JSON writer.
 //! * [`menu`]: the OTHER SETTINGS rows.
@@ -39,6 +40,7 @@
 pub mod http_api;
 pub mod http_music;
 pub mod http_server;
+pub mod http_web;
 pub mod json;
 pub mod menu;
 pub mod running_game;
@@ -187,6 +189,12 @@ pub fn stop() {
         server.stop();
         *lock_running() = None;
     }
+}
+
+/// Whether the server runs and is open to the network.
+#[must_use]
+pub fn is_public() -> bool {
+    SERVER.with_borrow(|s| s.as_ref().is_some_and(|(_, c)| c.public))
 }
 
 /// Whether the server runs.

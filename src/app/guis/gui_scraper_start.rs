@@ -127,7 +127,7 @@ struct State {
 }
 
 /// A game the filters keep, and the media paths its media filter checks.
-struct Candidate {
+pub(crate) struct Candidate {
     system: SystemDataRef,
     game: FileDataRef,
 }
@@ -196,24 +196,7 @@ impl State {
         let systems = self.systems.borrow().get_selected_objects();
         let media_filter = self.filters.borrow().get_selected();
         let days = self.date_filters.borrow().get_selected();
-        let (candidates, checks) = get_candidates(&systems, scraper.name, days, media_filter);
-
-        // mOverwriteMedias: the "missing any media" games keep theirs
-        let overwrite_medias = media_filter != FILTER_MISSING_ANY_MEDIA;
-        let keys = scraper.wanted_media();
-        let folders: Vec<String> = systems
-            .iter()
-            .flat_map(|s| {
-                // (game drives: every storage folder of the system)
-                s.get_system_env_data()
-                    .storage_roots()
-                    .iter()
-                    .flat_map(|root| {
-                        ["images", "videos", "manuals", "magazines"].map(|f| format!("{root}/{f}"))
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let (candidates, selection) = prepare(&systems, scraper, days, media_filter);
 
         let close = self.close.clone();
         let callback = Box::new(move |selected: Vec<usize>| {
@@ -223,28 +206,14 @@ impl State {
                 ))));
                 return;
             }
-            let searches = selected
-                .into_iter()
-                .map(|i| ScrapeSearch {
-                    params: ScraperSearchParams {
-                        system: candidates[i].system.clone(),
-                        game: candidates[i].game.clone(),
-                        name_override: String::new(),
-                        is_manual_scrape: false,
-                    },
-                    overwrite_medias,
-                })
-                .collect();
-            threaded_scraper::start(searches);
+            start_selected(&candidates, selected, media_filter);
             // delete this
             close();
         });
 
         window::push_gui(gui_component::make(GuiLoading::new(
             tr("PLEASE WAIT"),
-            move |handler: &dyn GuiLoadingHandler| {
-                select_by_media(&keys, &folders, media_filter, &checks, handler)
-            },
+            move |handler: &dyn GuiLoadingHandler| selection.run(handler),
             Some(callback),
         )));
     }
@@ -252,6 +221,93 @@ impl State {
 
 /// The media paths of a game the media filter checks, by metadata key.
 type MediaPaths = Vec<(&'static str, String)>;
+
+/// The media filter of a run, to apply off the UI thread.
+pub(crate) struct Selection {
+    keys: Vec<&'static str>,
+    folders: Vec<String>,
+    media_filter: i32,
+    checks: Vec<MediaPaths>,
+}
+
+impl Selection {
+    /// The candidates to scrape, by index (reads the media folders).
+    pub(crate) fn run(&self, handler: &dyn GuiLoadingHandler) -> Vec<usize> {
+        select_by_media(
+            &self.keys,
+            &self.folders,
+            self.media_filter,
+            &self.checks,
+            handler,
+        )
+    }
+}
+
+/// The games of `systems` a run may scrape, and the filter choosing among
+/// them.
+pub(crate) fn prepare(
+    systems: &[SystemDataRef],
+    scraper: &Scraper,
+    days: i64,
+    media_filter: i32,
+) -> (Vec<Candidate>, Selection) {
+    let (candidates, checks) = get_candidates(systems, scraper.name, days, media_filter);
+    let folders = systems
+        .iter()
+        .flat_map(|s| {
+            // (game drives: every storage folder of the system)
+            s.get_system_env_data()
+                .storage_roots()
+                .iter()
+                .flat_map(|root| {
+                    ["images", "videos", "manuals", "magazines"].map(|f| format!("{root}/{f}"))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let selection = Selection {
+        keys: scraper.wanted_media(),
+        folders,
+        media_filter,
+        checks,
+    };
+    (candidates, selection)
+}
+
+/// [`prepare`] for one game, whatever media it has.
+pub(crate) fn prepare_game(game: &FileDataRef, scraper: &Scraper) -> (Vec<Candidate>, Selection) {
+    let game = game.get_source_file_data();
+    let selection = Selection {
+        keys: scraper.wanted_media(),
+        folders: Vec::new(),
+        media_filter: FILTER_ALL,
+        checks: vec![MediaPaths::new()],
+    };
+    let candidate = Candidate {
+        system: game.get_system(),
+        game,
+    };
+    (vec![candidate], selection)
+}
+
+/// Scrapes the `selected` candidates in the background.
+pub(crate) fn start_selected(candidates: &[Candidate], selected: Vec<usize>, media_filter: i32) {
+    // mOverwriteMedias: the "missing any media" games keep theirs
+    let overwrite_medias = media_filter != FILTER_MISSING_ANY_MEDIA;
+    let searches = selected
+        .into_iter()
+        .map(|i| ScrapeSearch {
+            params: ScraperSearchParams {
+                system: candidates[i].system.clone(),
+                game: candidates[i].game.clone(),
+                name_override: String::new(),
+                is_manual_scrape: false,
+            },
+            overwrite_medias,
+        })
+        .collect();
+    threaded_scraper::start(searches);
+}
 
 /// The games of `systems` the date filter keeps (`days` 0: all), with
 /// the paths of their media for the media filter (copied: the media

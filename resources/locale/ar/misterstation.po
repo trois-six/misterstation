@@ -2576,11 +2576,17 @@ msgstr "استعمال الفيديوهات الموجودة بالمجلدات 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "امتدادات ملف الفيديو المخصصة"
 
+msgid "CONNECTED"
+msgstr "متصل"
+
 msgid "INPUT MANUALLY"
 msgstr "الإدخال اليدوي"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "لم يتم العثور على شبكة وايفاي"
+
+msgid "ALREADY CONNECTED"
+msgstr "متصل بالفعل"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "جارِ البحث عن شبكة WIFI"
@@ -3190,9 +3196,6 @@ msgstr "جنوب غرب"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "مسار صورة PNG مخصص"
 
-msgid "CONNECTED"
-msgstr "متصل"
-
 msgid "NOT CONNECTED"
 msgstr "غير متصل"
 
@@ -3207,6 +3210,9 @@ msgstr "اسم المضيف"
 
 msgid "ENABLE WIFI"
 msgstr "تفعيل الوايفاي"
+
+msgid "WI-FI NETWORKS"
+msgstr "شبكات الواي فاي"
 
 msgid "WIFI SSID"
 msgstr "اسم الشبكة"
@@ -3474,6 +3480,24 @@ msgstr "التحديث جاهز"
 msgid "REBOOT TO APPLY"
 msgstr "أعد التشغيل للتطبيق"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "غير قادر على الاتصال بـ '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "أضف شبكة واي فاي"
+
+msgid "USE"
+msgstr "استخدم"
+
+#. Batocera: USE
+msgid "use"
+msgstr "استخدم"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "نسيان"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "المثبتة"
@@ -3512,9 +3536,6 @@ msgstr "كامل"
 
 msgid "ENABLE WI-FI"
 msgstr "تفعيل الواي فاي"
-
-msgid "WI-FI NETWORKS"
-msgstr "شبكات الواي فاي"
 
 msgid "WI-FI COUNTRY"
 msgstr "دولة الواي فاي"

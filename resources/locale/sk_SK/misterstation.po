@@ -2554,6 +2554,9 @@ msgstr "Použiť videá v podpriečinkoch aktuálneho adresára"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "Vlastné prípony súborov videa"
 
+msgid "CONNECTED"
+msgstr "Pripojené"
+
 msgid "INPUT MANUALLY"
 msgstr "Zadať ručne"
 
@@ -3153,9 +3156,6 @@ msgstr "Juhozápad"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "Vlastná cesta k .png obrázku"
 
-msgid "CONNECTED"
-msgstr "Pripojené"
-
 msgid "NOT CONNECTED"
 msgstr "Nepripojené"
 
@@ -3177,14 +3177,14 @@ msgstr "Názov siete"
 msgid "WIFI KEY"
 msgstr "Wi-Fi heslo"
 
-msgid "WIFI COUNTRY"
-msgstr "Krajina WIFI"
-
 msgid "WIFI ENABLED"
 msgstr "Wi-Fi povolené"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "Chyba konfigurácie Wi-Fi"
+
+msgid "WIFI COUNTRY"
+msgstr "Krajina WIFI"
 
 msgid "DECORATION SET"
 msgstr "Sada dekorácií"
@@ -3437,6 +3437,10 @@ msgstr "Aktualizácia je pripradená"
 
 msgid "REBOOT TO APPLY"
 msgstr "Reštartujte na použitie"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "Zabudnúť"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"

@@ -461,6 +461,9 @@ msgstr "KONSOLLER"
 msgid "left"
 msgstr "VENSTRE"
 
+msgid "CONNECTED"
+msgstr "TILKOBLET"
+
 msgid "NETWORK SETTINGS"
 msgstr "NETTVERKSINSTILLINGER"
 
@@ -484,9 +487,6 @@ msgstr "AUTO LAGRE/LASTE"
 
 msgid "SHADER SET"
 msgstr "SKYGGELEGGER SETT"
-
-msgid "CONNECTED"
-msgstr "TILKOBLET"
 
 msgid "NOT CONNECTED"
 msgstr "FRAKOBLET"

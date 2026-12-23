@@ -3001,6 +3001,9 @@ msgstr "USA VIDEO NELLA SOTTOCARTELLA DELLA DIRECTORY PERSON."
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ESTENSIONI FILE VIDEO PERSONALIZZATE"
 
+msgid "CONNECTED"
+msgstr "CONNESSO"
+
 msgid "INPUT MANUALLY"
 msgstr "INSERISCI MANUALMENTE"
 
@@ -3634,9 +3637,6 @@ msgstr "SUD OVEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "PERCORSO IMMAGINE PERSONALIZZATA"
 
-msgid "CONNECTED"
-msgstr "CONNESSO"
-
 msgid "NOT CONNECTED"
 msgstr "NON CONNESSO"
 
@@ -3651,6 +3651,9 @@ msgstr "NOME HOST"
 
 msgid "ENABLE WIFI"
 msgstr "ATTIVA WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "RETI WI-FI"
 
 msgid "WIFI SSID"
 msgstr "SSID WIFI"
@@ -3920,6 +3923,10 @@ msgstr "AGGIORNAMENTO PRONTO"
 
 msgid "REBOOT TO APPLY"
 msgstr "RIAVVIA PER APPLICARE"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "DIMENTICA"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5376,9 +5383,6 @@ msgstr "ADATTATORE WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ATTIVA WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "RETI WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAESE WI-FI"

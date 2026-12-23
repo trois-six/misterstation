@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep, an implementation order in parallel waves and each feature's port status (audit of 2026-11-29)."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T05:45:55Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -810,7 +810,7 @@ a hint for that research, not a design.
 | Y3 | INTERNET STATUS (ping of public resolvers) | `ping` | native socket | S | **partial**: MiSTer shows NETWORK STATUS from addresses and the default route, no internet check (documented deviation); Batocera installation pings 8.8.8.8, 1.1.1.1, 9.9.9.9 |
 | Y4 | HOSTNAME | `SC:system.hostname` | `/etc/hostname` persistence to check | S | **untested on hardware**: MiSTer HOSTNAME writer (hostname, hosts, /media/fat/linux copies) never tried on a DE10-Nano |
 | Y5 | ENABLE WI-FI with SSID, key and country | `batocera-wifi enable/disable` | wpa_supplicant config | S | **untested on hardware**: MiSTer ENABLE WI-FI and WI-FI COUNTRY over wpa_supplicant's control socket tested against a fake daemon only |
-| Y6 | Wi-Fi network list (scan, connected mark, refresh, manual entry, several saved networks) | `batocera-wifi scanlist/list/connected` | wpa_supplicant control socket | S | **untested on hardware**: MiSTer WI-FI NETWORKS (live scan, saved networks, hidden network) tested against hostap replies written from sources, not recorded on a device |
+| Y6 | Wi-Fi network list (scan, connected mark, refresh, manual entry, several saved networks) | `batocera-wifi scanlist/list/connected` | wpa_supplicant control socket | S | **untested on hardware**: MiSTer WI-FI NETWORKS (live scan, saved networks, hidden network) tested against hostap replies written from sources, not recorded on a device; on a Batocera installation, several saved networks where `batocera-wifi` keeps them (after 43.1), tested against a fake script |
 | Y7 | Plane mode (all radios off) | `batocera-planemode` | rfkill | S | **partial**: Batocera installation only (batocera-planemode in QUICK ACCESS); no plane mode on MiSTer (rfkill) |
 | Y8 | ENABLE BLUETOOTH | `batocera-bluetooth enable/disable` | BlueZ | S | **untested on hardware**: MiSTer ENABLE BLUETOOTH (BlueZ SetPowered over the in-tree D-Bus client) never tried on a DE10-Nano |
 | Y9 | PAIR BLUETOOTH PADS AUTOMATICALLY (scan + trust inputs, progress card) | `batocera-bluetooth trust input` | BlueZ D-Bus or MiSTer's pairing script | S | **untested on hardware**: MiSTer automatic pairing (Main's btpair after bt_reset_before_pair) never tried with real pads |

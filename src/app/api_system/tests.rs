@@ -134,6 +134,34 @@ fn values_are_quoted_for_the_shell() {
 }
 
 /// Batocera bug fixed: the Wi-Fi key is not logged.
+/// 43.1's `batocera-wifi` keeps one network; the later one, several.
+#[test]
+fn saved_wifi_networks() {
+    reset();
+    assert!(!wifi_saves_networks());
+    let one = "case \"${ACTION}\" in\n    \"list\")\n    \"enable\")\n    \"disable\")\n";
+    super::runner::set_text("/usr/bin/batocera-wifi", one);
+    assert!(!wifi_saves_networks());
+    let several = format!("{one}    \"connected\")\n    \"configure\")\n    \"connect\")\n");
+    super::runner::set_text("/usr/bin/batocera-wifi", &several);
+    assert!(wifi_saves_networks());
+
+    assert!(configure_wifi());
+    assert!(connect_wifi("My 'Box'; $(reboot)"));
+    assert_eq!(get_connected_wifi_ssid(), "");
+    set_output("batocera-wifi connected", &["Home net"], 0);
+    assert_eq!(get_connected_wifi_ssid(), "Home net");
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-wifi configure",
+            "batocera-wifi connect 'My '\\''Box'\\''; $(reboot)'",
+            "batocera-wifi connected",
+            "batocera-wifi connected",
+        ]
+    );
+}
+
 #[test]
 fn the_wifi_key_is_not_logged() {
     let (command, logged) = enable_wifi_command("home", "s3cret key", "FR");

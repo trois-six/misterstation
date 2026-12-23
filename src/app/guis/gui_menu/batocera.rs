@@ -45,6 +45,7 @@ mod system;
 
 pub(super) use system::add_brightness_rows;
 mod update;
+mod wifi_networks;
 
 #[cfg(test)]
 mod tests;

@@ -6,32 +6,23 @@
 //! Its thread lives as long as the screen: closing it raises the flag the
 //! thread watches, and nothing waits for it.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::app::guis::gui_qr_code::QrPanel;
 use crate::app::romm::auth::{self, Poll};
 use crate::app::romm::client::Error;
 use crate::app::romm::config::Config;
-use crate::app::romm::qr::QrCode;
-use crate::core::components::menu_theme::menu_theme;
-use crate::core::components::nine_patch_component::NinePatchComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{self, Input, InputConfig};
 use crate::core::locale::tr;
-use crate::core::math::{Transform, Vec2, Vec3};
-use crate::core::renderer;
-use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
+use crate::core::math::Transform;
 use crate::core::window::{self, UiThread};
 
 /// Failures in a row before giving up: Wi-Fi has hiccups.
 const MAX_FAILURES: u32 = 3;
-/// The quiet zone around a QR code, in modules.
-const QUIET: usize = 4;
 
 /// What the thread tells the screen.
 enum Event {
@@ -41,17 +32,10 @@ enum Event {
     Paired,
 }
 
-/// Dark modules in a row of the code: column, row, length.
-type Run = (usize, usize, usize);
-
 /// `class GuiRommPairing`.
 pub struct GuiRommPairing {
     base: GuiComponentBase,
-    background: Rc<RefCell<NinePatchComponent>>,
-    title: Rc<RefCell<TextComponent>>,
-    message: Rc<RefCell<TextComponent>>,
-    /// The runs of dark modules and the side of the code.
-    code: Option<(Vec<Run>, usize)>,
+    panel: QrPanel,
     cancel: Arc<AtomicBool>,
     on_paired: Option<Box<dyn FnOnce()>>,
 }
@@ -60,50 +44,19 @@ impl GuiRommPairing {
     /// Pairs with the server of `config`; `on_paired` runs once it is done
     /// and the screen closed.
     pub fn new(config: Config, on_paired: impl FnOnce() + 'static) -> Self {
-        let theme = menu_theme();
-        let mut frame = NinePatchComponent::new(&theme.frame.path);
-        theme.apply_frame(&mut frame);
-        let text = |text: &str, font, color| {
-            gui_component::make(TextComponent::with_text(
-                text,
-                font,
-                color,
-                Alignment::Center,
-            ))
-        };
+        let mut base = GuiComponentBase::new();
+        let panel = QrPanel::new(
+            &mut base,
+            tr("PAIR WITH ROMM"),
+            tr("CONTACTING THE SERVER..."),
+        );
         let mut gui = Self {
-            base: GuiComponentBase::new(),
-            background: gui_component::make(frame),
-            title: text(tr("PAIR WITH ROMM"), theme.title_font(), theme.title_color),
-            message: text(
-                tr("CONTACTING THE SERVER..."),
-                theme.text_font(),
-                theme.text_color,
-            ),
-            code: None,
+            base,
+            panel,
             cancel: Arc::new(AtomicBool::new(false)),
             on_paired: Some(Box::new(on_paired)),
         };
-        gui.base.add_child(gui.background.clone());
-        gui.base.add_child(gui.title.clone());
-        gui.base.add_child(gui.message.clone());
-        #[allow(clippy::cast_precision_loss)]
-        let screen = Vec2::new(
-            renderer::get_screen_width() as f32,
-            renderer::get_screen_height() as f32,
-        );
-        let part = if screen.x < 640.0 || screen.y < 400.0 {
-            Vec2::new(0.95, 0.95)
-        } else {
-            Vec2::new(0.6, 0.85)
-        };
-        let size = Vec2::new((screen.x * part.x).round(), (screen.y * part.y).round());
-        gui.set_size(size.x, size.y);
-        gui.set_position(
-            ((screen.x - size.x) / 2.0).round(),
-            ((screen.y - size.y) / 2.0).round(),
-            0.0,
-        );
+        QrPanel::place(&mut gui);
 
         let id = gui.base.id();
         let (cancel, ui) = (gui.cancel.clone(), window::ui_thread());
@@ -119,18 +72,17 @@ impl GuiRommPairing {
     fn show(&mut self, event: Event) {
         match event {
             Event::Waiting(url) => {
-                self.code = QrCode::new(&url).map(|c| (c.runs(), c.size));
-                self.message.borrow_mut().set_text(&format!(
+                self.panel.set_code(Some(&url));
+                self.panel.set_message(&format!(
                     "{}\n{url}\n{}",
                     tr("SCAN THE CODE WITH YOUR PHONE, OR OPEN"),
                     tr("WAITING FOR APPROVAL...")
                 ));
             }
             Event::Failed(error) => {
-                self.code = None;
-                self.message
-                    .borrow_mut()
-                    .set_text(&format!("{}\n{error}", tr("PAIRING FAILED")));
+                self.panel.set_code(None);
+                self.panel
+                    .set_message(&format!("{}\n{error}", tr("PAIRING FAILED")));
             }
             Event::Paired => {
                 let id = self.base.id();
@@ -141,19 +93,6 @@ impl GuiRommPairing {
                 }
             }
         }
-    }
-
-    /// The square the code goes in: what the texts leave.
-    fn code_area(&self) -> (f32, f32, f32) {
-        let area = self.base.size();
-        let top = self.title.borrow().get_size().y;
-        let bottom = self.message.borrow().get_position().y;
-        let side = (bottom - top).min(area.x * 0.9).max(0.0);
-        (
-            (area.x - side) / 2.0,
-            top + (bottom - top - side) / 2.0,
-            side,
-        )
     }
 }
 
@@ -229,20 +168,7 @@ impl GuiComponent for GuiRommPairing {
     }
 
     fn on_size_changed(&mut self) {
-        let size = self.base.size();
-        let theme = menu_theme();
-        let title = (theme.title_font().get_height(DEFAULT_LINE_SPACING) * 1.2).round();
-        // four lines
-        let message = (theme.text_font().get_height(DEFAULT_LINE_SPACING) * 4.2).round();
-        self.title.borrow_mut().set_size(size.x, title);
-        {
-            let mut m = self.message.borrow_mut();
-            m.set_position((size.x * 0.04).round(), size.y - message, 0.0);
-            m.set_size((size.x * 0.92).round(), message);
-        }
-        self.background
-            .borrow_mut()
-            .fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+        self.panel.layout(self.base.size());
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -258,35 +184,7 @@ impl GuiComponent for GuiRommPairing {
         }
         let trans = *parent_trans * self.get_transform();
         self.base.render_children(&trans);
-        let Some((runs, modules)) = &self.code else {
-            return;
-        };
-        let (x, y, side) = self.code_area();
-        #[allow(clippy::cast_precision_loss)]
-        let count = (modules + 2 * QUIET) as f32;
-        // whole pixels: a scanner needs even modules
-        let module = (side / count).floor().max(1.0);
-        let full = module * count;
-        let (x, y) = (
-            (x + (side - full) / 2.0).round(),
-            (y + (side - full) / 2.0).round(),
-        );
-        renderer::set_matrix(&trans);
-        renderer::draw_rect(x, y, full, full, 0xFFFF_FFFF, 0xFFFF_FFFF);
-        for &(cx, cy, length) in runs {
-            #[allow(clippy::cast_precision_loss)]
-            let at = |n: usize| (n + QUIET) as f32 * module;
-            #[allow(clippy::cast_precision_loss)]
-            let width = length as f32 * module;
-            renderer::draw_rect(
-                x + at(cx),
-                y + at(cy),
-                width,
-                module,
-                0x0000_00FF,
-                0x0000_00FF,
-            );
-        }
+        self.panel.render_code(self.base.size(), &trans);
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -299,6 +197,7 @@ impl GuiComponent for GuiRommPairing {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::sync::Mutex;
 
     use super::*;

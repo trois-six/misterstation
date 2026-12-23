@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T05:45:55Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -79,7 +79,7 @@ not apply** (why in the next section) or **later wave**.
 | 7772b79f, fe03d096, b7f505c5, 22ceb2b2, 4e55f1f8, d9649ec3; 2f0705c2, 580d8758, e9dc3ceb | `gamesdb.xml` flags; `arcaderoms.xml` MAME 0.280 | S | B | done |
 | 28f84f44 | 48 kHz output, 1024-frame chunks under PipeWire | S | ES-B | does not apply |
 | 8ce4efd7 (unsure) | The default "cartridge" image flashing while a video's image loads | S | B | does not apply |
-| c690c327 (unsure) | Wi-Fi list reloaded after connecting a new network | S | ES-B | does not apply |
+| c690c327 (unsure) | Wi-Fi list reloaded after connecting a new network | S | ES-B | done, with the saved networks submenu ([installation notes](../../porting/batocera-installation.md)) |
 
 ## What did not apply, and why
 
@@ -101,12 +101,10 @@ not apply** (why in the next section) or **later wave**.
   (the default cartridge) while the game's image loaded. MiSTerStation's
   video component leaves its static image's fading on: nothing is drawn
   until the new image is loaded, no flash.
-* **c690c327**: the fix is in Batocera's saved Wi-Fi networks submenu
-  (`openWifiNetworks`, `useWifiNetwork`). MiSTerStation's Batocera
-  network menu is 43.1's single SSID (the saved-networks submenu of
-  `703116c6` is not ported: a gap), and the MiSTer Wi-Fi screen rebuilds
-  itself from `wpa_supplicant`'s events, so its list follows a new
-  connection already.
+* **c690c327**, on a MiSTer: the Wi-Fi screen rebuilds itself from
+  `wpa_supplicant`'s events, so its list follows a new connection
+  already. On a Batocera installation it came with the submenu it fixes
+  (`openWifiNetworks`), ported since.
 * **8daf3899's message format**: Batocera's manual search lists each
   engine in its busy text and shows a failed one as `engine : error`;
   MiSTerStation's busy text says WORKING... and leaves an engine that
@@ -157,8 +155,8 @@ not apply** (why in the next section) or **later wave**.
 * 2c8be47e (stb in place of FreeImage) also changes the scraper's image
   resizing (`Scraper.cpp`): whether the saved media's format or size
   changed was not checked.
-* Batocera's saved Wi-Fi networks submenu (`openWifiNetworks`, in
-  `703116c6`) is not ported for a Batocera installation.
+* Batocera's saved Wi-Fi networks submenu, ported, is to be tried on a
+  Batocera newer than 43.1.
 * ArcadeDB's gzip answers: to check against the live service from a
   network that reaches it.
 

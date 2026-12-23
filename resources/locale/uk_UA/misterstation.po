@@ -1711,6 +1711,9 @@ msgstr "ВИКОРИСТАТИ ІНШЕ ВІДЕО"
 msgid "CUSTOM VIDEO DIRECTORY"
 msgstr "ПАПКА З ІНШИМИ ВІДЕО"
 
+msgid "CONNECTED"
+msgstr "ПІДКЛЮЧЕНО"
+
 msgid "INPUT MANUALLY"
 msgstr "ВВЕСТИ ВРУЧНУ"
 
@@ -1965,9 +1968,6 @@ msgstr "БІК О БІК"
 
 msgid "INTERNAL RESOLUTION"
 msgstr "ВНУТРІШНЄ РОЗШИРЕННЯ"
-
-msgid "CONNECTED"
-msgstr "ПІДКЛЮЧЕНО"
 
 msgid "NOT CONNECTED"
 msgstr "НЕ ПІДКЛЮЧЕНО"

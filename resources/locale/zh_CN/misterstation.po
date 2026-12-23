@@ -2991,6 +2991,9 @@ msgstr "使用自定义目录的子目录中的视频"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "自定义视频文件扩展名"
 
+msgid "CONNECTED"
+msgstr "已连接"
+
 msgid "INPUT MANUALLY"
 msgstr "手动输入"
 
@@ -3621,9 +3624,6 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "自定义.png图片路径"
 
-msgid "CONNECTED"
-msgstr "已连接"
-
 msgid "NOT CONNECTED"
 msgstr "未连接"
 
@@ -3639,20 +3639,23 @@ msgstr "主机名"
 msgid "ENABLE WIFI"
 msgstr "启用 WiFi"
 
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 网络"
+
 msgid "WIFI SSID"
 msgstr "WiFi 名称"
 
 msgid "WIFI KEY"
 msgstr "WiFi 密码"
 
-msgid "WIFI COUNTRY"
-msgstr "WIFI国家代码"
-
 msgid "WIFI ENABLED"
 msgstr "WiFi 已启用"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WiFi 配置错误"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI国家代码"
 
 msgid "DECORATION SET"
 msgstr "装饰框设置"
@@ -3904,6 +3907,10 @@ msgstr "更新已准备就绪"
 
 msgid "REBOOT TO APPLY"
 msgstr "重启并应用"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "忘记"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5354,9 +5361,6 @@ msgstr "WI-FI 适配器"
 
 msgid "ENABLE WI-FI"
 msgstr "启用 WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "WI-FI 网络"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI国家代码"

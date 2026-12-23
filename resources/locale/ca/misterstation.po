@@ -2583,11 +2583,17 @@ msgstr "USAR VIDEOS A SUBCARPETES DEL DIRECTORI PERSONALITZAT"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "PERSONALITZAR EXTENSIONES D'ARXIUS DE VIDEO"
 
+msgid "CONNECTED"
+msgstr "CONNECTAT"
+
 msgid "INPUT MANUALLY"
 msgstr "TECLEJAR MANUALMENT"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NO S’HA TROBAR CAP XARXA WIFI"
+
+msgid "ALREADY CONNECTED"
+msgstr "JA CONNECTAT"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "BUSCANT XARXES WIFI"
@@ -3201,9 +3207,6 @@ msgstr "SUD-OEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "RUTA D'IMATGE PERSONALITZADA .PNG"
 
-msgid "CONNECTED"
-msgstr "CONNECTAT"
-
 msgid "NOT CONNECTED"
 msgstr "NO CONNECTAT"
 
@@ -3218,6 +3221,9 @@ msgstr "NOM DE LA MÀQUINA"
 
 msgid "ENABLE WIFI"
 msgstr "ACTIVA EL WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "XARXES WI-FI"
 
 msgid "WIFI SSID"
 msgstr "SSID DEL WIFI"
@@ -3492,6 +3498,24 @@ msgstr "L’ACTUALITZACIÓ ESTÀ PREPARADA"
 msgid "REBOOT TO APPLY"
 msgstr "REINICIEU PER APLICAR"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "NO S’HA POGUT CONNECTAR AMB ‘{}’"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "AFEGIR UNA XARXA WI-FI"
+
+msgid "USE"
+msgstr "USAR"
+
+#. Batocera: USE
+msgid "use"
+msgstr "USAR"
+
+#. Batocera: FORGET
+msgid "forget"
+msgstr "OBLIDAR"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instal·lat"
@@ -3530,9 +3554,6 @@ msgstr "Completa"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "XARXES WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DE LA WI-FI"

@@ -2398,6 +2398,15 @@ pub fn delete_custom_collection(name: &str) -> bool {
     true
 }
 
+/// The custom collection `name`, its games listed first if they were not.
+pub(crate) fn get_custom_collection(name: &str) -> Option<SystemDataRef> {
+    let data = with(|s| s.custom_collection_systems_data.get(name).cloned())?;
+    if !data.is_populated {
+        populate_entry(MapKind::Custom, name, true);
+    }
+    Some(data.system)
+}
+
 /// `isCustomCollection(name)` (Batocera).
 pub fn is_custom_collection(collection_name: &str) -> bool {
     with(|s| {

@@ -110,3 +110,39 @@ fn back_closes_without_a_pick() {
     assert!(!top_is::<GuiWifi>());
     assert!(picked.borrow().is_empty());
 }
+
+/// The script of `batocera-wifi` keeping several networks.
+pub(crate) const SEVERAL_NETWORKS: &str = "\"connected\") \"configure\") \"connect\")";
+
+pub(crate) fn run_posted() {
+    while let Some(mut posted) = window::take_posted() {
+        window::process_posted_functions(&mut posted);
+    }
+    window::flush_deferred();
+}
+
+#[test]
+fn the_connected_network_is_marked_once_known() {
+    let env = Env::new();
+    batocera();
+    fake::set_text("/usr/bin/batocera-wifi", SEVERAL_NETWORKS);
+    fake::set_output("batocera-wifi list", &["cafe", "home"], 0);
+    fake::set_output("batocera-wifi connected", &["home"], 0);
+    let picked = open("");
+    assert_eq!(rows(), ["cafe", "home"]);
+    env.press(KEY_DOWN);
+    run_posted();
+    assert_eq!(rows(), ["cafe", "home (CONNECTED)"]);
+
+    // the cursor stayed on it: nothing to pick
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert!(top_is::<GuiMsgBox>());
+    assert!(picked.borrow().is_empty());
+    env.press(KEY_B);
+    window::flush_deferred();
+    env.press(crate::core::backend::keycodes::SDLK_UP);
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert_eq!(*picked.borrow(), ["cafe"]);
+}

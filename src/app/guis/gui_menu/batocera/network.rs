@@ -2,13 +2,16 @@
 //! `openNetworkSettings`): the address and the Internet status, the
 //! network indicator, the host name, and Wi-Fi through `batocera-wifi`
 //! (its network, picked from the scanned ones ([`GuiWifi`]) or typed, its
-//! key and country in `batocera.conf`).
+//! key and country in `batocera.conf`; or several networks, with a
+//! `batocera-wifi` that keeps them: [`super::wifi_networks`]).
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use super::super::super::gui_settings::{self, GuiSettings};
-use crate::app::api_system;
+use super::wifi_networks;
+use crate::app::api_system::{self, runner};
+use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::guis::gui_wifi::GuiWifi;
 use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
@@ -41,11 +44,11 @@ fn show_internet_status(row: &Rc<RefCell<TextComponent>>) {
         rows.push((request, Rc::downgrade(row)));
     });
     let ui = window::ui_thread();
-    let job = api_system::runner::carry(move || {
+    let job = runner::carry(move || {
         let connected = api_system::ping();
         ui.post(move || internet_status_known(request, connected));
     });
-    if let Err(e) = api_system::runner::spawn("network-status", job) {
+    if let Err(e) = runner::spawn("network-status", job) {
         log::error!("Could not check the Internet status: {e}");
         internet_status_known(request, false);
     }
@@ -66,6 +69,13 @@ fn internet_status_known(request: u64, connected: bool) {
             tr("NOT CONNECTED")
         });
     }
+}
+
+/// `openWifiSettings`: the network picker, as the editor of an SSID.
+pub(super) fn picker() -> gui_settings::CustomEditor {
+    Rc::new(|title, data, onsave| {
+        window::push_gui(gui_component::make(GuiWifi::new(title, data, onsave)));
+    })
 }
 
 /// `openNetworkSettings(selectWifiEnable)`.
@@ -115,31 +125,22 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
     let base_ssid = system_conf::get("wifi.ssid");
     let base_key = system_conf::get("wifi.key");
     let base_country = system_conf::get("wifi.country");
+    let saves_networks = api_system::wifi_saves_networks();
+    let base_others = if saves_networks {
+        wifi_networks::other_networks()
+    } else {
+        Vec::new()
+    };
 
     if base_wifi_enabled {
-        // openWifiSettings: the network picker
-        let picker: gui_settings::CustomEditor = Rc::new(|title, data, onsave| {
-            window::push_gui(gui_component::make(GuiWifi::new(title, data, onsave)));
-        });
-        s.add_input_text_config_row(tr("WIFI SSID"), "wifi.ssid", false, false, Some(picker));
-        s.add_input_text_config_row(tr("WIFI KEY"), "wifi.key", true, false, None);
-
-        // Batocera-specific WIFI COUNTRY option
-        let country = OptionListComponent::<String>::new(tr("WIFI COUNTRY"), false);
-        {
-            let mut c = country.borrow_mut();
-            c.add(tr("N/A"), String::new(), base_country.is_empty());
-            for (code, name) in COUNTRY_CODES {
-                c.add(name, (*code).to_owned(), base_country == *code);
-            }
-            if !c.has_selection() {
-                c.select_first_item();
-            }
+        if saves_networks {
+            s.add_sub_menu(tr("WI-FI NETWORKS"), wifi_networks::open_wifi_networks);
+        } else {
+            s.add_input_text_config_row(tr("WIFI SSID"), "wifi.ssid", false, false, Some(picker()));
+            s.add_input_text_config_row(tr("WIFI KEY"), "wifi.key", true, false, None);
         }
-        s.add_with_label(tr("WIFI COUNTRY"), country.clone());
-        s.add_save_func(move || {
-            system_conf::set("wifi.country", &country.borrow().get_selected());
-        });
+
+        add_country_row(&mut s, &base_country);
     }
 
     let switch = enable_wifi.clone();
@@ -151,6 +152,17 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
             let new_ssid = system_conf::get("wifi.ssid");
             let new_key = system_conf::get("wifi.key");
             let new_country = system_conf::get("wifi.country");
+            if saves_networks {
+                if !base_wifi_enabled || base_country != new_country {
+                    enable_saved_wifi(new_ssid, new_key, new_country);
+                } else if base_ssid != new_ssid
+                    || base_key != new_key
+                    || base_others != wifi_networks::other_networks()
+                {
+                    configure_wifi();
+                }
+                return;
+            }
             if base_ssid != new_ssid
                 || base_key != new_key
                 || base_country != new_country
@@ -185,6 +197,57 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
         })));
 
     window::push_gui(gui_component::make(s));
+}
+
+/// Batocera's WIFI COUNTRY option.
+fn add_country_row(s: &mut GuiSettings, base_country: &str) {
+    let country = OptionListComponent::<String>::new(tr("WIFI COUNTRY"), false);
+    {
+        let mut c = country.borrow_mut();
+        c.add(tr("N/A"), String::new(), base_country.is_empty());
+        for (code, name) in COUNTRY_CODES {
+            c.add(name, (*code).to_owned(), base_country == *code);
+        }
+        if !c.has_selection() {
+            c.select_first_item();
+        }
+    }
+    s.add_with_label(tr("WIFI COUNTRY"), country.clone());
+    s.add_save_func(move || {
+        system_conf::set("wifi.country", &country.borrow().get_selected());
+    });
+}
+
+/// Turns Wi-Fi on with the saved networks, behind the busy popup (the
+/// script waits up to 10 s for an address), and says whether it worked.
+fn enable_saved_wifi(ssid: String, key: String, country: String) {
+    // the script provisions the network manager from the saved file
+    system_conf::save();
+    let job = runner::carry(move || api_system::enable_wifi(&ssid, &key, &country));
+    window::push_gui(gui_component::make(GuiLoading::new(
+        tr("PLEASE WAIT"),
+        move |_| job(),
+        Some(Box::new(|enabled: bool| {
+            let message = if enabled {
+                tr("WIFI ENABLED")
+            } else {
+                tr("WIFI CONFIGURATION ERROR")
+            };
+            window::push_gui(gui_component::make(GuiMsgBox::new(message)));
+        })),
+    )));
+}
+
+/// `configureWifi()` on a thread of its own: nothing waits for it, a
+/// failure is logged.
+fn configure_wifi() {
+    system_conf::save();
+    let job = runner::carry(|| {
+        api_system::configure_wifi();
+    });
+    if let Err(e) = runner::spawn("wifi-configure", job) {
+        log::error!("Could not configure the Wi-Fi networks: {e}");
+    }
 }
 
 /// `enable_wifi->setOnChangedCallback`: when the switch differs from the

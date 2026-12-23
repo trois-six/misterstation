@@ -3,9 +3,11 @@
 ## 2026-12-23
 
 * **Update**: [Development](development.md): the coverage guard removes what earlier runs left before it measures.
+* **Update**: [Batocera installation](porting/batocera-installation.md): WI-FI NETWORKS, the saved networks of a `batocera-wifi` newer than 43.1's (upstream 703116c6 and c690c327); the [upstream review](research/batocera/upstream-2026-12.md) and row Y6 of the [features](research/batocera/features.md).
 
 ## 2026-12-22
 
+* **Update**: [web API notes](porting/batocera-web-api.md), "The web page": our own page with what Degauss's Web Access offers (lists with filters, collections, personal home, scraper, remote control, running game), its `/web/*` routes, the comparison with Degauss, the sign-in form and WEB PAGE ADDRESS.
 * **Update**: [RomM](porting/batocera-romm.md): SYNCHRONIZE AT START can be turned off; [Degauss's navigation features](porting/degauss-navigation-features.md): FOLDER POSITION hidden where folders are never listed.
 * **Creation**: [RomM](porting/batocera-romm.md) (upstream 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52): pairing, library, downloads, media cache, collections, play time, BIOS files, save sync (Batocera only), what is asked of the server and when, the costs, the deviations and the gaps; [MiSTerStation on MiSTer FPGA](MISTER.md), "RomM": for users; `/romm_sync` in the [web API notes](porting/batocera-web-api.md); [features](features.md); the row's status in the [upstream review](research/batocera/upstream-2026-12.md).
 * **Creation**: [Batocera control center](porting/batocera-control-center.md): the card drawn on the frontend's window or by a second program over a game (`--controlcenter*`), on a Batocera installation only; the `/controlcenter` route in the [web API](porting/batocera-web-api.md) notes, the hotkey in the [installation](porting/batocera-installation.md) notes, the [music sources](porting/batocera-music-sources.md), the [feature inventory](research/batocera/features.md) and the rows' status in the [upstream review](research/batocera/upstream-2026-12.md).

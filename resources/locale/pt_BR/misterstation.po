@@ -3012,6 +3012,9 @@ msgstr "UTILIZAR VÍDEOS EM SUBPASTAS DO DIRETÓRIO PERSONALIZADO"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSÕES DE ARQUIVOS DE VÍDEO PERSONALIZADOS"
 
+msgid "CONNECTED"
+msgstr "CONECTADO"
+
 msgid "INPUT MANUALLY"
 msgstr "ENTRAR MANUALMENTE"
 
@@ -3648,9 +3651,6 @@ msgstr "SUDOESTE"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ARQUIVO .PNG PERSONALIZADO"
 
-msgid "CONNECTED"
-msgstr "CONECTADO"
-
 msgid "NOT CONNECTED"
 msgstr "DESCONECTADO"
 
@@ -3666,20 +3666,23 @@ msgstr "NOME DA MÁQUINA"
 msgid "ENABLE WIFI"
 msgstr "ATIVAR WIFI"
 
+msgid "WI-FI NETWORKS"
+msgstr "REDES WI-FI"
+
 msgid "WIFI SSID"
 msgstr "NOME DA REDE WIFI (SSID)"
 
 msgid "WIFI KEY"
 msgstr "SENHA DO WIFI"
 
-msgid "WIFI COUNTRY"
-msgstr "PAÍS DO WIFI"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI ATIVO"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERRO NA CONFIGURAÇÃO DO WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "PAÍS DO WIFI"
 
 msgid "DECORATION SET"
 msgstr "CONJUNTO DE MOLDURAS"
@@ -3937,6 +3940,24 @@ msgstr "ATUALIZAÇÃO ESTÁ PRONTA"
 
 msgid "REBOOT TO APPLY"
 msgstr "REINICIALIZAR PARA APLICAR"
+
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "INCAPAZ DE CONECTAR A '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "ADICIONAR UMA REDE WI-FI"
+
+msgid "USE"
+msgstr "USAR"
+
+#. Batocera: USE
+msgid "use"
+msgstr "USAR"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ESQUECER"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5394,9 +5415,6 @@ msgstr "ADAPTADOR WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ATIVAR WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "REDES WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DO WI-FI"

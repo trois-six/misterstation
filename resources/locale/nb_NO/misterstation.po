@@ -2288,6 +2288,9 @@ msgstr "BRUK VIDEOER I UNDERMAPPER AV EGENDEFINERT MAPPE"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EGENDEFINERTE VIDEO FILENDELSER"
 
+msgid "CONNECTED"
+msgstr "TILKOBLET"
+
 msgid "INPUT MANUALLY"
 msgstr "MANUELL INNTASTING"
 
@@ -2784,9 +2787,6 @@ msgstr "SØR WEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "EGENDEFINERT .PNG BILDE STI"
 
-msgid "CONNECTED"
-msgstr "TILKOBLET"
-
 msgid "NOT CONNECTED"
 msgstr "FRAKOBLET"
 
@@ -3048,6 +3048,10 @@ msgstr "OPPDATERING ER KLAR"
 
 msgid "REBOOT TO APPLY"
 msgstr "OMSTART FOR Å BRUKE"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "GLEM"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
