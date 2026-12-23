@@ -302,16 +302,14 @@ fn card_files(fat: &Path) -> Vec<(String, Vec<u8>)> {
                 if !rel.starts_with("Scripts/.config/downloader") {
                     let mut content = std::fs::read(&p).unwrap();
                     if rel == super::core_news::INSTALLED_FILE {
-                        content = String::from_utf8(content)
-                            .unwrap()
-                            .lines()
-                            .map(|l| {
-                                let (time, core) = l.split_once('\t').unwrap();
-                                assert!(time.parse::<u64>().is_ok(), "{l}");
-                                format!("{core}\n")
-                            })
-                            .collect::<String>()
-                            .into_bytes();
+                        let text = String::from_utf8(content).unwrap();
+                        content = Vec::new();
+                        for l in text.lines() {
+                            let (time, core) = l.split_once('\t').unwrap();
+                            assert!(time.parse::<u64>().is_ok(), "{l}");
+                            content.extend_from_slice(core.as_bytes());
+                            content.push(b'\n');
+                        }
                     }
                     out.push((rel, content));
                 }
