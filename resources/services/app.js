@@ -185,7 +185,7 @@ async function libraryPage() {
       ? el("img", { src: system.logo, alt: system.fullname, loading: "lazy",
         onerror: (e) => e.target.replaceWith(system.fullname) })
       : system.fullname,
-    el("small", {}, `${system.visibleGames} games`)));
+    el("small", {}, `${system.visibleGames} ${system.visibleGames === 1 ? "game" : "games"}`)));
   const group = (title, some) => some.length > 0 && [el("h2", {}, title), el("ul", { class: "systems" }, some.map(tile))];
   const isSet = (s) => s.collection === "true" || s.gamesystem !== "true";
   return [
@@ -857,7 +857,7 @@ function scraper(list) {
     const names = system.value ? [system.value] : list.map((s) => s.name);
     const answer = await act(() => send("/web/scraper", { systems: names, missing: missing.firstChild.checked }));
     if (!answer) return;
-    say(answer.games ? `Scraping ${answer.games} games` : "No game needs it.", true);
+    say(answer.games ? `Scraping ${answer.games} ${answer.games === 1 ? "game" : "games"}` : "No game needs it.", true);
     refresh();
   } },
   el("p", { class: "dim" }, `With ${state.scraperName}, and the scraper's settings of the TV. It needs a network.`),
