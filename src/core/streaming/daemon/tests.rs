@@ -126,9 +126,22 @@ fn a_game_starts_and_ends(server: &Fake) {
     });
 }
 
+/// Takes the fake daemon away at the end of the test, failed or not: the
+/// next tests have no service installed.
+struct Installed;
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        FAKE_PORT.store(0, Ordering::SeqCst);
+    }
+}
+
 #[test]
 fn a_batocera_daemon_plays_the_music() {
     let _guard = audio_manager::tests::setup();
+    // (whatever an earlier test left selected)
+    settings::set_string(streaming::SOURCE, "");
+    let _installed = Installed;
     COMMANDS.lock().unwrap().clear();
     let state = Arc::new(Mutex::new("stopped"));
     let server = fake_daemon(state.clone());
@@ -206,7 +219,6 @@ fn a_batocera_daemon_plays_the_music() {
     );
     assert_eq!(streaming::selected(), None);
 
-    FAKE_PORT.store(0, Ordering::SeqCst);
     settings::set_string("audio.plex.playlist", "");
     settings::set_bool("audio.bgmusic", false);
     settings::set_int(streaming::INGAME_VOLUME, 70);
