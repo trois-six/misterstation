@@ -2305,6 +2305,9 @@ msgstr "POUŽITÍ VIDEÍ V PODSLOŽKÁCH VLASTNÍHO ADRESÁŘE"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "VLASTNÍ ROZŠÍŘENÍ SOUBORU VIDEA"
 
+msgid "CONNECTED"
+msgstr "PŘIPOJEN"
+
 msgid "INPUT MANUALLY"
 msgstr "MANUÁLNÍ VSTUP"
 
@@ -2799,9 +2802,6 @@ msgstr "JIHOZÁPAD"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "VLASTNÍ CESTA K OBRÁZKU .PNG"
 
-msgid "CONNECTED"
-msgstr "PŘIPOJEN"
-
 msgid "NOT CONNECTED"
 msgstr "NEPŘIPOJEN"
 
@@ -3066,6 +3066,10 @@ msgstr "AKTUALIZACE HOTOVÁ"
 
 msgid "REBOOT TO APPLY"
 msgstr "NUTNÝ RESTART"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ZAPOMENOUT"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"

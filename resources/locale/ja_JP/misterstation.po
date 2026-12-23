@@ -2991,11 +2991,17 @@ msgstr "カスタムディレクトリのサブフォルダの動画を使用"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "カスタム動画ファイル拡張子"
 
+msgid "CONNECTED"
+msgstr "接続中"
+
 msgid "INPUT MANUALLY"
 msgstr "手動 入力"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WI-FI ネットワークが見つかりません"
+
+msgid "ALREADY CONNECTED"
+msgstr "すでに接続済み"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WIFIネットワークの検索"
@@ -3623,9 +3629,6 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "カスタムイメージ(png)のパス"
 
-msgid "CONNECTED"
-msgstr "接続中"
-
 msgid "NOT CONNECTED"
 msgstr "未接続"
 
@@ -3640,6 +3643,9 @@ msgstr "ホスト名"
 
 msgid "ENABLE WIFI"
 msgstr "WI-FI 有効"
+
+msgid "WI-FI NETWORKS"
+msgstr "Wi-Fiネットワーク"
 
 msgid "WIFI SSID"
 msgstr "WIFI SSID"
@@ -3917,6 +3923,24 @@ msgstr "更新準備完了"
 
 msgid "REBOOT TO APPLY"
 msgstr "再起動すると適用されます"
+
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "'{}' に接続できません"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "Wi-Fiネットワークを追加"
+
+msgid "USE"
+msgstr "使用"
+
+#. Batocera: USE
+msgid "use"
+msgstr "使用"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "削除"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5367,9 +5391,6 @@ msgstr "WI-FI アダプター"
 
 msgid "ENABLE WI-FI"
 msgstr "WI-FI 有効"
-
-msgid "WI-FI NETWORKS"
-msgstr "Wi-Fiネットワーク"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI 使用国"

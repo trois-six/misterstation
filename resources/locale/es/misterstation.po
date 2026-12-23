@@ -3013,6 +3013,9 @@ msgstr "USAR VÍDEOS EN SUBCARPETAS"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSIONES DE ARCHIVOS"
 
+msgid "CONNECTED"
+msgstr "CONECTADO"
+
 msgid "INPUT MANUALLY"
 msgstr "ENTRADA MANUALMENTE"
 
@@ -3651,9 +3654,6 @@ msgstr "INFERIOR IZQUIERDA"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "RUTA DE IMAGEN .PNG PERSONALIZADA"
 
-msgid "CONNECTED"
-msgstr "CONECTADO"
-
 msgid "NOT CONNECTED"
 msgstr "NO CONECTADO"
 
@@ -3668,6 +3668,9 @@ msgstr "NOMBRE DEL EQUIPO (HOSTNAME)"
 
 msgid "ENABLE WIFI"
 msgstr "ACTIVAR WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "REDES WI-FI"
 
 msgid "WIFI SSID"
 msgstr "SSID O NOMBRE DE LA RED WIFI"
@@ -3942,6 +3945,10 @@ msgstr "LA ACTUALIZACIÓN ESTÁ LISTA"
 
 msgid "REBOOT TO APPLY"
 msgstr "REINICIAR PARA APLICAR LOS CAMBIOS"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "OLVIDAR"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5401,9 +5408,6 @@ msgstr "ADAPTADOR WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "REDES WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS WI-FI"

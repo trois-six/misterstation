@@ -309,6 +309,33 @@ pub fn disable_wifi() -> bool {
     execute_script("batocera-wifi disable")
 }
 
+/// Whether the installed `batocera-wifi` keeps several networks: it has
+/// the commands `configure` and `connect`, which came after 43.1
+/// (Batocera's ES is built for the script it ships with and does not ask).
+/// The script names its commands in its `case`.
+pub(crate) fn wifi_saves_networks() -> bool {
+    runner::read("/usr/bin/batocera-wifi").is_some_and(|script| {
+        ["\"connected\")", "\"configure\")", "\"connect\")"]
+            .iter()
+            .all(|command| script.contains(command))
+    })
+}
+
+/// `configureWifi()`: hands the saved networks to the network manager.
+pub(crate) fn configure_wifi() -> bool {
+    execute_script("batocera-wifi configure")
+}
+
+/// `connectWifi(ssid)`: joins a saved network.
+pub(crate) fn connect_wifi(ssid: &str) -> bool {
+    execute_script(&format!("batocera-wifi connect {}", shell_quote(ssid)))
+}
+
+/// `getConnectedWifiSsid()`: empty when none is.
+pub(crate) fn get_connected_wifi_ssid() -> String {
+    first_line("batocera-wifi connected").unwrap_or_default()
+}
+
 /// `getWifiNetworks(scan)`: the networks around (`scanlist`) or the last
 /// scan's (`list`).
 pub fn get_wifi_networks(scan: bool) -> Vec<String> {
@@ -1546,6 +1573,13 @@ pub mod runner {
         std::path::Path::new(path).exists()
     }
 
+    /// The text of the file `path` (a script), if it can be read.
+    #[cfg(not(test))]
+    pub(crate) fn read(path: &str) -> Option<String> {
+        let text = std::fs::read(path).ok()?;
+        Some(String::from_utf8_lossy(&text).into_owned())
+    }
+
     #[cfg(test)]
     pub use fake::*;
 
@@ -1565,6 +1599,7 @@ pub mod runner {
             outputs: HashMap<String, (Vec<String>, i32)>,
             codes: HashMap<String, i32>,
             files: Vec<String>,
+            texts: HashMap<String, String>,
             ip: Option<String>,
             spawn_fails: bool,
         }
@@ -1658,6 +1693,15 @@ pub mod runner {
             with(&own(), |f| {
                 f.files.extend(paths.iter().map(|p| (*p).to_owned()));
             });
+        }
+
+        /// The file `path` holds `text`.
+        pub fn set_text(path: &str, text: &str) {
+            with(&own(), |f| f.texts.insert(path.to_owned(), text.to_owned()));
+        }
+
+        pub(crate) fn read(path: &str) -> Option<String> {
+            with(&current(), |f| f.texts.get(path).cloned())
         }
 
         /// What `getIpAddress` answers.

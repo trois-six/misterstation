@@ -3811,11 +3811,17 @@ msgstr "UTILISER LES VIDÉOS DES SOUS-RÉPERTOIRES"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSIONS PERSONNALISÉES POUR LES VIDÉOS"
 
+msgid "CONNECTED"
+msgstr "CONNECTÉ"
+
 msgid "INPUT MANUALLY"
 msgstr "SAISIE MANUELLE"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "AUCUN RÉSEAU WIFI TROUVÉ"
+
+msgid "ALREADY CONNECTED"
+msgstr "DÉJÀ CONNECTÉ"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "RECHERCHE DE RÉSEAUX WIFI"
@@ -4566,9 +4572,6 @@ msgstr "SUD OUEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "RÉPERTOIRE D’IMAGES .PNG PERSONNALISÉES"
 
-msgid "CONNECTED"
-msgstr "CONNECTÉ"
-
 msgid "NOT CONNECTED"
 msgstr "DÉCONNECTÉ"
 
@@ -4583,6 +4586,9 @@ msgstr "NOM SUR LE RÉSEAU"
 
 msgid "ENABLE WIFI"
 msgstr "ACTIVER LE WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "RÉSEAUX WI-FI"
 
 msgid "WIFI SSID"
 msgstr "NOM DU RÉSEAU WIFI"
@@ -4889,6 +4895,24 @@ msgstr "LA MISE À JOUR EST PRÊTE"
 
 msgid "REBOOT TO APPLY"
 msgstr "REDÉMARRER POUR APPLIQUER"
+
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "IMPOSSIBLE DE SE CONNECTER À '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "AJOUTER UN RÉSEAU WI-FI"
+
+msgid "USE"
+msgstr "UTILISER"
+
+#. Batocera: USE
+msgid "use"
+msgstr "UTILISER"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "OUBLIER"
 
 msgid "GAME ARTWORK DATABASES"
 msgstr "BASES D’ILLUSTRATIONS DE JEUX"
@@ -6686,9 +6710,6 @@ msgstr "ADAPTATEUR WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVER LE WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "RÉSEAUX WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI PAYS"

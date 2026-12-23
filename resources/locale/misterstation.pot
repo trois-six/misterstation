@@ -3594,10 +3594,16 @@ msgstr ""
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr ""
 
+msgid "CONNECTED"
+msgstr ""
+
 msgid "INPUT MANUALLY"
 msgstr ""
 
 msgid "NO WI-FI NETWORKS FOUND"
+msgstr ""
+
+msgid "ALREADY CONNECTED"
 msgstr ""
 
 msgid "SEARCHING WI-FI NETWORKS"
@@ -4354,9 +4360,6 @@ msgstr ""
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr ""
 
-msgid "CONNECTED"
-msgstr ""
-
 msgid "NOT CONNECTED"
 msgstr ""
 
@@ -4370,6 +4373,9 @@ msgid "HOSTNAME"
 msgstr ""
 
 msgid "ENABLE WIFI"
+msgstr ""
+
+msgid "WI-FI NETWORKS"
 msgstr ""
 
 msgid "WIFI SSID"
@@ -4656,6 +4662,21 @@ msgid "UPDATE IS READY"
 msgstr ""
 
 msgid "REBOOT TO APPLY"
+msgstr ""
+
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr ""
+
+msgid "ADD A WI-FI NETWORK"
+msgstr ""
+
+msgid "USE"
+msgstr ""
+
+msgid "use"
+msgstr ""
+
+msgid "forget"
 msgstr ""
 
 msgid "GAME ARTWORK DATABASES"
@@ -6388,9 +6409,6 @@ msgid "WI-FI ADAPTER"
 msgstr ""
 
 msgid "ENABLE WI-FI"
-msgstr ""
-
-msgid "WI-FI NETWORKS"
 msgstr ""
 
 msgid "WI-FI COUNTRY"

@@ -2541,6 +2541,9 @@ msgstr "VIDEÓK HASZNÁLATA AZ EGYÉNI KÖNYVTÁR ALMAPPÁIBAN"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EGYÉNI VIDEOFÁJLKITERJESZTÉSEK"
 
+msgid "CONNECTED"
+msgstr "CSATLAKOZVA"
+
 msgid "INPUT MANUALLY"
 msgstr "KÉZI BEVITEL"
 
@@ -3140,9 +3143,6 @@ msgstr "DÉLNYUGAT"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "EGYÉNI .PNG KÉPÚTVONAL"
 
-msgid "CONNECTED"
-msgstr "CSATLAKOZVA"
-
 msgid "NOT CONNECTED"
 msgstr "NINCS CSATLAKOZVA"
 
@@ -3429,6 +3429,10 @@ msgstr "FRISSÍTÉS KÉSZ"
 
 msgid "REBOOT TO APPLY"
 msgstr "INDÍTSA ÚJRA AZ ALKALMAZÁST"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ELFELEJT"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"

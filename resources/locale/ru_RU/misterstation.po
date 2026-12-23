@@ -3004,6 +3004,9 @@ msgstr "ИСПОЛЬЗОВАТЬ ВИДЕО ИЗ ПОДПАПКИ ПОЛЬЗ. К
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "РАСШИРЕНИЕ ПОЛЬЗ. ВИДЕО"
 
+msgid "CONNECTED"
+msgstr "ПОДКЛЮЧЕНО"
+
 msgid "INPUT MANUALLY"
 msgstr "ВВОД ВРУЧНУЮ"
 
@@ -3635,9 +3638,6 @@ msgstr "СНИЗУ СЛЕВА"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ПУТЬ К ПОЛЬЗ. ИЗОБРАЖЕНИЮ .PNG"
 
-msgid "CONNECTED"
-msgstr "ПОДКЛЮЧЕНО"
-
 msgid "NOT CONNECTED"
 msgstr "НЕ ПОДКЛЮЧЕНО"
 
@@ -3652,6 +3652,9 @@ msgstr "ИМЯ ХОСТА"
 
 msgid "ENABLE WIFI"
 msgstr "ВКЛЮЧИТЬ WI-FI"
+
+msgid "WI-FI NETWORKS"
+msgstr "СЕТИ WI-FI"
 
 msgid "WIFI SSID"
 msgstr "ИМЯ СЕТИ WI-FI"
@@ -3921,6 +3924,10 @@ msgstr "ОБНОВЛЕНИЕ ГОТОВО"
 
 msgid "REBOOT TO APPLY"
 msgstr "ПЕРЕЗАГРУЗИТЕ ДЛЯ ПРИМЕНЕНИЯ"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ЗАБЫТЬ"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5379,9 +5386,6 @@ msgstr "АДАПТЕР WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ВКЛЮЧИТЬ WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "СЕТИ WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "СТРАНА WI-FI"

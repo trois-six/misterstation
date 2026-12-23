@@ -2007,6 +2007,9 @@ msgstr "ΧΡΗΣΗ ΕΞΑΤΟΜΙΚΕΥΜΕΝΩΝ ΒΙΝΤΕΟ"
 msgid "CUSTOM VIDEO DIRECTORY"
 msgstr "ΚΑΤΑΛΟΓΟΣ ΕΞΑΤΟΜΙΚΕΥΜΕΝΟΥ ΒΙΝΤΕΟ"
 
+msgid "CONNECTED"
+msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
+
 msgid "INPUT MANUALLY"
 msgstr "ΕΠΙΛΟΓΗ ΧΕΙΡΟΚΙΝΗΤΑ"
 
@@ -2375,9 +2378,6 @@ msgstr "ΝΟΤΙΟΔΥΤΙΚΑ"
 
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΔΙΑΔΡΟΜΗ ΕΙΚΟΝΑΣ .PNG"
-
-msgid "CONNECTED"
-msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
 
 msgid "NOT CONNECTED"
 msgstr "ΜΗ ΣΥΝΔΕΔΕΜΕΝΟ"

@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-23
+
+* **Update**: [Batocera installation](porting/batocera-installation.md): WI-FI NETWORKS, the saved networks of a `batocera-wifi` newer than 43.1's (upstream 703116c6 and c690c327); the [upstream review](research/batocera/upstream-2026-12.md) and row Y6 of the [features](research/batocera/features.md).
+
 ## 2026-12-22
 
 * **Update**: [web API notes](porting/batocera-web-api.md), "The web page": our own page with what Degauss's Web Access offers (lists with filters, collections, personal home, scraper, remote control, running game), its `/web/*` routes, the comparison with Degauss, the sign-in form and WEB PAGE ADDRESS.

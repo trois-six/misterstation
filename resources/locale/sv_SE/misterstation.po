@@ -2577,6 +2577,9 @@ msgstr "ANVÄNDA VIDEOR I UNDERMAPPAR I DEN ANPASSADE KATALOGEN"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ANPASSADE VIDEOFILTILLÄGG"
 
+msgid "CONNECTED"
+msgstr "ANSLUTEN"
+
 msgid "INPUT MANUALLY"
 msgstr "INPUT MANUELLT"
 
@@ -3198,9 +3201,6 @@ msgstr "SYDVÄST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ANPASSAD .PNG-BILDSÖKVÄG"
 
-msgid "CONNECTED"
-msgstr "ANSLUTEN"
-
 msgid "NOT CONNECTED"
 msgstr "INTE ANSLUTEN"
 
@@ -3215,6 +3215,9 @@ msgstr "VÄRDNAMN"
 
 msgid "ENABLE WIFI"
 msgstr "AKTIVERA WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI-NÄTVERK"
 
 msgid "WIFI SSID"
 msgstr "WIFI SSID"
@@ -3488,6 +3491,24 @@ msgstr "UPPDATERINGEN ÄR KLAR"
 msgid "REBOOT TO APPLY"
 msgstr "STARTA OM FÖR ATT TILLÄMPA"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "KUNDE INTE ANSLUTA TILL '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "LÄGG TILL ETT WI-FI-NÄTVERK"
+
+msgid "USE"
+msgstr "ANVÄND"
+
+#. Batocera: USE
+msgid "use"
+msgstr "ANVÄND"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "FÖRGLÖM"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Installerad"
@@ -3526,9 +3547,6 @@ msgstr "Full"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVERA WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "WI-FI-NÄTVERK"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI LAND"

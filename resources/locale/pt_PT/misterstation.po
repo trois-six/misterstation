@@ -3009,11 +3009,17 @@ msgstr "UTILIZAR VÍDEOS EM SUBPASTAS DO DIRETÓRIO PERSONALIZADO"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSÕES DE FICHEIROS DE VÍDEO PERSONALIZADOS"
 
+msgid "CONNECTED"
+msgstr "CONECTADO"
+
 msgid "INPUT MANUALLY"
 msgstr "INSERIR MANUALMENTE"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NENHUMA REDE WIFI ENCONTRADA"
+
+msgid "ALREADY CONNECTED"
+msgstr "JÁ CONECTADO"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "A PROCURA DE REDES WIFI"
@@ -3643,9 +3649,6 @@ msgstr "SUDOESTE"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "CAMINHO DE IMAGEM PERSONALIZADA .PNG"
 
-msgid "CONNECTED"
-msgstr "CONECTADO"
-
 msgid "NOT CONNECTED"
 msgstr "DESCONECTADO"
 
@@ -3660,6 +3663,9 @@ msgstr "NOME DA REDE"
 
 msgid "ENABLE WIFI"
 msgstr "ATIVAR WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "REDES WIFI"
 
 msgid "WIFI SSID"
 msgstr "NOME DA REDE WIFI (SSID)"
@@ -3932,6 +3938,24 @@ msgstr "ATUALIZAÇÃO PRONTA"
 
 msgid "REBOOT TO APPLY"
 msgstr "REINICIE PARA APLICAR A ATUALIZAÇÃO"
+
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "NÃO FOI POSSÍVEL LIGAR A '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "ADICIONAR UMA REDE WIFI"
+
+msgid "USE"
+msgstr "USAR"
+
+#. Batocera: USE
+msgid "use"
+msgstr "USAR"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "ESQUECER"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
@@ -5388,9 +5412,6 @@ msgstr "ADAPTADOR WIFI"
 
 msgid "ENABLE WI-FI"
 msgstr "ATIVAR WIFI"
-
-msgid "WI-FI NETWORKS"
-msgstr "REDES WIFI"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS WIFI"

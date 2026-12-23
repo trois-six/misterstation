@@ -380,6 +380,169 @@ fn network_settings_and_wifi() {
     cleanup();
 }
 
+/// The networks in `batocera.conf`, in order.
+fn saved_networks() -> Vec<(String, String)> {
+    (1..5)
+        .map(|i| {
+            let slot = if i == 1 {
+                "wifi".to_owned()
+            } else {
+                format!("wifi{i}")
+            };
+            (
+                system_conf::get(&format!("{slot}.ssid")),
+                system_conf::get(&format!("{slot}.key")),
+            )
+        })
+        .take_while(|(ssid, _)| !ssid.is_empty())
+        .collect()
+}
+
+fn press_button(name: &str) {
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let func = menu
+        .borrow()
+        .buttons()
+        .iter()
+        .find(|b| b.borrow().get_text() == name)
+        .and_then(|b| b.borrow().get_pressed_func())
+        .unwrap_or_else(|| panic!("no button {name}"));
+    func();
+    window::flush_deferred();
+}
+
+fn message() -> String {
+    with_top(|b: &crate::core::guis::gui_msg_box::GuiMsgBox| b.msg().borrow().text().to_owned())
+}
+
+/// A `batocera-wifi` that keeps several networks, and three of them.
+fn several_networks(env: &Env) {
+    use crate::app::guis::gui_wifi::tests::SEVERAL_NETWORKS;
+
+    batocera(env, &["batocera-wifi"]);
+    fake::set_text("/usr/bin/batocera-wifi", SEVERAL_NETWORKS);
+    fake::set_ip_address("192.168.1.20");
+    fake::set_output("batocera-wifi connected", &["Cafe"], 0);
+    system_conf::set_bool("wifi.enabled", true);
+    for (key, value) in [
+        ("wifi.ssid", "Home"),
+        ("wifi.key", "k1"),
+        ("wifi2.ssid", "Cafe"),
+        ("wifi2.key", "k2"),
+        ("wifi10.ssid", "Far"),
+        ("wifi10.key", "k10"),
+        ("wifi3.ssid", ""),
+        ("wifix.ssid", "not a slot"),
+    ] {
+        system_conf::set(key, value);
+    }
+}
+
+/// WI-FI NETWORKS in place of the single one: marked, used, forgotten,
+/// added.
+#[test]
+fn several_wifi_networks() {
+    use crate::app::guis::gui_wifi::tests::{pump_loading, run_posted};
+
+    let env = Env::new();
+    several_networks(&env);
+    open_network_settings(true);
+    let labels = top_settings_labels();
+    assert!(!has(&labels, "WIFI SSID") && !has(&labels, "WIFI KEY"));
+    assert!(in_order(
+        &labels,
+        &["ENABLE WIFI", "WI-FI NETWORKS", "WIFI COUNTRY"]
+    ));
+    env.press(KEY_DOWN);
+    env.press(KEY_B);
+    window::flush_deferred();
+    // the list does not wait for the script
+    assert_eq!(
+        top_settings_labels(),
+        ["Home", "Cafe", "Far", "ADD A WI-FI NETWORK"]
+    );
+    run_posted();
+    let marked = ["Home", "Cafe (CONNECTED)", "Far", "ADD A WI-FI NETWORK"];
+    assert_eq!(top_settings_labels(), marked);
+    take_commands();
+
+    // USE
+    fake::set_code("batocera-wifi connect 'Home'", 1);
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert_eq!(top_settings_labels(), ["WIFI SSID", "WIFI KEY"]);
+    press_button("USE");
+    pump_loading::<super::wifi_networks::Answer>();
+    assert_eq!(message(), "UNABLE TO CONNECT TO 'Home'");
+    assert_eq!(
+        take_commands(),
+        ["batocera-wifi connected", "batocera-wifi connect 'Home'"]
+    );
+    env.press(KEY_B);
+    window::flush_deferred();
+
+    // FORGET: asked, then the others move up
+    press_button("FORGET");
+    assert_eq!(message(), "ARE YOU SURE YOU WANT TO FORGET 'Home' ?");
+    env.press(KEY_B);
+    window::flush_deferred();
+    run_posted();
+    assert_eq!(
+        saved_networks(),
+        [("Cafe", "k2"), ("Far", "k10")].map(|(s, k)| (s.to_owned(), k.to_owned()))
+    );
+    assert_eq!(system_conf::get("wifi10.ssid"), "");
+    assert_eq!(
+        top_settings_labels(),
+        ["Cafe (CONNECTED)", "Far", "ADD A WI-FI NETWORK"]
+    );
+
+    // ADD, closed without a name: nothing is added
+    env.press(KEY_DOWN);
+    env.press(KEY_DOWN);
+    env.press(KEY_B);
+    window::flush_deferred();
+    system_conf::set("wifi3.key", "orphan");
+    press_button("BACK");
+    assert_eq!(saved_networks().len(), 2);
+    assert_eq!(system_conf::get("wifi3.key"), "");
+    run_posted();
+    take_commands();
+
+    // ADD: connected at once, and the list shows it so (c690c327)
+    env.press(KEY_B);
+    window::flush_deferred();
+    system_conf::set("wifi3.ssid", "New");
+    system_conf::set("wifi3.key", "k3");
+    press_button("BACK");
+    fake::set_output("batocera-wifi connected", &["New"], 0);
+    pump_loading::<super::wifi_networks::Answer>();
+    let text = message();
+    assert!(
+        ["CONNECTED", "ALREADY CONNECTED"].contains(&text.as_str()),
+        "{text}"
+    );
+    env.press(KEY_B);
+    window::flush_deferred();
+    run_posted();
+    assert_eq!(
+        top_settings_labels(),
+        ["Cafe", "Far", "New (CONNECTED)", "ADD A WI-FI NETWORK"]
+    );
+    take_commands();
+
+    // closing NETWORK SETTINGS hands the changed networks over
+    clear_stack();
+    let commands: Vec<String> = take_commands()
+        .into_iter()
+        .filter(|c| c.starts_with("batocera-wifi"))
+        .collect();
+    assert_eq!(commands, ["batocera-wifi configure"]);
+    let conf = std::fs::read_to_string(env.home.path().join("batocera.conf")).unwrap();
+    assert!(conf.contains("wifi3.ssid=New"), "{conf}");
+    cleanup();
+}
+
 #[test]
 fn system_settings_rows_and_scripts() {
     let env = Env::new();

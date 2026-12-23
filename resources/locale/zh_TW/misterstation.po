@@ -2311,6 +2311,9 @@ msgstr "使用自訂資料夾中子資料夾裡的影片"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "自訂影片副檔名"
 
+msgid "CONNECTED"
+msgstr "已連線"
+
 msgid "INPUT MANUALLY"
 msgstr "手動輸入"
 
@@ -2801,9 +2804,6 @@ msgstr "西南"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "自訂 .PNG 圖片路徑"
 
-msgid "CONNECTED"
-msgstr "已連線"
-
 msgid "NOT CONNECTED"
 msgstr "尚未連線"
 
@@ -3062,6 +3062,10 @@ msgstr "已準備好可以更新"
 
 msgid "REBOOT TO APPLY"
 msgstr "重開機套用更新"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "忘記"
 
 #. Batocera 43.1: Installed
 msgid "INSTALLED"

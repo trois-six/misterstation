@@ -2582,6 +2582,9 @@ msgstr "FOLOSEȘTE VIDEOCLIPURILE DIN SUBDOSARELE DOSARULUI PERSONALIZAT"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSIA FIȘIERELOR VIDEO PERSONALIZATE"
 
+msgid "CONNECTED"
+msgstr "CONECTAT"
+
 msgid "INPUT MANUALLY"
 msgstr "INTRODU MANUAL"
 
@@ -3202,9 +3205,6 @@ msgstr "SUD VEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "CALE IMAGINE PERSONALIZATĂ .PNG"
 
-msgid "CONNECTED"
-msgstr "CONECTAT"
-
 msgid "NOT CONNECTED"
 msgstr "DECONECTAT"
 
@@ -3219,6 +3219,9 @@ msgstr "NUME SISTEM"
 
 msgid "ENABLE WIFI"
 msgstr "ACTIVEAZĂ WIFI"
+
+msgid "WI-FI NETWORKS"
+msgstr "REȚELE WI-FI"
 
 msgid "WIFI SSID"
 msgstr "SSID WIFI"
@@ -3495,6 +3498,24 @@ msgstr "ACTUALIZAREA ESTE PREGĂTITĂ"
 msgid "REBOOT TO APPLY"
 msgstr "REPORNEȘTE PENTRU A APLICA"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "NU SE POATE CONECTA LA '{}'"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "ADAUGĂ O REȚEA WI-FI"
+
+msgid "USE"
+msgstr "FOLOSEȘTE"
+
+#. Batocera: USE
+msgid "use"
+msgstr "FOLOSEȘTE"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "UITĂ"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instalate"
@@ -3533,9 +3554,6 @@ msgstr "Complet"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVEAZĂ WI-FI"
-
-msgid "WI-FI NETWORKS"
-msgstr "REȚELE WI-FI"
 
 msgid "WI-FI COUNTRY"
 msgstr "ȚARĂ WI-FI"

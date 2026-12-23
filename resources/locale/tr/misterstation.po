@@ -2579,11 +2579,17 @@ msgstr "ÖZEL KLASÖRÜN ALT KLASÖRÜ İÇİNDEKİ VİDEOLARI KULLAN"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "VİDEO ÖZEL DOSYA UZANTISI"
 
+msgid "CONNECTED"
+msgstr "BAĞLI"
+
 msgid "INPUT MANUALLY"
 msgstr "EL İLE GİRİŞ"
 
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WİFİ AĞI BULUNAMADI"
+
+msgid "ALREADY CONNECTED"
+msgstr "ZATEN BAĞLI"
 
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WİFİ AĞLARI TARANIYOR"
@@ -3199,9 +3205,6 @@ msgstr "GÜNEY BATI"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ÖZEL .PNG GÖRÜNTÜ YOLU"
 
-msgid "CONNECTED"
-msgstr "BAĞLI"
-
 msgid "NOT CONNECTED"
 msgstr "BAĞLI DEĞİL"
 
@@ -3216,6 +3219,9 @@ msgstr "SUNUCU ADI"
 
 msgid "ENABLE WIFI"
 msgstr "WİFİ ETKİNLEŞTİR"
+
+msgid "WI-FI NETWORKS"
+msgstr "WİFİ AĞLARI"
 
 msgid "WIFI SSID"
 msgstr "WİFİ SSID"
@@ -3488,6 +3494,24 @@ msgstr "GÜNCELLEME HAZIR"
 msgid "REBOOT TO APPLY"
 msgstr "UYGULAMAK İÇİN ÖNYÜKLE"
 
+#. Batocera: UNABLE TO CONNECT TO '%s'
+msgid "UNABLE TO CONNECT TO '{}'"
+msgstr "'{}' AĞINA BAĞLANILAMADI"
+
+msgid "ADD A WI-FI NETWORK"
+msgstr "WİFİ AĞI EKLE"
+
+msgid "USE"
+msgstr "KULLAN"
+
+#. Batocera: USE
+msgid "use"
+msgstr "KULLAN"
+
+#. Batocera 43.1: FORGET
+msgid "forget"
+msgstr "UNUT"
+
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Kurulu"
@@ -3526,9 +3550,6 @@ msgstr "TAM"
 
 msgid "ENABLE WI-FI"
 msgstr "WİFİ ETKİNLEŞTİR"
-
-msgid "WI-FI NETWORKS"
-msgstr "WİFİ AĞLARI"
 
 msgid "WI-FI COUNTRY"
 msgstr "WİFİ ÜLKESİ"
