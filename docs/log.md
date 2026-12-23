@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: [Degauss's navigation features](porting/degauss-navigation-features.md): the nearby artwork measured on the DE10-Nano, kept while a button is held.
 * **Update**: [Development](development.md): the coverage guard removes what earlier runs left before it measures.
 * **Update**: [Batocera installation](porting/batocera-installation.md): WI-FI NETWORKS, the saved networks of a `batocera-wifi` newer than 43.1's (upstream 703116c6 and c690c327); the [upstream review](research/batocera/upstream-2026-12.md) and row Y6 of the [features](research/batocera/features.md).
 

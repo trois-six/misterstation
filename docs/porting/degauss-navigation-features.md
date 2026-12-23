@@ -184,6 +184,13 @@ At most 16 textures are kept, and none is asked for once the textures take
 half of `MaxVRAM`. No thread or timer of its own; nothing while the list
 moves; what is ready stays ready while a button is held.
 
+Measured on the DE10-Nano (2026-12-23, 200 games with a 640x480 PNG of
+620 KB each, one step every 3 s, the page cache emptied first): the same
+one file read per step on as off, decoded before the step instead of after
+it (about 0.2 s each); no more CPU time over 12 steps; three files more
+where the list stops, and about 10 MB more memory. Off, the picture shows
+about 0.2 s after the step.
+
 # Duplicate presses
 
 IGNORE DUPLICATE PRESSES[^degauss-releases], next to the X/Y swap (OTHER
