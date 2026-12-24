@@ -11,6 +11,8 @@
 #   target/es-reference/themes/carbon          pinned RetroPie carbon theme
 #   target/es-reference/freetype               FreeType ES and the harness
 #                                              link (see below)
+#   target/es-reference/freeimage3             FreeImage 3, when the system
+#                                              has none (see below)
 #
 # Idempotent: an existing checkout at the right commit is reused and CMake
 # rebuilds only what changed. Environment:
@@ -28,6 +30,13 @@
 # target/es-reference/freetype. Glyph bitmaps and metrics then come from
 # the same FreeType on both sides, so text comparisons (and later golden
 # screenshots) test the port, not the distribution's FreeType version.
+#
+# FreeImage: ES is written for FreeImage 3, and does not compile with
+# FreeImage 4 (Debian replaced one by the other in December 2026). Without a
+# system FreeImage 3 (`pkg-config freeimage`), the last Debian packages of it
+# are fetched from snapshot.debian.org (amd64, checksums below) and unpacked
+# under target/es-reference/freeimage3, nothing installed; without a network,
+# put both .deb files there first. The programs find it by their rpath.
 #
 # Debian packages: git cmake pkg-config g++ libsdl2-dev libfreeimage-dev
 # libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
@@ -59,6 +68,16 @@ fetch_commit() { # dir url commit
     git -C "$1" fetch -q --depth 1 origin "$3" || git -C "$1" fetch -q origin
     git -C "$1" -c advice.detachedHead=false checkout -q -f "$3"
   fi
+}
+
+# Removes a CMake build tree made from another source folder or at another
+# place (this repository moved, or its bundled FreeType did): CMake refuses
+# to reuse it.
+drop_stale_tree() { # source build
+  [ -f "$2/CMakeCache.txt" ] || return 0
+  grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=$1" "$2/CMakeCache.txt" &&
+    grep -qxF "CMAKE_CACHEFILE_DIR:INTERNAL=$2" "$2/CMakeCache.txt" ||
+    rm -rf "$2"
 }
 
 # 1. Sources at the pinned commits, with the build patches applied once.
@@ -104,6 +123,7 @@ fi
 if [ "${ES_REFERENCE_SYSTEM_FREETYPE:-0}" != 1 ]; then
   ft_src=$root_dir/third_party/freetype/freetype2
   ft=$out/freetype
+  drop_stale_tree "$ft_src" "$out/freetype-build"
   if ! { cmake -S "$ft_src" -B "$out/freetype-build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$ft" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DBUILD_SHARED_LIBS=OFF -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON \
@@ -125,8 +145,48 @@ else
     -UFREETYPE_INCLUDE_DIR_ft2build -UFREETYPE_INCLUDE_DIR_freetype2
 fi
 
-# 4. EmulationStation itself.
+# 4. FreeImage 3: the system's, else Debian's last packages.
+fi_version=3.18.0+ds2-11+b5
+fetch_deb() { # dir file sha1 (the name of the archive's file) sha256
+  if ! echo "$4  $1/$2" | sha256sum -c --status 2>/dev/null; then
+    curl -fsSL -m 120 -o "$1/$2.part" "https://snapshot.debian.org/file/$3"
+    if ! echo "$4  $1/$2.part" | sha256sum -c --status; then
+      echo "$0: $2 from snapshot.debian.org does not have the expected checksum" >&2
+      exit 1
+    fi
+    mv "$1/$2.part" "$1/$2"
+  fi
+  dpkg-deb -x "$1/$2" "$1/root"
+}
+case "$(pkg-config --modversion freeimage 2>/dev/null || true)" in
+  3.*)
+    # forget previously configured private ones
+    set -- "$@" -UFreeImage_INCLUDE_DIR -UFreeImage_LIBRARY_REL -UCMAKE_BUILD_RPATH
+    ;;
+  *)
+    multiarch=x86_64-linux-gnu
+    if [ "$(dpkg --print-architecture)" != amd64 ]; then
+      echo "$0: no FreeImage 3 on this system (libfreeimage-dev 3.x), and only amd64 has a private one" >&2
+      exit 1
+    fi
+    fi=$out/freeimage3
+    mkdir -p "$fi"
+    fetch_deb "$fi" "libfreeimage3_${fi_version}_amd64.deb" \
+      2cad5f18fbed5e9e7061106c417729ebeae0bd74 \
+      c636fa6c7ed48e53c8c65a8c7541e10b4b743568eea5570786c96c801b2a42de
+    fetch_deb "$fi" "libfreeimage-dev_${fi_version}_amd64.deb" \
+      0ac4dab4991b9d53029aa5e633773c4e3a2cc683 \
+      40f5e8de0b64c3bc0b91a27ee18aede6176ad5820eb943d584017059f7310c2c
+    fi_lib=$fi/root/usr/lib/$multiarch
+    set -- "$@" -DFreeImage_INCLUDE_DIR="$fi/root/usr/include" \
+      -DFreeImage_LIBRARY_REL="$fi_lib/libfreeimage.so" -DCMAKE_BUILD_RPATH="$fi_lib"
+    echo "using FreeImage $fi_version from $fi"
+    ;;
+esac
+
+# 5. EmulationStation itself.
 if [ "${ES_REFERENCE_SKIP_ES:-0}" != 1 ]; then
+  drop_stale_tree "$src" "$out/build"
   if ! { cmake -S "$src" -B "$out/build" "$@" &&
     cmake --build "$out/build" --target emulationstation -j "$jobs"; } >"$out/build.log" 2>&1; then
     tail -n 80 "$out/build.log"
@@ -135,7 +195,8 @@ if [ "${ES_REFERENCE_SKIP_ES:-0}" != 1 ]; then
   echo "built $src/emulationstation"
 fi
 
-# 5. The differential harness (ES sources + tools/es-reference/harness).
+# 6. The differential harness (ES sources + tools/es-reference/harness).
+drop_stale_tree "$root_dir/tools/es-reference/harness" "$out/harness-build"
 if ! { cmake -S "$root_dir/tools/es-reference/harness" -B "$out/harness-build" \
   -DES_SOURCE_DIR="$src" "$@" &&
   cmake --build "$out/harness-build" --target es-harness -j "$jobs"; } >"$out/harness-build.log" 2>&1; then

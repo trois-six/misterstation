@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Update**: [Reference EmulationStation and differential tests](es-reference.md): the reference builds with a private FreeImage 3 when the system only has FreeImage 4.
 * **Update**: [Degauss's navigation features](porting/degauss-navigation-features.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): PREPARE NEARBY ARTWORK is on by default (the owner's decision, after the measurement on the DE10-Nano).
 * **Update**: [web API notes](porting/batocera-web-api.md): STAY SIGNED IN FOR 30 DAYS in the sign-in form.
 

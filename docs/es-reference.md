@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T16:10:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -115,8 +115,15 @@ Debian packages: `git cmake pkg-config g++ libsdl2-dev libfreeimage-dev
 libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
 libgl1-mesa-dev libvlc-dev`, plus `xvfb x11-apps imagemagick xdotool` for
 the headless run (`xwd`, `convert`, `xdotool`) and `fonts-droid-fallback`
-(the CJK fallback font both programs look for). All were installed on the
-development machine; nothing is missing.
+(the CJK fallback font both programs look for).
+
+ES needs FreeImage 3 and does not compile with FreeImage 4, which replaced
+it in Debian in December 2026. Without a FreeImage 3 on the system, the
+script takes Debian's last packages of it (3.18.0+ds2-11+b5, amd64) from
+snapshot.debian.org, checks their SHA-256 and unpacks them under
+`target/es-reference/freeimage3`; nothing is installed. Without a network,
+copy both `.deb` files there first. A reference built before the change
+fails with `harness crashed on ping` (status 127): run the script again.
 
 ## Building the reference
 
@@ -130,6 +137,7 @@ commit is reused, CMake rebuilds what changed) and writes everything under
 | `src/emulationstation` | the ES binary (ES's CMake writes executables into the source tree)[^es-cmake] |
 | `build/` | ES's CMake build tree (`build.log`) |
 | `freetype/` | the FreeType ES and the harness link (see below) |
+| `freeimage3/` | FreeImage 3, only when the system has none (see below) |
 | `harness-build/es-harness` | the differential harness |
 | `themes/carbon/` | RetroPie's carbon theme at `b09973e`[^carbon] |
 
