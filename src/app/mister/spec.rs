@@ -551,6 +551,9 @@ fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, Str
     })
 }
 
+/// An entry of a core's menu: its type and index.
+type MenuEntry = (LoadType, u32);
+
 /// The slots of the catalogues before revision 2 that no entry of the
 /// core's menu has: the core, the type and index written, then the entry's.
 ///
@@ -558,7 +561,7 @@ fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, Str
 /// which was the right one; since its cdae0f9 it loads nothing. The files of
 /// `es_systems.cfg` are the user's (the installer keeps them), so they are
 /// corrected as they are read. The right index works with every Main.
-const CORRECTED_SLOTS: &[(&str, (LoadType, u32), (LoadType, u32))] = {
+const CORRECTED_SLOTS: &[(&str, MenuEntry, MenuEntry)] = {
     use LoadType::{File, Mount};
     &[
         ("Arcadia", (File, 1), (File, 0)),
