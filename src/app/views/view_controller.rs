@@ -2031,7 +2031,7 @@ impl ViewController {
         }
     }
 
-    /// Degauss's nearby artwork (`artwork_prefetch`, off by default) for
+    /// Degauss's nearby artwork (`artwork_prefetch`, on by default) for
     /// the game list shown at rest.
     fn advance_prefetch(&self, delta_time: i32) {
         let on = settings::get_bool(artwork_prefetch::SETTING);

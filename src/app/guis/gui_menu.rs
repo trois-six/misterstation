@@ -1415,7 +1415,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     });
 }
 
-/// Degauss's image preparation (`artwork_prefetch`), off by default (both
+/// Degauss's image preparation (`artwork_prefetch`), on by default (both
 /// forms of the menu).
 pub(crate) fn add_prefetch_row(s: &mut GuiSettings) {
     s.add_switch(

@@ -4,7 +4,7 @@ title: "Porting notes: Degauss's navigation features (personal folders, folder a
 description: How MiSTerStation re-implements the navigation features of the Degauss MiSTer frontend from its documented behaviour (the artwork a folder takes from its single game, the per-folder FOLDER POSITION and GAME NAME DISPLAY, the personal folders and the edited order of the system view, the controller tester, the artwork of the neighbours prepared at rest, the 40 ms duplicate press filter and the three-second prompt before the startup game), with the settings, the costs, the deviations and the tests.
 tags: [porting, degauss, input, settings, gamelist, collections, images, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:30:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T14:36:50Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Personal Home, Folder Options, Folder artwork, Controllers, Start Last Game on Boot (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-releases, resource: "https://github.com/giancarloerra/Degauss/releases", title: "Degauss release notes: duplicate presses, image preparation" }
@@ -26,7 +26,7 @@ screen the user opens.
 | Game name display | `GameNameDisplay` (`""`, full), `<system>.folder["<path>"].uinames` (unset, global) | `src/app/views/gamelist/name_tags.rs`, `folder_options.rs` |
 | Personal folders | `PersonalHome` (off), `personal_home.xml` | `src/app/personal_home.rs`, `src/app/guis/gui_edit_home.rs` |
 | Controller tester | (a screen) | `src/app/guis/gui_controller_tester.rs` |
-| Nearby artwork | `PreloadNeighbourArtwork` (off) | `src/app/views/artwork_prefetch.rs` |
+| Nearby artwork | `PreloadNeighbourArtwork` (on) | `src/app/views/artwork_prefetch.rs` |
 | Duplicate presses | `DebouncePresses` (off) | `src/core/backend/debounce.rs` |
 | Startup prompt | `StartupGamePrompt` (off) | `src/app/guis/gui_startup_game.rs` |
 
@@ -178,7 +178,9 @@ the page shows; `preloadExtraNeighbours` is the system view's. Nothing
 prepared the next game's picture: with a RetroPie theme it is decoded on
 the main thread at the step, with a Batocera theme it appears once the
 loader has read it. So the option brings something, but costs reads and
-memory for games that may never be selected: it is off by default.
+memory for games that may never be selected. It is on by default, unlike
+Degauss's: the owner's decision of 2026-12-24, after the measurement
+below.
 
 At most 16 textures are kept, and none is asked for once the textures take
 half of `MaxVRAM`. No thread or timer of its own; nothing while the list

@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T14:36:50Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -523,8 +523,9 @@ installation (details in the
   PRESSES.
 * **The game launched at startup**: ASK BEFORE THE STARTUP GAME, under
   STOP LAUNCHING THIS GAME AT STARTUP, leaves three seconds to cancel.
-* **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK): reads the
-  next games' pictures while the list is at rest; it uses more memory.
+* **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK, on by
+  default): reads the next games' pictures while the list is at rest. Turn
+  it off to save about 10 MB of memory.
 
 ## Menu music from the network
 
