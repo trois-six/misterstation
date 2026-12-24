@@ -40,7 +40,8 @@
 //! Access (owner's decisions): requests from this machine are served;
 //! from the network only with public access on, and with the token
 //! (`Authorization: Bearer <token>`, a `token=<token>` query parameter,
-//! which also sets a cookie for the web page, or that cookie), of at
+//! which also sets a cookie for the web page, kept 30 days with
+//! `stay=1`, or that cookie), of at
 //! least 12 characters; a request without the right one holds the server
 //! for [`WRONG_TOKEN_DELAY`] (no fast guessing). Clients on this machine
 //! are trusted, as in Batocera (a documented limit). Batocera
@@ -97,6 +98,10 @@ use crate::core::window::UiThread;
 const UI_TIMEOUT: Duration = Duration::from_secs(10);
 /// The cookie holding the token for the web page.
 const TOKEN_COOKIE: &str = "esapitoken";
+/// How long the browser keeps the cookie when its user asks to stay signed
+/// in (30 days, in seconds): `Max-Age`, counted by the browser, so this
+/// machine's clock does not matter.
+const STAY_SIGNED_IN: u32 = 30 * 24 * 60 * 60;
 /// The largest text bodies (`/notify`, `/launch`, metadata...).
 const MAX_TEXT_BODY: usize = 1024 * 1024;
 /// The largest partial gamelist.
@@ -113,6 +118,16 @@ pub fn handler(ui: UiThread, cfg: ApiConfig) -> Handler {
 }
 
 // Access ---------------------------------------------------------------------
+
+/// The header value giving the token's cookie: for the browser's session,
+/// or for 30 days with `stay`.
+fn token_cookie(token: &str, stay: bool) -> String {
+    let mut cookie = format!("{TOKEN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict");
+    if stay {
+        cookie.push_str(&format!("; Max-Age={STAY_SIGNED_IN}"));
+    }
+    cookie
+}
 
 /// The header value forgetting the token's cookie.
 pub(super) fn expired_cookie() -> String {
@@ -464,7 +479,7 @@ fn opens_the_page(req: &Request) -> bool {
 }
 
 /// The page asking for the token, in place of the bare `401`: the same
-/// request with `token=` sets the cookie. (Without scripts the form does
+/// request with `token=` sets the cookie, for 30 days with `stay=1`. (Without scripts the form does
 /// it, the token staying in the browser's history.)
 const SIGN_IN: &str = r#"<!DOCTYPE html>
 <html lang="en">
@@ -480,6 +495,8 @@ form { display: grid; gap: 12px; max-width: 24rem; }
 h1 { margin: 0; font-size: 1.5rem; }
 p { margin: 0; color: #a4aebb; }
 label { display: grid; gap: 4px; }
+.stay { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.stay input { min-height: 0; width: 20px; height: 20px; margin: 0; accent-color: #f2b441; }
 input, button { font: inherit; min-height: 44px; padding: 8px 12px; border-radius: 6px; border: 1px solid #3a434f; background: #1f242c; color: inherit; }
 button { background: #f2b441; color: #1d1503; font-weight: 600; cursor: pointer; }
 #wrong { color: #ff8f7a; }
@@ -489,6 +506,7 @@ button { background: #f2b441; color: #1d1503; font-weight: 600; cursor: pointer;
 <form method="get" action="/index.html">
 <h1>MiSTerStation</h1>
 <label>Web API token <input type="password" name="token" required autofocus autocomplete="current-password"></label>
+<label class="stay"><input type="checkbox" name="stay" value="1"> Stay signed in for 30 days</label>
 <p id="wrong" role="alert"></p>
 <button type="submit">Sign in</button>
 <p>The token is in the settings on the TV, under WEB API TOKEN.</p>
@@ -500,7 +518,8 @@ document.forms[0].addEventListener("submit", async (e) => {
   const wrong = document.getElementById("wrong");
   wrong.textContent = "";
   try {
-    const answer = await fetch("/caps?token=" + encodeURIComponent(e.target.token.value.trim()));
+    const stay = e.target.stay.checked ? "&stay=1" : "";
+    const answer = await fetch("/caps?token=" + encodeURIComponent(e.target.token.value.trim()) + stay);
     if (answer.ok) location.reload();
     else wrong.textContent = "This is not the token.";
   } catch { wrong.textContent = "MiSTerStation does not answer."; }
@@ -556,10 +575,8 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             return;
         }
         Access::QueryToken => {
-            let cookie = format!(
-                "{TOKEN_COOKIE}={}; Path=/; HttpOnly; SameSite=Strict",
-                cfg.token
-            );
+            let stay = ex.req.has_param_value("stay", "1");
+            let cookie = token_cookie(&cfg.token, stay);
             ex.add_header("Set-Cookie", &cookie);
         }
         Access::Local | Access::Token => {}

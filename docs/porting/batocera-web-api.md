@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, our own web page (library, collections, personal home, scraper, remote control) compared with Degauss's, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T22:15:46Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T14:36:50Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -117,7 +117,10 @@ the row says what to turn on.
 * A browser opening the page without the token (`GET /` or `/index.html`
   accepting `text/html`) gets the same `401` with a form asking for it.
   The page takes the token out of the address. `POST /web/logout` forgets
-  the cookie, which lasts as long as the browser's session.
+  the cookie, which lasts as long as the browser's session, or 30 days
+  (`stay=1`, sent with the token) when STAY SIGNED IN FOR 30 DAYS is ticked
+  in the form. It is unticked by default; the page opened by the QR code
+  has the session's cookie. A new token signs every browser out.
 * The page is sent with a `Content-Security-Policy` (nothing but this
   server, never in another site's frame), and every file with
   `X-Content-Type-Options: nosniff`; an SVG opened alone runs no script.
@@ -360,7 +363,8 @@ home; `413` above).
 | Kiosk restrictions | added for the new routes |
 | QR code, sign in, sign out | added |
 | CRT image effect | added, a choice of the browser |
-| HTTPS, session of 30 days | left out: owner's decisions (a certificate every browser warns about; a lasting cookie) |
+| Session of 30 days | added: a box to tick when signing in, off by default |
+| HTTPS | left out: owner's decision (a certificate every browser warns about) |
 | Settings, themes and their editor, layouts, controllers, INI profile, scripts, core updates and catalogue | left out: owner's decision, they open the machine's settings to the network. On the TV |
 | Pictures for systems and folders | left out: they come from the theme |
 | Artwork pack matching | left out: on the TV |

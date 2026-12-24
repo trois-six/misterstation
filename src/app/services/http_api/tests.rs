@@ -1135,6 +1135,23 @@ fn the_web_page_and_its_routes_need_the_token() {
     assert!(!SIGN_IN.contains("http://") && !SIGN_IN.contains("https://"));
 }
 
+/// The cookie lasts as long as the browser's session, or 30 days when its
+/// user asks for it.
+#[test]
+fn staying_signed_in() {
+    let session = token_cookie("abcd-efgh-ijkl", false);
+    assert_eq!(
+        session,
+        "esapitoken=abcd-efgh-ijkl; Path=/; HttpOnly; SameSite=Strict"
+    );
+    assert_eq!(
+        token_cookie("abcd-efgh-ijkl", true),
+        format!("{session}; Max-Age=2592000")
+    );
+    // unticked unless the user ticks it
+    assert!(SIGN_IN.contains(r#"<input type="checkbox" name="stay" value="1">"#));
+}
+
 /// The page asks nothing of another server, and puts no data in as HTML.
 #[test]
 fn the_page_is_self_contained() {
