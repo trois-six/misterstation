@@ -588,6 +588,13 @@ fn correct_slot(rbf: &str, slot: &mut Slot) {
     let rbf = slot.rbf.as_deref().unwrap_or(rbf);
     let core = rbf.rsplit('/').next().unwrap_or(rbf);
     let written = (slot.load_type, slot.index);
+    // the core's cartridges: the first of two entries without a digit, where
+    // the last one (SG-1000) wins; the Adam core plays them
+    if core == "ColecoVision" && written == (LoadType::File, 1) {
+        slot.rbf = Some("_Computer/ColecoAdam".to_string());
+        slot.index = 0;
+        return;
+    }
     if let Some((_, _, right)) = CORRECTED_SLOTS
         .iter()
         .find(|(c, wrong, _)| *c == core && *wrong == written)
@@ -640,6 +647,16 @@ mod tests {
         assert_eq!(index("_Console/PSX", own), (LoadType::File, 0));
         let own = r#"<slot ext=".a" type="f" index="1" rbf="_Console/PSX"/>"#;
         assert_eq!(index("_Console/NES", own), (LoadType::File, 1));
+        // the ColecoVision's cartridges go to the Adam core, not its SG-1000's
+        let s = parse(
+            r#"<system><name>x</name><mister rbf="_Console/ColecoVision">
+            <slot ext=".col" type="f" index="1"/><slot ext=".sg" type="f" index="0"/>
+            </mister></system>"#,
+        );
+        let slots = s.unwrap().unwrap().slots;
+        assert_eq!(slots[0].rbf.as_deref(), Some("_Computer/ColecoAdam"));
+        assert_eq!((slots[0].index, slots[1].index), (0, 0));
+        assert_eq!(slots[1].rbf, None);
         // the one-slot shorthand
         let s = parse(
             r#"<system><name>x</name><mister rbf="_Console/SNES" type="f" index="0"/></system>"#,

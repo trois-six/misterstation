@@ -73,7 +73,8 @@ matches and whose digit after `F`/`S`, `FS`, `FC` or `SC` equals
   Boy Advance, the Lynx...); since revision 2 every slot has the exact
   digit, and those of the earlier files are corrected as they are read
   ([notes](../porting/mister.md)). The ColecoVision's cartridges, the
-  first of two `F,` entries, are out of reach with that Main.
+  first of two `F,` entries, are out of reach with that Main: they are
+  loaded by the Adam core.
 
 The `CONF_STR` of each core was read from its MiSTer-devel repository
 (the default branch of 2026-12-18)[^confstr]; Degauss's table[^degauss]

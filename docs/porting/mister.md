@@ -844,10 +844,16 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
   screenshot) with index 0, not with 1.
   A NES save state loaded through `/runningGame/savestates/load`: the game
   started again and showed the text changed in the state's file.
-* **ColecoVision cartridges do not load with Main 20261203 and later.** The
-  core has two entries without a digit (`F,COLBINROM` and `F,SG`), and the
-  last one wins: no index reaches the first. It needs a change in the core
-  or in Main.
+* **ColecoVision cartridges run in the Adam core** (owner's decision,
+  2026-12-24). The ColecoVision core has two entries without a digit
+  (`F,COLBINROM` and `F,SG`) and the last one wins: with Main 20261203 no
+  index reaches the first. `_Computer/ColecoAdam` has the console's BIOS
+  built in and one `F,` entry (index 0). Tried on the board: Pitstop in
+  the core's default "Computer" mode, Antarctic Adventure and Tarzan in
+  "Console". No option is set: the ColecoVision core, which keeps the
+  `.sg` games, would show an error for one it does not have. The slots of
+  earlier files are redirected as they are read, so the Adam core must be
+  installed.
 * **Corrections** (bugs: a file loaded into the wrong slot): the PC-FX
   CD in `S0` (`S2` is the FX-BMP card), the Mac Plus floppies in `S2`
   (`F1` is the ROM loader), the CD32 drive at Minimig index 4 (index 1

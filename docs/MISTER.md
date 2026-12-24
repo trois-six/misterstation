@@ -663,7 +663,7 @@ on merged USB drives and network shares) and their cores:
 | Atari Lynx | `atarilynx` | `games/AtariLynx` | `_Console/AtariLynx` |
 | Atari Jaguar | `atarijaguar` | `games/Jaguar` | `_Console/Jaguar` |
 | Atari Jaguar CD | `atarijaguarcd` | `games/Jaguar` | `_Console/Jaguar` |
-| ColecoVision | `colecovision` | `games/Coleco` | `_Console/ColecoVision` |
+| ColecoVision | `colecovision` | `games/Coleco` | `_Computer/ColecoAdam` |
 | Mattel Intellivision | `intellivision` | `games/Intellivision` | `_Console/Intellivision` |
 | GCE Vectrex | `vectrex` | `games/VECTREX` | `_Console/Vectrex` |
 | Magnavox Odyssey 2 / Videopac | `videopac` | `games/ODYSSEY2` | `_Console/Odyssey2` |
