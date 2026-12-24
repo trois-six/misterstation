@@ -1981,21 +1981,44 @@ mod tests {
         super::super::release();
     }
 
+    /// The main thread waiting for the state, until dropped (a failed test
+    /// too: the counter is the process's, the next tests would wait for it).
+    struct MainWaits;
+
+    impl MainWaits {
+        fn new() -> Self {
+            MAIN_WAITS.fetch_add(1, Ordering::AcqRel);
+            Self
+        }
+    }
+
+    impl Drop for MainWaits {
+        fn drop(&mut self) {
+            MAIN_WAITS.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+
     #[test]
     fn nothing_is_written_ahead_while_the_main_thread_waits_for_the_state() {
         let _lock = crate::core::test_lock::lock();
         let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
         let c = Arc::new(c);
         let d = decode();
-        MAIN_WAITS.fetch_add(1, Ordering::AcqRel);
+        let waits = MainWaits::new();
         let thread = {
             let (c, job) = (Arc::clone(&c), job(&d));
             std::thread::spawn(move || write_ahead(&c, &job, &mut [0; 4], &|| false))
         };
+        // (its place taken, however long the thread takes to start)
+        let start = Instant::now();
+        while lock(&c.state).raster.textures.is_empty() {
+            assert!(start.elapsed() < crate::test_support::WAIT, "no place");
+            std::thread::sleep(Duration::from_millis(1));
+        }
         std::thread::sleep(Duration::from_millis(30));
-        // (its place taken, nothing written)
+        // (nothing written)
         assert_eq!(lock(&c.state).raster.textures[0].written, 0);
-        MAIN_WAITS.fetch_sub(1, Ordering::AcqRel);
+        drop(waits);
         assert_eq!(thread.join().unwrap(), AheadEnd::Done);
         let t = &lock(&c.state).raster.textures[0];
         assert!(!t.writing);
