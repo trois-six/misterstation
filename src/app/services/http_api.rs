@@ -122,11 +122,12 @@ pub fn handler(ui: UiThread, cfg: ApiConfig) -> Handler {
 /// The header value giving the token's cookie: for the browser's session,
 /// or for 30 days with `stay`.
 fn token_cookie(token: &str, stay: bool) -> String {
-    let mut cookie = format!("{TOKEN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict");
+    let cookie = format!("{TOKEN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict");
     if stay {
-        cookie.push_str(&format!("; Max-Age={STAY_SIGNED_IN}"));
+        format!("{cookie}; Max-Age={STAY_SIGNED_IN}")
+    } else {
+        cookie
     }
-    cookie
 }
 
 /// The header value forgetting the token's cookie.
