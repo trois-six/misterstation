@@ -40,8 +40,9 @@ fn full_state() -> Vec<String> {
 
 /// The log lines written since `before` (without their time), the lines
 /// of the arcade databases' reading left out: read once per process, the
-/// index does not read them (a deliberate difference), and the index's
-/// own debug lines.
+/// index does not read them (a deliberate difference), the index's own
+/// debug lines, and what a Wi-Fi scan another test left running logs from
+/// its thread.
 fn log_since(before: usize) -> Vec<String> {
     crate::core::log::flush();
     let text = fs::read_to_string(crate::core::log::get_log_path()).unwrap();
@@ -56,6 +57,7 @@ fn log_since(before: usize) -> Vec<String> {
                 "arcaderoms",
                 "gamesdb",
                 "Library index: ",
+                "MiSTer: Wi-Fi scan failed",
             ]
             .iter()
             .any(|db| l.contains(db))
