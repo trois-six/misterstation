@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:10:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -829,12 +829,23 @@ added and corrected, what is left out and why, the platform names and
 the costs are in [MiSTer system libraries](../research/mister-system-libraries.md).
 
 * **MGL parameters.** Main matches `<file type index>` against the
-  core's `CONF_STR` digit (none is 0); the last matching entry wins, and
-  an index matching nothing falls back to the menu's first entry
-  (`mgl_struct` is cleared to 0, the "not found" test never fires).
-  New systems use the exact digit; the existing indices that work
-  through the fallback are kept (ES quirk-like: Main's behaviour,
-  board-tested launches).
+  core's `CONF_STR` digit (none is 0); the last matching entry wins. An
+  index matching nothing fell back to the menu's first entry until Main
+  20261203, which loads nothing (cdae0f9 sets the "not found" value it
+  tests): the core starts, on its empty screen. Every slot therefore uses
+  the exact digit since catalogue revision 2 (NES, SNES, GBA, 32X, Lynx,
+  Jaguar, Atari 5200, Channel F, Arcadia, Astrocade, VC 4000, Game & Watch
+  and Adam cartridges relied on the fallback), which every Main accepts.
+  `spec::CORRECTED_SLOTS` reads the slots of the earlier catalogues as the
+  right ones: an installed `es_systems.cfg` is the user's and is kept.
+* **Checked on the board** (2026-12-24, Main 20261203): the menus of the
+  installed cores, as Main holds them in memory, for the corrected systems
+  and the cores without public sources; an NES game loaded (Main's
+  screenshot) with index 0, not with 1.
+* **ColecoVision cartridges do not load with Main 20261203 and later.** The
+  core has two entries without a digit (`F,COLBINROM` and `F,SG`), and the
+  last one wins: no index reaches the first. It needs a change in the core
+  or in Main.
 * **Corrections** (bugs: a file loaded into the wrong slot): the PC-FX
   CD in `S0` (`S2` is the FX-BMP card), the Mac Plus floppies in `S2`
   (`F1` is the ROM loader), the CD32 drive at Minimig index 4 (index 1

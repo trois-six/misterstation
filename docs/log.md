@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Update**: [MiSTer porting notes](porting/mister.md), "The system catalogue", and [MiSTer system libraries](research/mister-system-libraries.md): the exact MGL indices Main 20261203 requires (catalogue revision 2), the correction of the earlier files, and the ColecoVision's cartridges that no index reaches.
 * **Update**: [Reference EmulationStation and differential tests](es-reference.md): the reference builds with a private FreeImage 3 when the system only has FreeImage 4.
 * **Update**: [Degauss's navigation features](porting/degauss-navigation-features.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): PREPARE NEARBY ARTWORK is on by default (the owner's decision, after the measurement on the DE10-Nano).
 * **Update**: [web API notes](porting/batocera-web-api.md): STAY SIGNED IN FOR 30 DAYS in the sign-in form.

@@ -11,8 +11,8 @@
 //!   ...
 //!   <command>mister</command>
 //!   <mister rbf="_Console/NES" folder="NES">
-//!     <slot ext=".nes" type="f" index="1" delay="2"/>
-//!     <slot ext=".fds" type="f" index="1" delay="2" setname="FDS"/>
+//!     <slot ext=".nes" type="f" index="0" delay="2"/>
+//!     <slot ext=".fds" type="f" index="0" delay="2" setname="FDS"/>
 //!   </mister>
 //! </system>
 //! ```
@@ -36,7 +36,7 @@
 //!   (`core_browser::browse_roots`), never the drives' folders.
 //! * `type`, `index`, `delay`, `reset_delay`, `reset_hold`: a default slot,
 //!   used for any extension no `<slot>` claims. Shorthand for one-slot
-//!   systems: `<mister rbf="_Console/SNES" type="f" index="0" delay="2"/>`.
+//!   systems: `<mister rbf="_Console/SNES" type="f" index="1" delay="2"/>`.
 //!
 //! `<slot>` children: `ext` (extensions, whitespace or comma separated,
 //! case-insensitive, `?` matches one character), `type` (`f`/`s`), `index`,
@@ -52,6 +52,9 @@
 //! folder its `romsets.xml` names (the Neo Geo core, see
 //! [`super::romsets`]); such a set is listed as a game and launched
 //! through this slot.
+//!
+//! A type and index that no entry of the core's menu has, but that earlier
+//! catalogues used, are read as the right ones ([`CORRECTED_SLOTS`]).
 //!
 //! `<option name value [page] [default="1"]>` children become MGL options.
 //!
@@ -227,6 +230,12 @@ impl MisterSpec {
                     });
                 }
                 other => log::warn!("system \"{system}\": unknown <mister> child <{other}>"),
+            }
+        }
+        let mut default_slot = default_slot;
+        if let Some(rbf) = attr(node, "rbf") {
+            for slot in slots.iter_mut().chain(&mut default_slot) {
+                correct_slot(rbf, slot);
             }
         }
         if mode == LaunchMode::Mgl && slots.is_empty() && default_slot.is_none() {
@@ -542,6 +551,48 @@ fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, Str
     })
 }
 
+/// The slots of the catalogues before revision 2 that no entry of the
+/// core's menu has: the core, the type and index written, then the entry's.
+///
+/// Main_MiSTer before 20261203 took the first entry of the menu for them,
+/// which was the right one; since its cdae0f9 it loads nothing. The files of
+/// `es_systems.cfg` are the user's (the installer keeps them), so they are
+/// corrected as they are read. The right index works with every Main.
+const CORRECTED_SLOTS: &[(&str, (LoadType, u32), (LoadType, u32))] = {
+    use LoadType::{File, Mount};
+    &[
+        ("Arcadia", (File, 1), (File, 0)),
+        ("Astrocade", (File, 1), (File, 0)),
+        ("Atari5200", (Mount, 1), (File, 1)),
+        ("AtariLynx", (File, 1), (File, 0)),
+        ("CDi", (Mount, 1), (Mount, 0)),
+        ("ChannelF", (File, 1), (File, 0)),
+        ("ColecoAdam", (File, 1), (File, 0)),
+        ("GBA", (File, 1), (File, 0)),
+        ("GnW", (File, 1), (File, 0)),
+        ("Jaguar", (File, 0), (File, 1)),
+        ("NES", (File, 1), (File, 0)),
+        ("S32X", (File, 1), (File, 0)),
+        ("SNES", (File, 0), (File, 1)),
+        ("VC4000", (File, 1), (File, 0)),
+        ("VIC20", (Mount, 0), (Mount, 1)),
+    ]
+};
+
+/// Gives `slot` the entry it means in the menu of `rbf` (the system's core,
+/// or the slot's own), see [`CORRECTED_SLOTS`].
+fn correct_slot(rbf: &str, slot: &mut Slot) {
+    let rbf = slot.rbf.as_deref().unwrap_or(rbf);
+    let core = rbf.rsplit('/').next().unwrap_or(rbf);
+    let written = (slot.load_type, slot.index);
+    if let Some((_, _, right)) = CORRECTED_SLOTS
+        .iter()
+        .find(|(c, wrong, _)| *c == core && *wrong == written)
+    {
+        (slot.load_type, slot.index) = *right;
+    }
+}
+
 /// Whether lowercase `name` ends with extension `ext` (`?` = any char).
 fn ext_matches(name: &str, ext: &str) -> bool {
     let (n, e) = (name.as_bytes(), ext.as_bytes());
@@ -556,6 +607,68 @@ fn ext_matches(name: &str, ext: &str) -> bool {
 mod tests {
     use super::*;
     use crate::core::utils::pugixml::XmlDocument;
+
+    /// Main 20261203 loads nothing for an index that no menu entry has: the
+    /// slots of the earlier catalogues are read as the right ones, and the
+    /// shipped file has none of them.
+    #[test]
+    fn slots_of_earlier_catalogues_are_corrected() {
+        let index = |rbf: &str, slot: &str| {
+            let s = parse(&format!(
+                r#"<system><name>x</name><mister rbf="{rbf}">{slot}</mister></system>"#
+            ))
+            .unwrap()
+            .unwrap();
+            (s.slots[0].load_type, s.slots[0].index)
+        };
+        let f1 = r#"<slot ext=".a" type="f" index="1"/>"#;
+        let f0 = r#"<slot ext=".a" type="f" index="0"/>"#;
+        let s1 = r#"<slot ext=".a" type="s" index="1"/>"#;
+        assert_eq!(index("_Console/NES", f1), (LoadType::File, 0));
+        assert_eq!(index("_Console/NES", f0), (LoadType::File, 0));
+        assert_eq!(index("_Console/SNES", f0), (LoadType::File, 1));
+        assert_eq!(index("_Console/Atari5200", s1), (LoadType::File, 1));
+        // other entries and other cores stay as written
+        let bios = r#"<slot ext=".a" type="f" index="2"/>"#;
+        assert_eq!(index("_Console/NES", bios), (LoadType::File, 2));
+        assert_eq!(index("_Console/PSX", f1), (LoadType::File, 1));
+        // the slot's own core counts
+        let own = r#"<slot ext=".a" type="f" index="1" rbf="_Console/GBA"/>"#;
+        assert_eq!(index("_Console/PSX", own), (LoadType::File, 0));
+        let own = r#"<slot ext=".a" type="f" index="1" rbf="_Console/PSX"/>"#;
+        assert_eq!(index("_Console/NES", own), (LoadType::File, 1));
+        // the one-slot shorthand
+        let s = parse(
+            r#"<system><name>x</name><mister rbf="_Console/SNES" type="f" index="0"/></system>"#,
+        );
+        assert_eq!(s.unwrap().unwrap().default_slot.unwrap().index, 1);
+
+        let text = include_str!("../../../resources/mister/es_systems.cfg");
+        for block in text.split("<mister ").skip(1) {
+            let block = block.split("</mister>").next().unwrap();
+            let value = |tag: &str, name: &str| {
+                let at = tag.find(&format!("{name}=\""))? + name.len() + 2;
+                tag[at..].split('"').next().map(str::to_owned)
+            };
+            let Some(rbf) = value(block.split('>').next().unwrap(), "rbf") else {
+                continue;
+            };
+            for tag in block.split("<slot ").skip(1) {
+                let tag = tag.split('>').next().unwrap();
+                let rbf = value(tag, "rbf").unwrap_or_else(|| rbf.clone());
+                let written = (
+                    LoadType::parse(&value(tag, "type").unwrap()).unwrap(),
+                    value(tag, "index").unwrap().parse::<u32>().unwrap(),
+                );
+                assert!(
+                    !CORRECTED_SLOTS
+                        .iter()
+                        .any(|(c, wrong, _)| rbf.ends_with(&format!("/{c}")) && *wrong == written),
+                    "{rbf}: {tag}"
+                );
+            }
+        }
+    }
 
     fn parse(xml: &str) -> Result<Option<MisterSpec>> {
         let mut doc = XmlDocument::new();
@@ -574,8 +687,8 @@ mod tests {
         <name>nes</name>
         <path>/media/fat/games/NES</path>
         <mister rbf="_Console/NES" folder="NES, Famicom">
-          <slot ext=".nes .unf" type="f" index="1" delay="2"/>
-          <slot ext="FDS" type="F" index="1" delay="2" setname="FDS"/>
+          <slot ext=".nes .unf" type="f" index="0" delay="2"/>
+          <slot ext="FDS" type="F" index="0" delay="2" setname="FDS"/>
           <option name="Region" value="NTSC" default="1"/>
         </mister>
       </system>"#;
@@ -617,7 +730,7 @@ mod tests {
             m.to_xml().unwrap(),
             "<mistergamedescription>\n\
              \t<rbf>_Console/NES</rbf>\n\
-             \t<file delay=\"2\" type=\"f\" index=\"1\" path=\"/media/fat/games/NES/Zelda.NES\"/>\n\
+             \t<file delay=\"2\" type=\"f\" index=\"0\" path=\"/media/fat/games/NES/Zelda.NES\"/>\n\
              \t<option name=\"Region\" value=\"NTSC\" default=\"1\"/>\n\
              </mistergamedescription>\n"
         );
@@ -639,7 +752,7 @@ mod tests {
     fn shorthand_default_slot_and_reset() {
         let s = parse(
             r#"<system><name>atarijaguar</name>
-               <mister rbf="_Console/Jaguar" type="f" index="0" delay="1" reset_delay="1" reset_hold="1"/>
+               <mister rbf="_Console/Jaguar" type="f" index="1" delay="1" reset_delay="1" reset_hold="1"/>
                </system>"#,
         )
         .unwrap()
@@ -654,7 +767,7 @@ mod tests {
                 Item::File(FileItem {
                     delay: 1,
                     load_type: LoadType::File,
-                    index: 0,
+                    index: 1,
                     path: "/g/Doom.j64".into()
                 }),
                 Item::Reset(ResetItem { delay: 1, hold: 1 }),

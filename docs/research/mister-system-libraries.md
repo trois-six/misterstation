@@ -4,7 +4,7 @@ title: "MiSTer system libraries: MiSTerStation's catalogue against Degauss and t
 description: "The diff between the systems MiSTerStation's MiSTer catalogue (resources/mister/es_systems.cfg) knew on 2026-12-18 and the libraries Degauss 1.3.4 and the MiSTer distributions (Distribution_MiSTer, Update_All's databases) offer, how each core's MGL parameters were checked against its CONF_STR and Main_MiSTer's matching, the 95 systems added and 17 corrected, what was left out and why, the platform names and scraper ids, the costs, and how the catalogue could be updated without a release."
 tags: [research, mister, catalogue, es_systems, mgl, cores, degauss, update_all, scrapers, platforms]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:10:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/tree/761a69f8ee87a66118cdabe4153e9939ecbd6cca", title: "Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied" }
   - { id: distribution, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/tree/25d73b7c2293ac93024e431564a8d6cb8225bba0", title: "Distribution_MiSTer db.json at 25d73b7 (2026-12-18): the official cores, games folders and docs" }
@@ -65,16 +65,15 @@ matches and whose digit after `F`/`S`, `FS`, `FC` or `SC` equals
 * **The last match wins.** A core with two unnumbered `F,` entries (the
   ColecoVision's cartridges and SG-1000, the Aquarius's cartridge and
   tape) has both at index 0, and `index="0"` reaches the second one.
-* **No match falls back to the first entry.** `mgl_struct` is cleared
-  with `memset` and nothing sets `submenu` to -1, so the "F/S option not
-  found" test never fires and an index that matches nothing selects the
-  menu's first entry (usually the main loader). This is why the
-  catalogue's NES (`f1` for `FS,NESFDSNSF`), Game Boy Advance, Lynx,
-  Arcadia and ColecoVision cartridges (`f1` reaching the first of two
-  `F,` entries) work, and why Degauss's and Zaparoo's tables, which
-  disagree on these indices, both work. The catalogue keeps the
-  existing indices that work this way (a board-tested launch); every new
-  system uses the exact digit of its `CONF_STR`.
+* **No match fell back to the first entry** until Main 20261203
+  (cdae0f9, 2026-12-02): `submenu` was cleared to 0, so the "F/S option
+  not found" test never fired and the menu's first entry was taken. It is
+  now -1, and an index that matches nothing loads nothing. The catalogue
+  kept such indices at first (the NES's `f1` for `FS,NESFDSNSF`, the Game
+  Boy Advance, the Lynx...); since revision 2 every slot has the exact
+  digit, and those of the earlier files are corrected as they are read
+  ([notes](../porting/mister.md)). The ColecoVision's cartridges, the
+  first of two `F,` entries, are out of reach with that Main.
 
 The `CONF_STR` of each core was read from its MiSTer-devel repository
 (the default branch of 2026-12-18)[^confstr]; Degauss's table[^degauss]

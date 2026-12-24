@@ -1172,7 +1172,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let l = test_launcher(t.path());
         let s = spec(
-            r#"<system><name>nes</name><mister rbf="_Console/NES" type="f" index="1" delay="2"/></system>"#,
+            r#"<system><name>nes</name><mister rbf="_Console/NES" type="f" index="0" delay="2"/></system>"#,
         );
         let rom = Path::new("/media/fat/games/NES/Game.nes");
         assert!(matches!(
@@ -1189,7 +1189,7 @@ mod tests {
             fs::read_to_string(&mgl).unwrap(),
             "<mistergamedescription>\n\
              \t<rbf>_Console/NES</rbf>\n\
-             \t<file delay=\"2\" type=\"f\" index=\"1\" path=\"/media/fat/games/NES/Game.nes\"/>\n\
+             \t<file delay=\"2\" type=\"f\" index=\"0\" path=\"/media/fat/games/NES/Game.nes\"/>\n\
              </mistergamedescription>\n"
         );
         assert!(!l.cfg.mgl_dir.join("Old.mgl").exists());
