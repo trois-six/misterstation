@@ -842,6 +842,8 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
   installed cores, as Main holds them in memory, for the corrected systems
   and the cores without public sources; an NES game loaded (Main's
   screenshot) with index 0, not with 1.
+  A NES save state loaded through `/runningGame/savestates/load`: the game
+  started again and showed the text changed in the state's file.
 * **ColecoVision cartridges do not load with Main 20261203 and later.** The
   core has two entries without a digit (`F,COLBINROM` and `F,SG`), and the
   last one wins: no index reaches the first. It needs a change in the core
