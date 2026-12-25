@@ -103,6 +103,8 @@ subject's own page, under "Deliberate differences". The plans are in the
   a DragonRise). `u-boot.txt` can force 1 ms; no menu does it.
 * Classic `/dev/input/js*` joysticks, Steam controllers and rumble are not
   supported by the native input ([backend notes](backend-native.md)).
+* The order of the guns in LIGHTGUNS does not reach the Sinden driver, whose
+  settings for a second gun follow its own numbering.
 
 # Sound and video
 
@@ -137,10 +139,16 @@ subject's own page, under "Deliberate differences". The plans are in the
   INSTALLED BY THE UPDATES.
 * The arcade games of a RomM server are not listed: it has the ROM sets, not
   the `.mra` files the cores need.
+* WEP and enterprise Wi-Fi networks are listed but cannot be joined.
+* The firewall set up by MiSTer's scripts is not restored after a Linux
+  update; the security page shows it.
+* Reinstalling the same Linux release is not seen as an update: the settings
+  kept for updates are not applied again.
 * The first start of a video reduced by more than two shows black lines for
   a few frames.
 * The analog output for a CRT stays with the official menu core: no FPGA
-  composition there ([CRT notes](mister-crt.md)).
+  composition there ([CRT notes](mister-crt.md)). Scrolling can tear on a
+  CRT, and there is no 480i.
 
 # On a Batocera installation
 
