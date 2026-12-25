@@ -1,16 +1,16 @@
 //! Batocera's additions to the detailed, video and grid views' info panel
 //! (re-implemented from Batocera's `DetailedContainer`, never copied):
 //!
-//! * V12: the new `md_*` elements of a Batocera theme: media images with
+//! * the new `md_*` elements of a Batocera theme: media images with
 //!   fallbacks (`md_fanart`, `md_wheel`, `md_boxart`... and their `_only`
 //!   forms), the region flag (`md_flag`), images shown by a game property
 //!   (`md_kidgame` / `md_notkidgame`, `md_favorite`, `md_hidden`,
 //!   `md_manual`, `md_map`, `md_savestate`, `md_cheevos`...), the
 //!   game time and favorite texts (`md_gametime`, `md_favorite` text and
 //!   their `md_lbl_*` labels);
-//! * V10: per-game theme files (`gameextras` element: `<rom>.xml`,
+//! * per-game theme files (`gameextras` element: `<rom>.xml`,
 //!   `<crc32>.xml`, `<rom>/theme.xml`, `<crc32>/theme.xml` in its folder);
-//! * V9: the folder preview ("This folder contains N games, including:"
+//! * the folder preview ("This folder contains N games, including:"
 //!   and the image of its first game with one) when a folder has no
 //!   description.
 //!
@@ -360,7 +360,7 @@ impl BatoceraDetails {
         for (toggle, image) in &self.toggles {
             let visible = match *toggle {
                 Toggle::KidGame(want) => (md.get_opt("kidgame") == Some("true")) == want,
-                // the arcade and controller tables (D34), looked up once per
+                // the arcade and controller tables, looked up once per
                 // game
                 Toggle::GunGame(want) => game_has_trait(file, GameTrait::Lightgun) == want,
                 Toggle::WheelGame(want) => game_has_trait(file, GameTrait::Wheel) == want,
@@ -400,7 +400,7 @@ impl BatoceraDetails {
         }
     }
 
-    /// Batocera's `loadThemedExtras(file)` (V10): the per-game theme file
+    /// Batocera's `loadThemedExtras(file)`: the per-game theme file
     /// of `file`, if the theme has a `gameextras` folder holding one.
     pub fn per_game_theme_file(&self, file: &FileDataRef) -> Option<String> {
         let mut root_path = self.per_game_extras_path.clone();
@@ -447,7 +447,7 @@ impl BatoceraDetails {
 }
 
 /// What a view keeps for Batocera's info panel: the [`BatoceraDetails`]
-/// of a Batocera theme, and the per-game theme file applied (V10).
+/// of a Batocera theme, and the per-game theme file applied.
 #[derive(Default)]
 pub struct BatoceraPanel {
     details: Option<BatoceraDetails>,
@@ -484,7 +484,7 @@ impl BatoceraPanel {
         self.details = BatoceraDetails::from_theme_in(theme, view, base, true);
     }
 
-    /// The theme to apply for `file` (V10): the view's theme with the
+    /// The theme to apply for `file`: the view's theme with the
     /// game's theme file appended, or the view's theme again when the
     /// previous game had one and this one has none; `None` when nothing
     /// changes (the same file is not parsed again).
@@ -536,7 +536,7 @@ impl BatoceraPanel {
     }
 }
 
-/// Batocera's `updateDetailsForFolder(folder)` (V9): the description and
+/// Batocera's `updateDetailsForFolder(folder)`: the description and
 /// image a folder without description shows: the number of games it
 /// contains, the first six, and the image of the first game having one.
 /// `None` for a folder with a description or without displayed games.
@@ -616,7 +616,7 @@ pub fn video_snapshot_path(file: &FileDataRef, source: SnapshotSource) -> String
     }
 }
 
-/// Batocera's folder thumbnail grid (`createFolderGrid`, V9): up to six
+/// Batocera's folder thumbnail grid (`createFolderGrid`): up to six
 /// thumbnails of a folder's games in 3 columns of 2 rows, filled column by
 /// column, each fitted in its cell less a padding of 0.4 % of the screen
 /// height on each side, at the cell's top-left corner (Batocera's grid
@@ -735,8 +735,8 @@ pub fn md_video_flags(theme: &ThemeData, es_flags: u32) -> u32 {
 /// Whether the detailed view gets Batocera's `md_video`
 /// (`DetailedContainer::createVideo`): the view defines a visible one,
 /// with a Batocera theme, and on a Batocera installation with any theme
-/// (owner's decision: Batocera's behaviors follow the installation); ES's
-/// detailed view has none.
+/// (Batocera's behaviors follow the installation); ES's detailed view has
+/// none.
 pub fn detailed_view_has_video(theme: &ThemeData, view: &str) -> bool {
     (theme.is_batocera() || crate::core::installation::is_batocera())
         && theme
@@ -747,8 +747,7 @@ pub fn detailed_view_has_video(theme: &ThemeData, view: &str) -> bool {
 /// The snapshot of the views' `md_video` for `file`: Batocera's,
 /// [`video_snapshot_path`] of the video's `snapshotSource` (a RetroPie
 /// theme can't set one: the game's image), with a Batocera `theme`, and on
-/// a Batocera installation with every theme (owner's decision); ES's
-/// thumbnail otherwise.
+/// a Batocera installation with every theme; ES's thumbnail otherwise.
 pub fn view_video_snapshot(
     theme: &ThemeData,
     source: SnapshotSource,

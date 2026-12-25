@@ -13,9 +13,9 @@ pub mod i_simple_game_list_view;
 pub mod name_tags;
 pub mod video_game_list_view;
 
-/// Batocera's `FileData::setSelectedGame` (X2, T1): the screen reader
-/// says the game and the `game-selected` event is fired. The views call it
-/// only while they are shown (`ISimpleGameListView::showing`).
+/// Batocera's `FileData::setSelectedGame`: the screen reader says the game
+/// and the `game-selected` event is fired. The views call it only while
+/// they are shown (`ISimpleGameListView::showing`).
 pub fn set_selected_game(file: &crate::app::file_data::FileDataRef) {
     if crate::core::text_to_speech::is_enabled() {
         say_selected_game(file);
@@ -27,7 +27,7 @@ pub fn set_selected_game(file: &crate::app::file_data::FileDataRef) {
     );
 }
 
-/// The screen reader part of Batocera's `FileData::setSelectedGame` (T1):
+/// The screen reader part of Batocera's `FileData::setSelectedGame`:
 /// the game's name, then its description, appended. Call it only while
 /// `text_to_speech::is_enabled()`.
 pub fn say_selected_game(file: &crate::app::file_data::FileDataRef) {

@@ -64,8 +64,8 @@ pub trait IGameListView: GuiComponent {
     /// the custom view of the theme it was made for.
     fn get_name(&self) -> &'static str;
     fn launch(&mut self, game: &FileDataRef);
-    /// Batocera's `setThemeName(name)` (V3): draws the view with the
-    /// theme's custom view `name` (made from this view's type), before
+    /// Batocera's `setThemeName(name)`: draws the view with the theme's custom
+    /// view `name` (made from this view's type), before
     /// [`set_theme`](Self::set_theme). Views without theme have nothing to do.
     fn set_theme_name(&mut self, _name: &str) {}
     /// Not in ES (Degauss's folder rotation): the folder open in the list,

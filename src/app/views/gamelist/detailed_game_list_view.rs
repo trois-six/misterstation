@@ -562,13 +562,13 @@ pub(crate) fn panel_artwork(
 }
 
 /// Whether the info panel waits for the list to stop: the list scrolls
-/// fast, and Batocera's `ScrollLoadMedias` (M8, off by default: ES) does
+/// fast, and Batocera's `ScrollLoadMedias` (off by default: ES) does
 /// not ask for the media during fast scrolls.
 pub fn is_scrolling_without_medias(scrolling: bool) -> bool {
     scrolling && !settings::get_bool("ScrollLoadMedias")
 }
 
-/// The parts of an info panel Batocera's folder preview (V9) changes.
+/// The parts of an info panel Batocera's folder preview changes.
 pub struct FolderPreviewHosts<'a> {
     pub md: &'a MetaDataPanel,
     pub image: &'a Rc<RefCell<ImageComponent>>,
@@ -579,15 +579,14 @@ pub struct FolderPreviewHosts<'a> {
     pub video_view: bool,
 }
 
-/// Batocera's folder preview (V9) in an info panel
-/// (`updateDetailsForFolder`), after the panel showed `file`: a folder
-/// without a description shows the games it contains; when one of its
-/// games has an image, a video showing snapshots shows the thumbnail grid
-/// ([`FolderGrid`], none playing), else the folder's own image when it has
-/// none: the grid, or next to a video showing snapshots the first game's
-/// image. The grid (made the first time, a child of the view at the
-/// host's place and depth, faded with the panel) is hidden for anything
-/// else.
+/// Batocera's folder preview in an info panel (`updateDetailsForFolder`),
+/// after the panel showed `file`: a folder without a description shows the
+/// games it contains; when one of its games has an image, a video showing
+/// snapshots shows the thumbnail grid ([`FolderGrid`], none playing), else
+/// the folder's own image when it has none: the grid, or next to a video
+/// showing snapshots the first game's image. The grid (made the first time,
+/// a child of the view at the host's place and depth, faded with the panel)
+/// is hidden for anything else.
 pub fn show_folder_preview(
     hosts: &FolderPreviewHosts<'_>,
     grid: &mut Option<Rc<RefCell<FolderGrid>>>,
@@ -713,7 +712,7 @@ pub struct DetailedGameListView {
     /// view has `md_image` only when the theme defines it, next to a
     /// video).
     image_hidden_for_video: bool,
-    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// Batocera's folder thumbnail grid, made for the first folder
     /// shown.
     folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 
@@ -722,7 +721,7 @@ pub struct DetailedGameListView {
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
 
-    /// Batocera's elements and per-game theme files (V10, V12).
+    /// Batocera's elements and per-game theme files.
     batocera: BatoceraPanel,
 }
 
@@ -846,7 +845,7 @@ impl DetailedGameListView {
                 list.get_selected().clone()
             })
         };
-        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // Batocera: `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
         // for every game: Batocera's `isScrolling()` is false then), only
         // while the view is shown (Batocera's `updateInfoPanel` returns
@@ -867,7 +866,7 @@ impl DetailedGameListView {
                 true
             }
             Some(file) => {
-                // Batocera (V10): the game's own theme file
+                // Batocera: the game's own theme file
                 let theme = self.basic.simple.theme.clone();
                 if let Some(custom) = self.batocera.per_game_theme(&theme, self.get_name(), &file) {
                     self.apply_theme(&custom);
@@ -901,7 +900,7 @@ impl DetailedGameListView {
                 }
                 self.md.set_values(&file);
 
-                // Batocera (V9, V12)
+                // Batocera
                 let hosts = FolderPreviewHosts {
                     md: &self.md,
                     image: &self.image,
@@ -925,8 +924,8 @@ impl DetailedGameListView {
         fade_components(&mut self.fades, fading_out);
     }
 
-    /// `onThemeChanged` with `theme` (the view's, or a game's own theme,
-    /// V10); `mTheme` is not changed.
+    /// `onThemeChanged` with `theme` (the view's, or a game's own theme);
+    /// `mTheme` is not changed.
     fn apply_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic_on_theme_changed(theme);
 
@@ -943,7 +942,7 @@ impl DetailedGameListView {
 
         self.apply_video_theme(theme);
 
-        // Batocera (V12): the new elements of a Batocera theme
+        // Batocera: the new elements of a Batocera theme
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
 
@@ -1036,7 +1035,7 @@ impl DetailedGameListView {
             .any(|child| child.borrow().id() == id)
     }
 
-    /// Batocera's elements (V12).
+    /// Batocera's elements.
     #[cfg(test)]
     pub fn batocera(&self) -> &BatoceraPanel {
         &self.batocera
@@ -1187,7 +1186,7 @@ impl GuiComponent for DetailedGameListView {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.basic_get_help_prompts()
     }
-    // Batocera: the mouse (I8)
+    // Batocera: the mouse
     fn on_action(&mut self, action: &str) -> bool {
         SimpleGameListView::on_action(self, action)
     }
@@ -1206,9 +1205,9 @@ impl GuiComponent for DetailedGameListView {
         i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
     }
     /// `GuiComponent::onShow`, then Batocera's `DetailedGameListView::onShow`
-    /// announcement of the selected game (X2, T1) from its
-    /// `updateInfoPanel`. ES's detailed view has no `onShow`: the panel
-    /// itself is not updated again, only the game announced.
+    /// announcement of the selected game from its `updateInfoPanel`. ES's
+    /// detailed view has no `onShow`: the panel itself is not updated again,
+    /// only the game announced.
     fn on_show(&mut self) {
         self.basic.simple.showing = true;
         self.basic.simple.base.show_children();
@@ -1448,7 +1447,7 @@ mod tests {
         let sub = s.get_root_folder().get_children()[1].clone();
         assert_eq!(sub.get_type(), FileType::Folder);
         v.set_cursor(&sub, false);
-        // V9: the games of the folder, and the first image
+        // The games of the folder, and the first image
         assert_eq!(
             text(&v.md.description),
             "This folder contains 2 games, including: \n- c\n- Delta"
@@ -1522,7 +1521,7 @@ mod tests {
         v.set_cursor(&children[1], false);
         let extras = v.basic.simple.theme_extras.len();
         v.set_cursor(&children[0], false);
-        // V10: a.xml adds its extra for Alpha only
+        // a.xml adds its extra for Alpha only
         assert_eq!(v.basic.simple.theme_extras.len(), extras + 1);
         let texts: Vec<String> = v
             .batocera()
@@ -1877,11 +1876,10 @@ mod tests {
             .collect()
     }
 
-    /// The view's images loaded visible first (owner's decision of
-    /// 2026-12-15): built unread; a frame at rest loads and draws what it
-    /// shows, as ES's; a frame where the view is off the screen reads
-    /// nothing, its updates then load them on the loader thread; once
-    /// loaded the view is the same.
+    /// The view's images loaded visible first: built unread; a frame at
+    /// rest loads and draws what it shows, as ES's; a frame where the view
+    /// is off the screen reads nothing, its updates then load them on the
+    /// loader thread; once loaded the view is the same.
     #[test]
     fn images_load_visible_first() {
         let env = setup();

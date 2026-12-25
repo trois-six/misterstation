@@ -1,4 +1,4 @@
-//! Batocera's mouse on the system view (I8): `SystemView::hitTest`,
+//! Batocera's mouse on the system view: `SystemView::hitTest`,
 //! `onMouseClick`, `onMouseMove`, `onMouseWheel`, the carousel's own
 //! (`CarouselComponent::onMouseClick` / `onMouseMove` / `onMouseWheel`:
 //! the carousel is part of the view here) and the help prompts' actions.

@@ -49,9 +49,9 @@ pub struct VideoGameListView {
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
 
-    /// Batocera's elements and per-game theme files (V10, V12).
+    /// Batocera's elements and per-game theme files.
     batocera: BatoceraPanel,
-    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// Batocera's folder thumbnail grid, made for the first folder
     /// shown.
     folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 }
@@ -196,7 +196,7 @@ impl VideoGameListView {
                 list.get_selected().clone()
             })
         };
-        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // Batocera: `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
         // for every game: Batocera's `isScrolling()` is false then), only
         // while the view is shown (Batocera's `updateInfoPanel` returns
@@ -216,7 +216,7 @@ impl VideoGameListView {
                 true
             }
             Some(file) => {
-                // Batocera (V10): the game's own theme file
+                // Batocera: the game's own theme file
                 let theme = self.basic.simple.theme.clone();
                 if let Some(custom) = self.batocera.per_game_theme(&theme, self.get_name(), &file) {
                     self.apply_theme(&custom);
@@ -256,7 +256,7 @@ impl VideoGameListView {
 
                 self.md.set_values(&file);
 
-                // Batocera (V9, V12)
+                // Batocera
                 let hosts = FolderPreviewHosts {
                     md: &self.md,
                     image: &self.image,
@@ -280,8 +280,8 @@ impl VideoGameListView {
         fade_components(&mut self.fades, fading_out);
     }
 
-    /// `onThemeChanged` with `theme` (the view's, or a game's own theme,
-    /// V10); `mTheme` is not changed.
+    /// `onThemeChanged` with `theme` (the view's, or a game's own theme);
+    /// `mTheme` is not changed.
     fn apply_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic_on_theme_changed(theme);
 
@@ -306,7 +306,7 @@ impl VideoGameListView {
         self.md
             .apply_theme(theme, name, self.basic.simple.base.size());
 
-        // Batocera (V12): the new elements of a Batocera theme
+        // Batocera: the new elements of a Batocera theme
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
 
@@ -502,7 +502,7 @@ impl GuiComponent for VideoGameListView {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.basic_get_help_prompts()
     }
-    // Batocera: the mouse (I8)
+    // Batocera: the mouse
     fn on_action(&mut self, action: &str) -> bool {
         SimpleGameListView::on_action(self, action)
     }
@@ -572,7 +572,7 @@ mod tests {
         v.on_hide();
     }
 
-    /// The NeoGeo theme's video view (Batocera 43.1 cabinet, 1920x1080):
+    /// The NeoGeo theme's video view (Batocera 43.1, 1920x1080):
     /// the metadata labels and values hidden at `2 2` with their own sizes,
     /// the description styled but not placed.
     const NEOGEO_VIDEO: &str = "<theme><formatVersion>7</formatVersion><view name=\"video\">\
@@ -723,8 +723,8 @@ mod tests {
         v.set_theme(&s.get_theme());
         v.on_show();
 
-        // where Batocera 43.1 draws it on the cabinet: (19.2, 999),
-        // 921.6 x 81 (a 54 px line of FONT_SIZE_SMALL)
+        // where Batocera 43.1 draws it: (19.2, 999), 921.6 x 81 (a 54 px
+        // line of FONT_SIZE_SMALL)
         let c = v.md.desc_container.borrow();
         let (pos, size) = (c.get_position(), c.get_size());
         assert!((pos.x - 19.2).abs() < 1e-3, "{pos:?}");

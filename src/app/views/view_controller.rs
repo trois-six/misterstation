@@ -109,7 +109,7 @@ pub enum GameListViewType {
     Detailed,
     Grid,
     Video,
-    /// Batocera's `GAMECAROUSEL` (V1).
+    /// Batocera's `GAMECAROUSEL`.
     GameCarousel,
 }
 
@@ -326,7 +326,7 @@ fn power_saver_instant() -> bool {
     settings::get_string("PowerSaverMode") == "instant"
 }
 
-/// Batocera's view transition (M7), between the system view and the
+/// Batocera's view transition, between the system view and the
 /// gamelists: `TransitionStyle`, where `auto` (or an empty value) is the
 /// `<theme defaultTransition>` of `theme` when it has one, else `slide`;
 /// `fade & slide` is `slide`; the `instant` power saver forces `instant`.
@@ -353,7 +353,7 @@ pub fn view_transition_style(theme: Option<&ThemeData>) -> String {
     transition_style
 }
 
-/// Batocera's game launch effect (M6): `GameTransitionStyle`, where `auto`
+/// Batocera's game launch effect: `GameTransitionStyle`, where `auto`
 /// (or empty) follows `TransitionStyle`, whose `auto` is `fast slide`;
 /// `fade & slide` is `slide`; the `instant` power saver forces `instant`.
 /// The result is `fade`, `fast fade`, `slide`, `fast slide` or anything
@@ -471,8 +471,8 @@ pub fn on_theme_changed(theme: &Rc<ThemeData>) {
     // with a RetroPie one: decided here, once per theme load, before the
     // views lay out their vertices
     renderer::set_batocera_rendering(theme.is_batocera());
-    // and the text with Batocera's fallback fonts (owner's decision of
-    // 2026-11-15), before the window gets its default fonts again
+    // and the text with Batocera's fallback fonts, before the window gets
+    // its default fonts again
     crate::core::resources::font::set_batocera_theme_fonts(theme.is_batocera());
     theme_data::menu::set_default_theme(Some(theme.clone()));
     window::on_theme_changed(Some(theme));
@@ -526,7 +526,7 @@ fn mister_update_running() -> bool {
     }
 }
 
-/// Batocera's `ViewController::saveState` (C12): with `StartupSystem` set
+/// Batocera's `ViewController::saveState`: with `StartupSystem` set
 /// to `lastsystem`, remembers the system shown (`LastSystem`) and saves the
 /// settings when it changed. Called at exit and, so that a MiSTer switched
 /// off while a core runs still restarts on it, when a game is launched.
@@ -556,7 +556,7 @@ pub fn save_state() {
     }
 }
 
-/// Batocera's `reloadAllGames` (D19, UPDATE GAMELISTS): runs after the
+/// Batocera's `reloadAllGames` (UPDATE GAMELISTS): runs after the
 /// current event, as the menus and the views calling it go away: closes
 /// every GUI, rebuilds the controller, the collections and the systems
 /// from the files (`update_gamelists`: the gamelists are read and their
@@ -653,8 +653,8 @@ fn reload_all_games_now(update_gamelists: bool, external_triggers: bool) {
 }
 
 /// Reloads the game lists once the MiSTer boot tasks are done, when they
-/// mounted network shares (the lists were built before the shares' games
-/// were there).
+/// mounted network shares (the lists are built before the shares' games are
+/// there).
 #[cfg(any(feature = "mister-system", test))]
 pub fn on_boot_report(report: &crate::app::mister::system::persist::BootReport) {
     if report.shares_mounted() {
@@ -663,7 +663,7 @@ pub fn on_boot_report(report: &crate::app::mister::system::persist::BootReport) 
     }
 }
 
-/// Batocera's `changeVolume` (N9): the system volume by `increment`
+/// Batocera's `changeVolume`: the system volume by `increment`
 /// percent, clamped, remembered as `audio.volume`.
 fn change_volume(increment: i32) {
     if cfg!(test) {
@@ -677,7 +677,7 @@ fn change_volume(increment: i32) {
     system_conf::set("audio.volume", &volume_control::get_volume().to_string());
 }
 
-/// The view a system's gamelist uses (V2, V3): its type, the custom view
+/// The view a system's gamelist uses: its type, the custom view
 /// of a Batocera theme it is made from (empty when none) and the grid size
 /// override (zero when none).
 #[derive(Debug, Clone, PartialEq)]
@@ -701,7 +701,7 @@ fn parse_grid_size(text: &str) -> Vec2 {
     }
 }
 
-/// Batocera's `SystemData::getSystemViewMode` (V2): the gamelist view style
+/// Batocera's `SystemData::getSystemViewMode`: the gamelist view style
 /// chosen for the system (`<system>.defaultView`, empty for automatic).
 pub fn system_view_mode(system: &SystemData) -> String {
     let mode = settings::get_string_or(&format!("{}.defaultView", system.get_name()), "");
@@ -712,7 +712,7 @@ pub fn system_view_mode(system: &SystemData) -> String {
     }
 }
 
-/// Batocera's `SystemData::getGridSizeOverride` (V2): `<system>.gridSize`.
+/// Batocera's `SystemData::getGridSizeOverride`: `<system>.gridSize`.
 pub fn system_grid_size_override(system: &SystemData) -> Vec2 {
     parse_grid_size(&settings::get_string_or(
         &format!("{}.gridSize", system.get_name()),
@@ -720,7 +720,7 @@ pub fn system_grid_size_override(system: &SystemData) -> Vec2 {
     ))
 }
 
-/// Batocera's `SystemData::setSystemViewMode` (V2): stores the view style
+/// Batocera's `SystemData::setSystemViewMode`: stores the view style
 /// and grid size of the system (`automatic` and a zero size are stored
 /// empty); returns whether they changed. The caller saves the settings
 /// and reloads the view.
@@ -976,7 +976,7 @@ impl ViewController {
         // Degauss: the system view takes the global screen rotation
         super::folder_rotation::apply_for(None);
         personal_home::forget_origin();
-        // Batocera (N8): a system shown inside its group is selected through
+        // Batocera: a system shown inside its group is selected through
         // its group, a collection shown inside the collections bundle
         // through the bundle
         let mut dest = system.clone();
@@ -1001,7 +1001,7 @@ impl ViewController {
             state.system = Some(system.clone());
         }
 
-        // Batocera (X2)
+        // Batocera
         crate::core::scripting::fire_system_selected(system.get_name());
 
         let system_list = self.get_system_list_view();
@@ -1058,7 +1058,7 @@ impl ViewController {
             state.system = Some(system.clone());
         }
 
-        // Batocera (V14): its media folders are listed in the background
+        // Batocera: its media folders are listed in the background
         system.preload_media_listings();
 
         // Batocera: the music of the system
@@ -1252,9 +1252,9 @@ impl ViewController {
     /// `launch(game, centerCameraOn = screen center)`: ES's default is
     /// `Vec3(screen width / 2, screen height / 2, 0)`.
     ///
-    /// Batocera: a file type the emulator or core cannot read asks first
-    /// (E3); the effect follows `GameTransitionStyle` (M6); the game's
-    /// launch splash fades in instead of black, and closes once back.
+    /// Batocera: a file type the emulator or core cannot read asks first;
+    /// the effect follows `GameTransitionStyle`; the game's launch splash
+    /// fades in instead of black, and closes once back.
     pub fn launch(&self, game: &FileDataRef, center_camera_on: Vec3) {
         self.launch_ex(game, center_camera_on, true, LaunchGameOptions::default());
     }
@@ -1345,7 +1345,7 @@ impl ViewController {
             return;
         }
 
-        // Batocera's checkLaunchOptions (E3)
+        // Batocera's checkLaunchOptions
         if check_launch_options && !game.is_extension_compatible() {
             let game = game.clone();
             window::push_gui(gui_component::make(GuiMsgBox::yes_no(
@@ -1437,7 +1437,7 @@ impl ViewController {
         // lobby hosted automatically); no netplay elsewhere
         let options = netplay::resolve_launch_options(game, options);
 
-        // the system to start on next time (C12)
+        // the system to start on next time
         save_state();
 
         // Hide the current view
@@ -1459,7 +1459,7 @@ impl ViewController {
         window::stop_notification_popups();
         self.lock_input.set(true);
 
-        // the launch splash (E13) fades in instead of black (see `render`)
+        // the launch splash fades in instead of black (see `render`)
         game.show_launch_splash();
 
         let transition_style = game_transition_style();
@@ -1620,15 +1620,14 @@ impl ViewController {
     /// view when a game has a video and the theme a video view, else the
     /// detailed view when a game has a thumbnail, else the basic view.
     ///
-    /// Batocera (V2, V3): the system's own view style
-    /// ([`system_view_mode`]) when its theme has that view; `automatic` is
-    /// the theme's `defaultView` when it has one; a custom view is made
-    /// from its base view; a Batocera theme's `defaultView` other than
-    /// `detailed` lets a `detailed` choice fall back to the media heuristic,
-    /// and a view the Batocera theme lacks is `automatic` (a RetroPie theme
-    /// gets the view asked for, like ES). The grid size is
-    /// `DefaultGridSize`, unless a system view style differs from the
-    /// global one, then the system's `gridSize`.
+    /// Batocera: the system's own view style ([`system_view_mode`]) when its
+    /// theme has that view; `automatic` is the theme's `defaultView` when it
+    /// has one; a custom view is made from its base view; a Batocera theme's
+    /// `defaultView` other than `detailed` lets a `detailed` choice fall
+    /// back to the media heuristic, and a view the Batocera theme lacks is
+    /// `automatic` (a RetroPie theme gets the view asked for, like ES). The
+    /// grid size is `DefaultGridSize`, unless a system view style differs
+    /// from the global one, then the system's `gridSize`.
     pub fn choose_game_list_view(&self, system: &SystemDataRef) -> GameListViewChoice {
         let theme = system.get_theme();
         let batocera = theme.is_batocera();
@@ -1692,7 +1691,7 @@ impl ViewController {
             "video" if theme_has_video_view || !batocera => {
                 selected_view_type = GameListViewType::Video;
             }
-            // V1: only a `batocera` theme has this view
+            // Only a `batocera` theme has this view
             "gamecarousel" if theme_has_gamecarousel_view => {
                 selected_view_type = GameListViewType::GameCarousel;
             }
@@ -1776,7 +1775,7 @@ impl ViewController {
         };
 
         let theme: Rc<ThemeData> = system.get_theme();
-        // Batocera (V3): a custom view of the theme draws the view
+        // Batocera: a custom view of the theme draws the view
         if !choice.custom_view.is_empty() {
             view.borrow_mut().set_theme_name(&choice.custom_view);
         }
@@ -1847,7 +1846,8 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (I5): If we receive a button pressure for a non configured joystick, suggest the joystick configuration
+        // Batocera: If we receive a button pressure for a non configured
+        // joystick, suggest the joystick configuration
         if !config.is_configured()
             && (config.get_device_id() == DEVICE_KEYBOARD
                 || input.r#type == InputType::Button
@@ -1861,7 +1861,7 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (N7): F5 reloads the resources, the themes and the views,
+        // Batocera: F5 reloads the resources, the themes and the views,
         // unless the keyboard configuration maps F5 to an ES input (it
         // would otherwise steal that input, e.g. START)
         if config.get_device_id() == DEVICE_KEYBOARD
@@ -1874,7 +1874,7 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (T1): F3 toggles the screen reader and saves `TTS`.
+        // Batocera: F3 toggles the screen reader and saves `TTS`.
         // Batocera bug fixed: also when the keyboard configuration maps F3
         // to an ES input, which then toggled the reader at each press; it
         // is left to that input, like F5
@@ -1897,7 +1897,7 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (N9): L3 (outside the game lists) or R3, the next song
+        // Batocera: L3 (outside the game lists) or R3, the next song
         if ((self.state.borrow().viewing != ViewMode::GameList
             && config.is_mapped_to("leftthumb", input))
             || config.is_mapped_to("rightthumb", input))
@@ -1907,7 +1907,7 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (N9): the right stick changes the system volume
+        // Batocera: the right stick changes the system volume
         if settings::get_bool("RightStickVolume") && input.value != 0 {
             if config.is_mapped_to("rightanalogup", input) {
                 change_volume(5);
@@ -1997,7 +1997,7 @@ impl ViewController {
         self.hold.set(None);
     }
 
-    /// Batocera's F5 (N7): the resources unloaded and reloaded, then the
+    /// Batocera's F5: the resources unloaded and reloaded, then the
     /// themes and the views (`reloadAll`).
     pub fn reload_resources(&self) {
         window::render_loading_screen(tr("Loading..."), -1.0, 255);
@@ -2055,21 +2055,20 @@ impl ViewController {
 
     /// `render(parentTrans)`.
     pub fn render(&self, parent_trans: &Transform) {
-        // Not in ES (owner's decisions of 2026-12-14 and 2026-12-15): while
-        // a view transition moves the camera, after its first frame, the
-        // views' images still to load are left to the loader thread (they
-        // show once loaded); its first frame and the views at rest draw
-        // what they show loaded, as ES's
+        // Not in ES: while a view transition moves the camera, after its
+        // first frame, the views' images still to load are left to the
+        // loader thread (they show once loaded); its first frame and the
+        // views at rest draw what they show loaded, as ES's
         let fresh = self.transition_fresh.replace(false);
         let wait =
             image_component::set_deferred_loads_wait(self.animations.is_playing(0) && !fresh);
         self.render_views(parent_trans);
         let _ = image_component::set_deferred_loads_wait(wait);
 
-        // Not in ES (owner's decision of 2026-12-15): the first frame since
-        // the return from a game drew (and loaded) what it shows; the
-        // textures `reloadAll` left for later now load in the background,
-        // the system view's around the selected system first
+        // Not in ES: the first frame since the return from a game drew (and
+        // loaded) what it shows; the textures `reloadAll` left for later
+        // now load in the background, the system view's around the selected
+        // system first
         if texture_resource::reloads_waiting() {
             texture_resource::queue_reloads();
             if let Some(sv) = self.system_list_view.borrow().as_ref() {
@@ -2203,7 +2202,7 @@ impl ViewController {
     /// Try to completely populate the GameListView map.
     /// Caches things so there's no pauses during transitions.
     ///
-    /// Batocera (M16): only with `PreloadUI` (off by default), and not for
+    /// Batocera: only with `PreloadUI` (off by default), and not for
     /// the systems the system view does not show; otherwise each view is
     /// made when first shown, and only the filters are set here (the system
     /// view's visible systems depend on them).
@@ -2583,12 +2582,12 @@ impl GuiComponent for ViewControllerGui {
     /// Batocera's `ViewController::hitTest`: the views with the camera,
     /// the current one last (its own rectangle is not a hit).
     ///
-    /// Batocera bug fixed (owner's decision, review W2-4): the mouse
-    /// ignored `mLockInput`, so a click during the launch animation could
-    /// launch the game a second time (a theme's `onclick="launch"`) and a
-    /// row click or a carousel drag moved the cursor during a rollover.
-    /// While the input is locked nothing is under the pointer (what was
-    /// hovered is left), as for the pads and the keyboard.
+    /// Batocera bug fixed: the mouse ignored `mLockInput`, so a click
+    /// during the launch animation could launch the game a second time (a
+    /// theme's `onclick="launch"`) and a row click or a carousel drag moved
+    /// the cursor during a rollover. While the input is locked nothing is
+    /// under the pointer (what was hovered is left), as for the pads and
+    /// the keyboard.
     fn hit_test(&mut self, x: i32, y: i32, parent_trans: &Transform, hits: &mut HitTest) -> bool {
         let locked = self.vc.lock_input.get();
         let (x, y) = if locked { (-1, -1) } else { (x, y) };
@@ -3145,9 +3144,9 @@ mod tests {
         deinit();
     }
 
-    /// Batocera bug fixed (review W2-4): while the input is locked (a
-    /// rollover, the launch animation) the mouse finds nothing under the
-    /// pointer, as the pads and the keyboard are ignored.
+    /// Batocera bug fixed: while the input is locked (a rollover, the
+    /// launch animation) the mouse finds nothing under the pointer, as the
+    /// pads and the keyboard are ignored.
     #[test]
     fn the_mouse_respects_the_input_lock() {
         let env = setup();
@@ -3946,7 +3945,7 @@ mod tests {
         settings::set_string("DefaultGridSize", "");
         settings::set_string("GamelistViewStyle", "automatic");
 
-        // the custom view draws the view made from its base (V3)
+        // the custom view draws the view made from its base
         vc.remove_game_list_view(&bato);
         assert_eq!(view_name(&vc, &bato), "Boxes");
         deinit();
@@ -4582,7 +4581,7 @@ mod tests {
     /// through [`reload_all_games`]) with the collections calling the real
     /// view controller: deleting the collection manager takes the custom
     /// collections' view out of the controller, which must exist then
-    /// (it panicked with "ViewController::init not called").
+    /// (else a panic, "ViewController::init not called").
     #[test]
     fn reload_all_games_with_the_collections() {
         let env = setup();

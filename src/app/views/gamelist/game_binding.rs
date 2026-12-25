@@ -1,9 +1,9 @@
-//! The values theme bindings read for a game (feature V12): Batocera's
+//! The values theme bindings read for a game: Batocera's
 //! `FileData::getProperty` (the `game` namespace), the game's system
 //! (`SystemData::getProperty`, the `system` namespace) and Batocera's
-//! `GlobalBinding` and `SettingsBinding` (`global`, `settings`), behind
-//! the parsed-data API's [`BindingSource`]; and the folder breadcrumb
-//! (`FileData::getBreadCrumbPath`, feature V8).
+//! `GlobalBinding` and `SettingsBinding` (`global`, `settings`), behind the
+//! parsed-data API's [`BindingSource`]; and the folder breadcrumb
+//! (`FileData::getBreadCrumbPath`).
 //!
 //! Not an ES file: re-implemented from Batocera's behavior. Nothing here
 //! runs for a RetroPie theme (it has no bindings); for a Batocera theme,
@@ -57,7 +57,7 @@ impl BindingSource for GameBindingSource {
 }
 
 /// A [`BindingSource`] for an item template instance of a game (the game
-/// carousel's items, V1) or of a system (the system view's grid and text
+/// carousel's items) or of a system (the system view's grid and text
 /// list): Batocera's `GridTemplateBinding`, the `grid` namespace (`label`:
 /// the item's decorated name; `h` / `y`: the height to width and width to
 /// height ratios of the item), then the item's own (`S`).
@@ -181,7 +181,7 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
         "favorite" => return b(file.is_favorite()),
         "hidden" => return b(file.is_hidden()),
         "kidGame" => return b(file.metadata.borrow().get_opt("kidgame") == Some("true")),
-        // the arcade and controller tables (D34), looked up once per game
+        // the arcade and controller tables, looked up once per game
         "gunGame" => return b(game_has_trait(file, GameTrait::Lightgun)),
         "wheelGame" => return b(game_has_trait(file, GameTrait::Wheel)),
         "trackballGame" => return b(game_has_trait(file, GameTrait::Trackball)),
@@ -207,7 +207,7 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
             ));
         }
         "systemName" => return s(bindable_system(file).get_full_name()),
-        // GameNameFormatter (V4): the decorated name (bindings are only in
+        // GameNameFormatter: the decorated name (bindings are only in
         // `batocera` themes); a text has no image, so no region flag
         "fullName" | "fullNameNoFavorite" | "fullNameNoTags" => {
             let formatter = GameNameFormatter::batocera(&file.get_system());
@@ -350,7 +350,7 @@ fn directory(file: &FileDataRef) -> String {
     bread_crumb_path(&parent)
 }
 
-/// The `..` entry of a sub-folder (feature V7).
+/// The `..` entry of a sub-folder.
 pub fn is_parent_folder_entry(file: &FileData) -> bool {
     file.get_type() == FileType::Placeholder && file.get_path() == ".."
 }
@@ -498,7 +498,7 @@ mod tests {
         assert!(!GameBindingSource::new(None).has_item());
         assert_eq!(GameBindingSource::new(None).get("game", "name"), None);
 
-        // V4: the decorated names
+        // The decorated names
         let sonic = "Sonic (Europe) [b]";
         assert_eq!(get("fullName"), str_(&format!("\u{F006} {sonic}  ")));
         assert_eq!(get("fullNameNoFavorite"), str_(&format!("{sonic}  ")));

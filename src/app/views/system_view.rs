@@ -19,11 +19,11 @@
 //!   transition (`extraTransition`, the carousel's `defaultTransition`),
 //!   else `slide`; `fade & slide` plays ES's fade
 //!   ([`system_view_transition_style`]);
-//! * navigation (N5): L2 / R2 move by one system, up / down (left / right
+//! * navigation: L2 / R2 move by one system, up / down (left / right
 //!   on a vertical carousel, with `QuickSystemSelect`) and L1 / R1 jump to
 //!   the next manufacturer or hardware group (by ten without system
 //!   metadata), B opens a side bar listing the groups;
-//! * Y (F7): a quick search of every game (the "all games" collection),
+//! * Y: a quick search of every game (the "all games" collection),
 //!   a random system when that collection is off or on a long press;
 //! * the focused system's media folders are listed in the background;
 //! * with a `batocera` theme or on a Batocera installation
@@ -139,7 +139,7 @@ fn move_cursor_in_range(value: &mut i32, count: i32, size: i32) {
     *value = (*value + count).rem_euclid(size);
 }
 
-/// The system view's navigation groups (N5), from `SortSystems`.
+/// The system view's navigation groups, from `SortSystems`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SystemGroup {
     Letter,
@@ -233,7 +233,7 @@ pub struct SystemViewData {
     /// systems, see `control`).
     pub logo: Option<ComponentRef>,
     pub background_extras: Vec<ComponentRef>,
-    /// Batocera themes (V12): the extras bound to the system, re-bound
+    /// Batocera themes: the extras bound to the system, re-bound
     /// when it is selected (empty otherwise: nothing to do).
     pub bound_extras: BoundComponents,
     /// Batocera themes: the extras are shown (`onShow`, their storyboards
@@ -385,7 +385,7 @@ pub struct SystemView {
     y_button: MultiStateInput,
 
     /// Batocera's system view: a `batocera` theme, or a Batocera
-    /// installation (owner's rule); RetroPie themes elsewhere are ES's.
+    /// installation; RetroPie themes elsewhere are ES's.
     batocera: bool,
     /// Batocera's `mExtraTransitionSpeed` (ms).
     extra_transition_speed: f32,
@@ -420,7 +420,7 @@ pub struct SystemView {
     /// Scratch flags of the cross-fade (kept between frames: no
     /// allocation per frame).
     fade_flags: Vec<bool>,
-    /// Batocera (I8): a mouse press on the carousel.
+    /// Batocera: a mouse press on the carousel.
     carousel_press: mouse::CarouselPress,
     /// MiSTer's menu core (not in ES): the move playing in animation slot
     /// 0 slides the extras (its style is `slide`): their lowest ones are
@@ -773,11 +773,10 @@ impl SystemView {
         }
     }
 
-    /// Not in ES (owner's decision of 2026-12-15): after the return from a
-    /// game, the logos and image extras `reloadAll` left for later go to
-    /// the front of the loader thread's queue, the farthest from the
-    /// selected system first, so that the nearest load first (see
-    /// `texture_resource::queue_reloads`).
+    /// Not in ES: after the return from a game, the logos and image extras
+    /// `reloadAll` left for later go to the front of the loader thread's
+    /// queue, the farthest from the selected system first, so that the
+    /// nearest load first (see `texture_resource::queue_reloads`).
     pub fn hurry_reloads(&self) {
         if let Some(control) = &self.control {
             control.hurry_reloads();
@@ -1192,7 +1191,7 @@ impl SystemView {
         self.set_cursor_index(cursor as usize);
     }
 
-    /// Batocera's `moveCursorFast(forward)` (N5): the first system of the
+    /// Batocera's `moveCursorFast(forward)`: the first system of the
     /// next (or previous) manufacturer or hardware group when the systems
     /// are sorted that way, else ten systems further.
     fn move_cursor_fast(&self, forward: bool) -> i32 {
@@ -1234,7 +1233,7 @@ impl SystemView {
         cursor
     }
 
-    /// Batocera's `showQuickSearch()` (F7): searches every game (the
+    /// Batocera's `showQuickSearch()`: searches every game (the
     /// "all games" collection's gamelist, filtered by the text).
     fn show_quick_search(all: SystemDataRef) {
         let update_val = Rc::new(move |new_val: &str| {
@@ -1290,7 +1289,7 @@ impl SystemView {
         }
     }
 
-    /// Batocera's `showNavigationBar()` (N5): a side bar listing the
+    /// Batocera's `showNavigationBar()`: a side bar listing the
     /// groups of the visible systems (letter, manufacturer, hardware or
     /// decade, after `SortSystems`); choosing one moves to its first
     /// system. False when the systems have no such grouping, or are
@@ -1405,7 +1404,7 @@ impl SystemView {
             }
             "prev" => self.move_selection_by(-1),
             "next" => self.move_selection_by(1),
-            // RetroAchievements (H3): the profile
+            // RetroAchievements: the profile
             "cheevos" => {
                 // the window tells the GUIs below (this view) that it is
                 // covered: after this action
@@ -2549,7 +2548,7 @@ impl IListComponent for SystemView {
             self.pictures_named = false;
             crate::app::mister::compositor::name_pictures(&[]);
         }
-        // Batocera (V14): the focused system's media folders are listed in
+        // Batocera: the focused system's media folders are listed in
         // the background
         if let Some(entry) = self.list.entries.get(self.list.cursor as usize) {
             entry.object.preload_media_listings();
@@ -2565,7 +2564,7 @@ impl IListComponent for SystemView {
             }
         }
 
-        // Batocera (V12): the selected system's extras are bound to it and
+        // Batocera: the selected system's extras are bound to it and
         // shown, the others hidden; its videos wait while the cursor moves
         // fast (only one video decodes, none per system passed). Batocera's
         // system view keeps the extras of the system left until the
@@ -2670,9 +2669,9 @@ impl IListComponent for SystemView {
             return;
         }
 
-        // Batocera (X2): the carousel stopped on a system
+        // Batocera: the carousel stopped on a system
         if state == CursorState::Stopped {
-            // Batocera (T1): the screen reader says it
+            // Batocera: the screen reader says it
             if text_to_speech::is_enabled() {
                 text_to_speech::say(self.get_selected().get_full_name(), false);
             }
@@ -2795,7 +2794,7 @@ impl GuiComponent for SystemView {
         for background in &self.static_backgrounds {
             background.borrow_mut().on_show();
         }
-        // Batocera (T1): the screen reader says the selected system
+        // Batocera: the screen reader says the selected system
         if text_to_speech::is_enabled() && !self.list.entries.is_empty() {
             text_to_speech::say(self.get_selected().get_full_name(), false);
         }
@@ -2858,7 +2857,7 @@ impl GuiComponent for SystemView {
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // (a click may have moved the control's cursor since the update)
         self.sync_control();
-        // Batocera (F7): Y searches every game
+        // Batocera: Y searches every game
         if self.y_button.is_short_pressed(config, input) {
             // Quick search needs the "all games" collection: when the user
             // disabled it, a random system instead
@@ -2884,7 +2883,7 @@ impl GuiComponent for SystemView {
         }
 
         if input.value != 0 {
-            // Batocera (N5): L2 / R2 by one, fast moves by group
+            // Batocera: L2 / R2 by one, fast moves by group
             let vertical = matches!(
                 self.carousel.r#type,
                 CarouselType::Vertical | CarouselType::VerticalWheel
@@ -2993,13 +2992,13 @@ impl GuiComponent for SystemView {
                 }
                 return true;
             }
-            // Batocera (N5): the navigation bar
+            // Batocera: the navigation bar
             if config.is_mapped_to(crate::core::input_config::button_back(), input)
                 && self.show_navigation_bar()
             {
                 return true;
             }
-            // Batocera (M4): SELECT opens the QUICK ACCESS menu (LAUNCH
+            // Batocera: SELECT opens the QUICK ACCESS menu (LAUNCH
             // SCREENSAVER, then the quit entries) where ES launched the
             // screensaver on its release (`ScreenSaverControls`)
             if config.is_mapped_to("select", input) {
@@ -3140,7 +3139,7 @@ impl GuiComponent for SystemView {
         }
     }
 
-    // Batocera: the mouse (I8), see `mouse`
+    // Batocera: the mouse, see `mouse`
 
     fn hit_test(
         &mut self,
@@ -3898,8 +3897,8 @@ mod tests {
         assert_eq!(buttons, ["up/down", "b", "x"]);
         settings::set_bool("ForceKiosk", false);
 
-        // a click on the prompts (I8): X RANDOM has no action in
-        // Batocera (review W2-10), a prompt not shown none either
+        // a click on the prompts: X RANDOM has no action in Batocera, a
+        // prompt not shown none either
         let cursor = v.list.cursor;
         assert!(!GuiComponent::help_prompt_action(&mut v, "x"));
         assert!(!GuiComponent::help_prompt_action(&mut v, "y"));

@@ -52,9 +52,9 @@ pub struct GridGameListView {
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
 
-    /// Batocera's elements (V12).
+    /// Batocera's elements.
     batocera: BatoceraPanel,
-    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// Batocera's folder thumbnail grid, made for the first folder
     /// shown.
     folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 }
@@ -93,7 +93,7 @@ impl GridGameListView {
         for image in [&v.marquee, &v.image] {
             image.borrow_mut().set_artwork(true);
         }
-        // Batocera (I8): a press held on a tile is the long press of A
+        // Batocera: a press held on a tile is the long press of A
         v.grid
             .borrow_mut()
             .set_long_mouse_click(Some(super::i_simple_game_list_view::long_mouse_click));
@@ -222,7 +222,7 @@ impl GridGameListView {
                 grid.get_selected().clone()
             })
         };
-        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // Batocera: `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
         // for every game: Batocera's `isScrolling()` is false then), only
         // while the view is shown (Batocera's `updateInfoPanel` returns
@@ -273,7 +273,7 @@ impl GridGameListView {
 
                 self.md.set_values(&file);
 
-                // Batocera (V9, V12)
+                // Batocera
                 let hosts = FolderPreviewHosts {
                     md: &self.md,
                     image: &self.image,
@@ -339,8 +339,8 @@ impl SimpleGameListView for GridGameListView {
         let full_name = self.simple.root.get_system().get_full_name().to_owned();
         self.simple.header_text.borrow_mut().set_text(&full_name);
         if !files.is_empty() {
-            // Batocera (V4): `GameNameFormatter`, all of it with a
-            // `batocera` theme, the opt-in decorations with a RetroPie one
+            // Batocera: `GameNameFormatter`, all of it with a `batocera`
+            // theme, the opt-in decorations with a RetroPie one
             // (a tile's text has no image: no region flag)
             let system = self.simple.root.get_system();
             let folder = self.simple.shown_folder();
@@ -449,7 +449,7 @@ impl IGameListView for GridGameListView {
             self.md.desc_container.borrow_mut().set_visible(false);
         }
 
-        // Batocera (V12): the new elements of a Batocera theme
+        // Batocera: the new elements of a Batocera theme
         self.batocera
             .on_grid_theme_changed(theme, name, &mut self.simple.base);
 
@@ -488,7 +488,7 @@ impl IGameListView for GridGameListView {
     fn set_viewport_top(&mut self, _index: i32) {}
     fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
         if delete_file {
-            // actually delete the file on the filesystem (Batocera, G-3: with
+            // actually delete the file on the filesystem (Batocera: with
             // the files of a multi-disc game, or the folder of a directory game)
             game.delete_game_files();
         }
@@ -626,7 +626,7 @@ impl GuiComponent for GridGameListView {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.simple_get_help_prompts()
     }
-    // Batocera: the mouse (I8)
+    // Batocera: the mouse
     fn on_action(&mut self, action: &str) -> bool {
         SimpleGameListView::on_action(self, action)
     }

@@ -19,7 +19,7 @@
 //! [`SimpleGameListView::cursor_changed_hook`] right after each list
 //! operation and after each child it updates or sends input to.
 //!
-//! # Batocera's buttons (N1, N2, N4, F6, F10, M21, M23, U2)
+//! # Batocera's buttons
 //!
 //! | Button | Short press | Long press (500 ms) |
 //! |---|---|---|
@@ -88,7 +88,7 @@ pub struct ISimpleGameListView {
     pub header_text: Rc<RefCell<TextComponent>>,
     pub header_image: Rc<RefCell<ImageComponent>>,
     pub background: Rc<RefCell<ImageComponent>>,
-    /// Batocera's `mFolderPath` (V8): the `folderpath` text of the theme,
+    /// Batocera's `mFolderPath`: the `folderpath` text of the theme,
     /// created only when the theme defines it.
     pub folder_path: Option<Rc<RefCell<TextComponent>>>,
 
@@ -109,8 +109,8 @@ pub struct ISimpleGameListView {
     pub y_button: MultiStateInput,
     pub select_button: MultiStateInput,
 
-    /// Not in ES (owner's decision of 2026-12-15): the view loads its
-    /// images visible first ([`defers_images`]).
+    /// Not in ES: the view loads its images visible first
+    /// ([`defers_images`]).
     pub defer_images: bool,
 
     /// Batocera's `GuiComponent::mShowing` of the view: set by `onShow`,
@@ -184,7 +184,7 @@ impl ISimpleGameListView {
         s
     }
 
-    /// Batocera's `createParentFolderData()` (V7): the `..` entry shown
+    /// Batocera's `createParentFolderData()`: the `..` entry shown
     /// first in a sub-folder, "Back to" the folder (or system) above, with
     /// its images (the system's logo at the first level).
     pub fn create_parent_folder_data(&self) -> FileDataRef {
@@ -252,12 +252,12 @@ impl ISimpleGameListView {
     }
 
     /// Whether the `..` entry is shown: in a sub-folder, with the system's
-    /// `ShowParentFolder` (V7).
+    /// `ShowParentFolder`.
     pub fn shows_parent_folder(&self) -> bool {
         !self.cursor_stack.is_empty() && self.root.get_system().get_show_parent_folder()
     }
 
-    /// Batocera's `updateFolderPath()` (V8).
+    /// Batocera's `updateFolderPath()`.
     pub fn update_folder_path(&self) {
         if let Some(folder_path) = &self.folder_path {
             let text = self
@@ -287,9 +287,9 @@ pub fn defers_images(root: &FileDataRef) -> bool {
 }
 
 /// The first letter of `name` for the letter navigation (Batocera's
-/// `moveToLetter`, N3 / M21): the initial consonant of a Hangul syllable,
+/// `moveToLetter`): the initial consonant of a Hangul syllable,
 /// a Hangul consonant itself, else the first character upper-cased
-/// (Unicode, F3). `None` for an empty name or a Hangul vowel.
+/// (Unicode). `None` for an empty name or a Hangul vowel.
 ///
 /// Batocera bug fixed: Batocera took the first byte, so a name starting
 /// with a non-ASCII letter gave a lone UTF-8 lead byte.
@@ -454,7 +454,7 @@ pub trait SimpleGameListView: IGameListView {
             .borrow_mut()
             .apply_theme(theme, name, "logoText", ALL);
 
-        // Batocera (V8): the folder breadcrumb, when the theme has one
+        // Batocera: the folder breadcrumb, when the theme has one
         if theme.get_element(name, "folderpath", "text").is_some() {
             let folder_path = s.folder_path.get_or_insert_with(|| {
                 let mut t = TextComponent::new();
@@ -493,7 +493,7 @@ pub trait SimpleGameListView: IGameListView {
         for extra in s.theme_extras.clone() {
             add_child(&mut s.base, extra);
         }
-        // Batocera (V12): the extras bound to the selected game, collected
+        // Batocera: the extras bound to the selected game, collected
         // once
         s.bound_extras = if theme.is_batocera() {
             BoundComponents::collect(&s.theme_extras)
@@ -510,7 +510,7 @@ pub trait SimpleGameListView: IGameListView {
         }
     }
 
-    /// Batocera's `updateThemeExtrasBindings()` (V12): binds the extras to
+    /// Batocera's `updateThemeExtrasBindings()`: binds the extras to
     /// the selected game. Nothing for a theme without bound extras.
     fn update_theme_extras_bindings(&mut self, file: Option<&FileDataRef>) {
         let bound = &self.simple().bound_extras;
@@ -526,7 +526,7 @@ pub trait SimpleGameListView: IGameListView {
         // but this shouldn't happen very often so we'll just always repopulate
         let cursor = self.get_cursor();
         if game_binding::is_parent_folder_entry(&cursor) {
-            // Batocera (V7): the ".." entry of the folder shown
+            // Batocera: the ".." entry of the folder shown
             self.repopulate();
         } else if !cursor.is_place_holder() {
             let parent = cursor.get_parent().expect("the cursor has a parent");
@@ -618,7 +618,7 @@ pub trait SimpleGameListView: IGameListView {
         });
     }
 
-    /// Batocera's `showSelectedGameOptions()` (N2): the game menu.
+    /// Batocera's `showSelectedGameOptions()`: the game menu.
     fn show_selected_game_options(&mut self) {
         let Some(show) = hooks::game_options() else {
             return;
@@ -646,7 +646,7 @@ pub trait SimpleGameListView: IGameListView {
         }
     }
 
-    /// Batocera's `showQuickSearch()` (F6): FILTER GAMES BY TEXT.
+    /// Batocera's `showQuickSearch()`: FILTER GAMES BY TEXT.
     fn show_quick_search(&mut self) {
         let system = self.simple().root.get_system();
         let search_text = system.get_index().borrow().get_text_filter().to_owned();
@@ -670,7 +670,7 @@ pub trait SimpleGameListView: IGameListView {
         });
     }
 
-    /// Batocera's `toggleFavoritesFilter()` (F10): favorites only, or
+    /// Batocera's `toggleFavoritesFilter()`: favorites only, or
     /// every game again.
     fn toggle_favorites_filter(&mut self) {
         let cursor = self.get_cursor();
@@ -692,7 +692,7 @@ pub trait SimpleGameListView: IGameListView {
         reload_after_input(self.id(), &self.simple().root.get_system(), &system);
     }
 
-    /// Batocera's `moveToRandomGame()` (N4): a random entry among the
+    /// Batocera's `moveToRandomGame()`: a random entry among the
     /// displayed ones.
     fn move_to_random_game(&mut self) {
         let list = self.get_file_data_entries();
@@ -722,7 +722,7 @@ pub trait SimpleGameListView: IGameListView {
         false
     }
 
-    /// Batocera's `moveToLetterByOffset(offset)` (M21): the previous or
+    /// Batocera's `moveToLetterByOffset(offset)`: the previous or
     /// next letter, wrapping. (The entries are read once for both
     /// passes.)
     fn move_to_letter_by_offset(&mut self, offset: i32) {
@@ -797,7 +797,7 @@ pub trait SimpleGameListView: IGameListView {
         if self.simple_mut().x_button.is_long_pressed(delta_time) {
             let kid = ui_mode_controller::is_ui_mode_kid();
             if kid && self.cursor_has_save_states_enabled() {
-                // U2
+                // GameOptionsAtNorth: X opens the game menu
                 if settings::get_bool("GameOptionsAtNorth") {
                     self.show_selected_game_options();
                 } else {
@@ -1010,7 +1010,7 @@ pub trait SimpleGameListView: IGameListView {
         prompts
     }
 
-    /// Batocera's `onAction(action)` (N10): the actions of theme elements
+    /// Batocera's `onAction(action)`: the actions of theme elements
     /// (`action` property) and mouse clicks. True if `action` is known.
     fn on_action(&mut self, action: &str) -> bool {
         let media = |action: MediaAction, this: &mut Self| {
@@ -1134,7 +1134,7 @@ pub trait SimpleGameListView: IGameListView {
     }
 
     /// The actions Batocera attaches to the view's help prompts
-    /// (`HelpPrompt::action`, run by a click on the prompt; I8): B goes
+    /// (`HelpPrompt::action`, run by a click on the prompt): B goes
     /// back, A opens the game menu or the save states (what its long press
     /// does), SELECT the list options, X the save states or the game menu,
     /// Y the quick search. False for a prompt without one.
@@ -1186,7 +1186,7 @@ pub trait SimpleGameListView: IGameListView {
     }
 }
 
-/// Batocera's `onLongMouseClick` of the game lists (I8): a press held on
+/// Batocera's `onLongMouseClick` of the game lists: a press held on
 /// a row or a tile is the long press of A (the game menu, or the save
 /// states with `GameOptionsAtNorth`), run by the shown view.
 pub fn long_mouse_click() {

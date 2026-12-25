@@ -65,8 +65,8 @@ thread_local! {
     static HOOKS: RefCell<Hooks> = RefCell::default();
 }
 
-/// Registers the game menu (Batocera's `GuiGameOptions`, feature G-1):
-/// opened by a long press on A (or X, with `GameOptionsAtNorth`).
+/// Registers the game menu (Batocera's `GuiGameOptions`): opened by a long
+/// press on A (or X, with `GameOptionsAtNorth`).
 pub fn set_game_options(f: Option<GameOptions>) {
     HOOKS.with(|h| h.borrow_mut().game_options = f);
 }

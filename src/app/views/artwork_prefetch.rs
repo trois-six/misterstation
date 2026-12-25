@@ -3,10 +3,8 @@
 //! of Degauss's image preparation (its README and release notes; Degauss's
 //! code is not used).
 //!
-//! PREPARE NEARBY ARTWORK (`PreloadNeighbourArtwork`, on by default by
-//! the owner's decision of 2026-12-24, after it was measured on the
-//! DE10-Nano; ES and Batocera read a game's artwork when it is selected):
-//! 250 ms after
+//! PREPARE NEARBY ARTWORK (`PreloadNeighbourArtwork`, on by default; ES and
+//! Batocera read a game's artwork when it is selected): 250 ms after
 //! the selection settles, the artwork of the two next entries in the
 //! direction of the last move, the previous one, then a third next one, is
 //! read and decoded by the texture loader's thread, one image at a time,

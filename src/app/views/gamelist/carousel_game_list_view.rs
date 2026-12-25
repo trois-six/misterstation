@@ -1,5 +1,5 @@
-//! Batocera's `CarouselGameListView` (feature V1): the `gamecarousel` game
-//! list view, whose games are a carousel like the system view's
+//! Batocera's `CarouselGameListView`: the `gamecarousel` game list view,
+//! whose games are a carousel like the system view's
 //! ([`CarouselComponent`]) with the detailed view's info panel.
 //! Re-implemented from Batocera's behavior, never copied.
 //!
@@ -73,9 +73,9 @@ pub struct CarouselGameListView {
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
 
-    /// Batocera's elements and per-game theme files (V10, V12).
+    /// Batocera's elements and per-game theme files.
     batocera: BatoceraPanel,
-    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// Batocera's folder thumbnail grid, made for the first folder
     /// shown.
     folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 }
@@ -192,7 +192,7 @@ impl CarouselGameListView {
                 list.get_selected().clone()
             })
         };
-        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // Batocera: `FileData::setSelectedGame` for the game the panel
         // shows (every game with `ScrollLoadMedias`), while shown
         if let Some(file) = file.as_ref().filter(|_| self.simple.showing) {
             super::set_selected_game(file);
@@ -208,7 +208,7 @@ impl CarouselGameListView {
                 true
             }
             Some(file) => {
-                // Batocera (V10): the game's own theme file
+                // Batocera: the game's own theme file
                 let theme = self.simple.theme.clone();
                 if let Some(custom) = self.batocera.per_game_theme(&theme, self.get_name(), &file) {
                     self.apply_theme(&custom);
@@ -239,7 +239,7 @@ impl CarouselGameListView {
                     .set_image_async(&file.get_shown_image_path(), false);
                 self.md.set_values(&file);
 
-                // Batocera (V9, V12)
+                // Batocera
                 let hosts = FolderPreviewHosts {
                     md: &self.md,
                     image: &self.image,
@@ -263,8 +263,8 @@ impl CarouselGameListView {
         fade_components(&mut self.fades, fading_out);
     }
 
-    /// `onThemeChanged` with `theme` (the view's, or a game's own theme,
-    /// V10); `mTheme` is not changed.
+    /// `onThemeChanged` with `theme` (the view's, or a game's own theme);
+    /// `mTheme` is not changed.
     fn apply_theme(&mut self, theme: &Rc<ThemeData>) {
         self.simple_on_theme_changed(theme);
 
@@ -316,7 +316,7 @@ impl CarouselGameListView {
             self.simple.base.remove_child(&video);
         }
 
-        // Batocera (V12): the new elements of a Batocera theme
+        // Batocera: the new elements of a Batocera theme
         self.batocera
             .on_theme_changed(theme, name, &mut self.simple.base);
 
@@ -381,12 +381,12 @@ impl SimpleGameListView for CarouselGameListView {
         self.simple.header_text.borrow_mut().set_text(&full_name);
 
         if !files.is_empty() {
-            // V7: ". ." goes back to the parent folder
+            // ". ." goes back to the parent folder
             let parent_folder = self
                 .simple
                 .shows_parent_folder()
                 .then(|| self.simple.create_parent_folder_data());
-            // V4: the decorated names (the text only: an item has no flag)
+            // The decorated names (the text only: an item has no flag)
             let system = self.simple.root.get_system();
             let formatter = GameNameFormatter::for_folder(&system, &self.simple.shown_folder());
             let mut list = self.list.borrow_mut();
@@ -410,7 +410,7 @@ impl SimpleGameListView for CarouselGameListView {
         self.cursor_changed.set(true);
         self.cursor_changed_hook();
 
-        // V8
+        // Batocera's folder path
         self.simple.update_folder_path();
 
         if self.simple.showing {
@@ -475,7 +475,7 @@ impl IGameListView for CarouselGameListView {
     fn set_viewport_top(&mut self, _index: i32) {}
     fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
         if delete_file {
-            // Batocera (G-3): with the files of a multi-disc game, or the
+            // Batocera: with the files of a multi-disc game, or the
             // folder of a directory game
             game.delete_game_files();
         }
@@ -593,7 +593,7 @@ impl GuiComponent for CarouselGameListView {
         }
         prompts
     }
-    // Batocera: the mouse (I8)
+    // Batocera: the mouse
     fn on_action(&mut self, action: &str) -> bool {
         SimpleGameListView::on_action(self, action)
     }

@@ -41,7 +41,7 @@ pub struct BasicGameListView {
     /// Raised by the list's cursor-changed callback (the basic view's
     /// own: the views deriving from it install theirs).
     cursor_changed: Rc<Cell<bool>>,
-    /// Batocera (V4): the names have Batocera's decorations (a `batocera`
+    /// Batocera: the names have Batocera's decorations (a `batocera`
     /// theme), the favorite mark is in the name instead of ES's heart.
     decorated: Rc<Cell<bool>>,
 }
@@ -61,7 +61,7 @@ impl BasicGameListView {
             let flag = v.cursor_changed.clone();
             let decorated = v.decorated.clone();
             list.set_icon_paths(&game_name_formatter::REGION_FLAG_PATHS);
-            // Batocera (I8): a press held on a row is the long press of A
+            // Batocera: a press held on a row is the long press of A
             list.set_long_mouse_click(Some(super::i_simple_game_list_view::long_mouse_click));
             list.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
             list.set_size(size.x, size.y * 0.8);
@@ -137,14 +137,14 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             .borrow_mut()
             .set_text(&full_name);
         if !files.is_empty() {
-            // Batocera (V7): ". ." goes back to the parent folder
+            // Batocera: ". ." goes back to the parent folder
             let parent_folder = self
                 .basic()
                 .simple
                 .shows_parent_folder()
                 .then(|| self.basic().simple.create_parent_folder_data());
-            // Batocera (V4): `GameNameFormatter`, all of it with a
-            // `batocera` theme, the opt-in decorations with a RetroPie one
+            // Batocera: `GameNameFormatter`, all of it with a `batocera`
+            // theme, the opt-in decorations with a RetroPie one
             let system = self.basic().simple.root.get_system();
             let folder = self.basic().simple.shown_folder();
             let formatter = game_name_formatter::GameNameFormatter::for_list(&system, &folder);
@@ -181,7 +181,7 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             self.add_placeholder();
         }
 
-        // Batocera (V8)
+        // Batocera
         self.basic().simple.update_folder_path();
     }
 
@@ -266,7 +266,7 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
     /// `BasicGameListView::remove`.
     fn basic_remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
         if delete_file {
-            // actually delete the file on the filesystem (Batocera, G-3: with
+            // actually delete the file on the filesystem (Batocera: with
             // the files of a multi-disc game, or the folder of a directory game)
             game.delete_game_files();
 
@@ -410,11 +410,11 @@ impl SimpleGameListView for BasicGameListView {
         self.basic_get_file_data_entries()
     }
     fn cursor_changed_hook(&mut self) {
-        // Batocera (V12): the extras follow the selected game
+        // Batocera: the extras follow the selected game
         if self.cursor_changed.replace(false) {
             let file = self.basic_selected_file();
             self.update_theme_extras_bindings(file.as_ref());
-            // Batocera (X2): `FileData::setSelectedGame`, only while the
+            // Batocera: `FileData::setSelectedGame`, only while the
             // list is shown (its other views gate it through
             // `updateInfoPanel`; a hidden list announces on `onShow`)
             if let Some(file) = file.as_ref().filter(|_| self.simple.showing) {
@@ -489,7 +489,7 @@ impl GuiComponent for BasicGameListView {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.basic_get_help_prompts()
     }
-    // Batocera: the mouse (I8)
+    // Batocera: the mouse
     fn on_action(&mut self, action: &str) -> bool {
         SimpleGameListView::on_action(self, action)
     }
@@ -514,7 +514,7 @@ impl GuiComponent for BasicGameListView {
         // GuiComponent::onShow
         self.simple.showing = true;
         self.simple.base.show_children();
-        // Batocera (X2): `BasicGameListView::onShow`, the shown list's game
+        // Batocera: `BasicGameListView::onShow`, the shown list's game
         let file = self.basic_get_cursor();
         super::set_selected_game(&file);
     }
@@ -663,7 +663,7 @@ mod tests {
         crate::app::collection_system_manager::ensure_init_for_tests();
         settings::set_string("ShowFlags", "2");
 
-        // V4: Batocera's names, the flag drawn after them, no ES heart
+        // Batocera's names, the flag drawn after them, no ES heart
         let v = view(&bato);
         assert_eq!(names(&v), ["\u{F006} Alpha  ", "\u{F07C} sub"]);
         let icons: Vec<Option<EntryIcon>> = v
@@ -745,7 +745,7 @@ mod tests {
             ]
         );
 
-        // with the game menu (G-1)
+        // with the game menu
         hooks::set_game_options(Some(Rc::new(|_| {})));
         let prompts = e.get_help_prompts();
         hooks::set_game_options(None);
@@ -815,7 +815,7 @@ mod tests {
         let sub = s.get_root_folder().get_children()[1].clone();
         v.set_cursor(&sub, false);
 
-        // V7: ". ." first, the first game selected
+        // ". ." first, the first game selected
         assert!(tap(&mut v, &config, "a"));
         assert_eq!(names(&v), [". .", "c", "deep"]);
         assert_eq!(v.get_cursor().get_name(), "c");
@@ -879,7 +879,7 @@ mod tests {
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
-        // N4: a long Y picks among the displayed entries
+        // A long Y picks among the displayed entries
         hold(&mut v, &keyboard(), "y");
         assert_eq!(v.get_cursor().get_type(), FileType::Game);
         assert!(window::get_gui_stack_size() == 0);
@@ -903,7 +903,7 @@ mod tests {
 
         let guis = window::get_gui_stack_size();
 
-        // F6: Y opens FILTER GAMES BY TEXT
+        // Y opens FILTER GAMES BY TEXT
         assert!(tap(&mut v, &config, "y"));
         window::flush_deferred();
         assert_eq!(window::get_gui_stack_size(), guis + 1);
@@ -917,7 +917,7 @@ mod tests {
         window::flush_deferred();
         assert_eq!(window::get_gui_stack_size(), guis);
 
-        // N2: a long A opens the game menu
+        // A long A opens the game menu
         let opened = Rc::new(RefCell::new(Vec::<String>::new()));
         let o = opened.clone();
         hooks::set_game_options(Some(Rc::new(move |g: &FileDataRef| {
@@ -928,7 +928,7 @@ mod tests {
         hooks::set_game_options(None);
         assert_eq!(*opened.borrow(), ["a"]);
 
-        // F10: a long Select shows the favorites only, again every game
+        // A long Select shows the favorites only, again every game
         hold(&mut v, &config, "select");
         assert!(
             s.get_index()

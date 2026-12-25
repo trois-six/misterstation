@@ -1,9 +1,8 @@
-//! Batocera's `GameNameFormatter` (feature V4): the decorations of a
-//! game's name in the game lists (favorite and folder marks, tag icons,
-//! region flag, gun / wheel / trackball / spinner, achievements, save
-//! state and manual icons, and the value of the sort: `[genre]`,
-//! `[year]`, rating stars, `[mm:ss]`...). Re-implemented from Batocera's
-//! behavior, never copied.
+//! Batocera's `GameNameFormatter`: the decorations of a game's name in the
+//! game lists (favorite and folder marks, tag icons, region flag, gun /
+//! wheel / trackball / spinner, achievements, save state and manual icons,
+//! and the value of the sort: `[genre]`, `[year]`, rating stars,
+//! `[mm:ss]`...). Re-implemented from Batocera's behavior, never copied.
 //!
 //! Batocera draws every decoration as a glyph of its fonts. Here the icons
 //! are glyphs of the bundled icon font (`:/fonts/icons.ttf`, Font Awesome
@@ -19,16 +18,15 @@
 //! (the favorite star, the folder icon, the two trailing spaces, the gun /
 //! wheel / trackball / spinner and achievement icons, the sort's value,
 //! the system's place, tag icons before the name) would change the game
-//! list of a RetroPie theme, which keeps ES's names (owner decision, see
+//! list of a RetroPie theme, which keeps ES's names (see
 //! `docs/porting/batocera-views.md`).
 //!
 //! Cost: one formatter (a few setting reads) per list populate, then per
 //! entry a few string concatenations; the icons and flags that are off
-//! cost nothing, the gun / wheel lookups are cached per game (D34), the
-//! region of a game is detected once (D8) and only with flags on. With a
-//! RetroPie theme and the opt-in decorations off,
-//! [`GameNameFormatter::for_list`] gives no formatter: the list takes ES's
-//! names as they are.
+//! cost nothing, the gun / wheel lookups are cached per game, the region of
+//! a game is detected once and only with flags on. With a RetroPie theme
+//! and the opt-in decorations off, [`GameNameFormatter::for_list`] gives no
+//! formatter: the list takes ES's names as they are.
 
 use crate::app::file_data::{FileData, FileDataRef, FileType, ShowFilenamesMemo};
 use crate::app::file_sorts::sort_id;
@@ -118,7 +116,7 @@ pub fn region_flag_path(code: &str) -> Option<&'static str> {
 }
 
 /// The flag of `file`'s languages and region (detected from its file name
-/// when its metadata has none, D8), as an index of [`REGION_FLAG_PATHS`].
+/// when its metadata has none), as an index of [`REGION_FLAG_PATHS`].
 pub fn file_region_flag(file: &FileData) -> Option<u8> {
     file.detect_language_and_region(false);
     let md = file.metadata.borrow();
