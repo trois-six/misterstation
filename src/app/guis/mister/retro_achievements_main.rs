@@ -104,8 +104,11 @@ fn build(s: &mut GuiSettings, state: &State, screen: &Loaded<State>) {
         system_screen::add_info(
             s,
             tr("NO OFFLINE FILES FOUND"),
-            tr(
-                "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE",
+            &locale::fmt(
+                tr(
+                    "COPY {} AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE",
+                ),
+                &[&to_upper(ra_main::MAIN_ZIP.file_name())],
             ),
             "",
         );

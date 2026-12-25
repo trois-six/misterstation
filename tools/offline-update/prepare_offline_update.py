@@ -32,7 +32,7 @@ computer that has the network:
   DATABASES > LOAD THE LIST FROM A FILE reads the list of optional
   databases from it;
 * `--retroachievements`: odelot's RetroAchievements Main_MiSTer (release
-  v1.18.0) and its 15 cores, each checked against the MD5 MiSTerStation
+  v1.19.0) and its 15 cores, each checked against the MD5 MiSTerStation
   pins: RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS
   installs them from the folder.
 
@@ -75,12 +75,12 @@ UPDATE_ALL_RELEASES_URL = (
     "https://api.github.com/repos/theypsilon/Update_All_MiSTer/releases/latest"
 )
 UPDATE_ALL_PYZ = "update_all.pyz"
-# odelot's RetroAchievements Main_MiSTer v1.18.0 and its cores, as
+# odelot's RetroAchievements Main_MiSTer v1.19.0 and its cores, as
 # MiSTerStation pins them (src/app/mister/system/update/ra_main.rs):
 # (URL, size, MD5)
 RETROACHIEVEMENTS = [
-    ("https://github.com/odelot/Main_MiSTer/releases/download/v1.18.0/Main_Mister-v1.18.0.zip",
-     974291, "594c1b67cc2f307832fefe44a043534a"),
+    ("https://github.com/odelot/Main_MiSTer/releases/download/v1.19.0/Main_Mister-v1.19.0.zip",
+     974289, "d24a957e0bf2b14e22c15e2c2f99a2d1"),
     ("https://github.com/odelot/NES_MiSTer/releases/download/v1.6/NES.rbf",
      3434956, "1fda35b272d0ac202c7645100902c792"),
     ("https://github.com/odelot/SNES_MiSTer/releases/download/v1.3.0/SNES.rbf",
@@ -95,18 +95,18 @@ RETROACHIEVEMENTS = [
      4462212, "667f0061c7a6333594f91bbcafb0acea"),
     ("https://github.com/odelot/MegaDrive_MiSTer/releases/download/v1.2/MegaDrive.rbf",
      4302860, "ba44684e4c23b38a69e9b423f248e022"),
-    ("https://github.com/odelot/MegaCD_MiSTer/releases/download/poc-v3/MegaCD.rbf",
-     4193572, "0dc82c2f2c84a28b7e7e0376a5232a5c"),
+    ("https://github.com/odelot/MegaCD_MiSTer/releases/download/v1.0/MegaCD.rbf",
+     4174296, "48d087d91e884ef3d4f67fc0f77b62d4"),
     ("https://github.com/odelot/SMS_MiSTer/releases/download/v1.0/SMS.rbf",
      4101024, "9640164f0295b36f20d06de7d2c7f7f7"),
     ("https://github.com/odelot/Neogeo_MiSTer/releases/download/poc-v2/NeoGeo.rbf",
      3910604, "9990633aa1f355f9e59ba2b21706bbff"),
     ("https://github.com/odelot/TurboGrafx16_MiSTer/releases/download/poc-v2/TurboGrafx16.rbf",
      4240560, "a4a4d20591d95a92c9a1745f18ab51e5"),
-    ("https://github.com/odelot/S32X_MiSTer/releases/download/poc-v2/S32X.rbf",
-     4241788, "e6e24fd9c6a557d2eeffd9ebdeaea0b2"),
-    ("https://github.com/odelot/Saturn_MiSTer/releases/download/poc-v2/Saturn.rbf",
-     4626828, "fffd9dbc4df7cd548a0445b441d026cb"),
+    ("https://github.com/odelot/S32X_MiSTer/releases/download/v1.0/S32X.rbf",
+     4265784, "a4d2a3209ad0aca748243d0fe4902056"),
+    ("https://github.com/odelot/Saturn_MiSTer/releases/download/v1.0/Saturn.rbf",
+     4638144, "7950b325cce6f9d17f7d391d928711d5"),
     ("https://github.com/odelot/Atari7800_MiSTer/releases/download/poc-v2/Atari7800.rbf",
      3591972, "28e2df19bef5ec27ca8a1b54055ea320"),
     ("https://github.com/odelot/VirtualBoy_MiSTer/releases/download/v1.0/VirtualBoy.rbf",

@@ -4,7 +4,7 @@
 //! way Update_All's RetroAchievements option lays them out (its database
 //! `theypsilon/RetroAchievementsDB_MiSTer` ships the same files):
 //!
-//! * `MiSTer_RA`: the Main of release [`MAIN_TAG`] (the one Degauss 1.3.4
+//! * `MiSTer_RA`: the Main of release [`MAIN_TAG`] (the one Degauss 1.3.6
 //!   bundles), beside the official `MiSTer`, which stays Main for the menu
 //!   and every other core;
 //! * `_RA_Cores/Cores/<Core>.rbf`: the 15 modified cores ([`CORES`]), and
@@ -18,17 +18,20 @@
 //!   builds, `mister::core_variants`, and the launchers) start that Main.
 //!
 //! Every file is pinned (size and MD5), the release's and the cores' of
-//! 2026-12-16, and checked before anything is replaced; each lands through a
+//! 2026-12-22, and checked before anything is replaced; each lands through a
 //! temporary name and a rename. From the network (the GitHub releases,
 //! [`fetch::NetFetcher`], only when asked), or from an offline update
 //! folder on the SD card or a drive ([`FolderFetcher`]): its `mirror/` (the files by
 //! URL, as `prepare_offline_update.py --retroachievements` fills it) or a
 //! `retroachievements/` folder holding the files under their release names
-//! (`Main_Mister-v1.18.0.zip`, `NES.rbf`...), copied by hand. A file
+//! (`Main_Mister-v1.19.0.zip`, `NES.rbf`...), copied by hand. A file
 //! missing or different fails before anything is installed.
 //!
 //! Rollback: the `MiSTer_RA` an install replaces is kept as
-//! `MiSTer_RA.previous`; the state file
+//! `MiSTer_RA.previous`, except an earlier release this installer put
+//! there itself ([`Pins::earlier`]: an upgrade must not lose the Main the
+//! first install replaced, nor leave one where there was none); the state
+//! file
 //! (`misterstation/retroachievements-main.txt`) records, at the first
 //! install, whether a `MiSTer_RA` was there and the `[RA_*]` `main=` value
 //! found. ROLL BACK puts that Main back (or removes `MiSTer_RA` when there
@@ -51,7 +54,7 @@ use crate::app::mister::system::ini::IniFile;
 use crate::core::utils::zip;
 
 /// The release installed.
-pub const MAIN_TAG: &str = "v1.18.0";
+pub const MAIN_TAG: &str = "v1.19.0";
 /// Main's file name beside the official one.
 pub const MAIN_FILE: &str = "MiSTer_RA";
 /// The previous `MiSTer_RA`, kept for the rollback.
@@ -73,16 +76,25 @@ pub struct Pinned {
     pub md5: &'static str,
 }
 
+impl Pinned {
+    /// The file's name (the last part of its URL), as copied by hand.
+    #[must_use]
+    pub fn file_name(&self) -> &'static str {
+        self.url.rsplit('/').next().unwrap_or(self.url)
+    }
+}
+
 /// The release's zip.
 pub const MAIN_ZIP: Pinned = Pinned {
-    url: "https://github.com/odelot/Main_MiSTer/releases/download/v1.18.0/Main_Mister-v1.18.0.zip",
-    size: 974_291,
-    md5: "594c1b67cc2f307832fefe44a043534a",
+    url: "https://github.com/odelot/Main_MiSTer/releases/download/v1.19.0/Main_Mister-v1.19.0.zip",
+    size: 974_289,
+    md5: "d24a957e0bf2b14e22c15e2c2f99a2d1",
 };
 
 /// What an install takes: the release's zip, its folder (`MiSTer`,
 /// `achievement.wav`, `retroachievements.cfg` in it), Main's size and MD5
-/// in it, and the cores.
+/// in it, the cores, and the size and MD5 of the Mains of the earlier
+/// releases this installer pinned.
 #[derive(Debug, Clone, Copy)]
 pub struct Pins<'a> {
     pub zip: Pinned,
@@ -90,15 +102,18 @@ pub struct Pins<'a> {
     pub main_size: u64,
     pub main_md5: &'a str,
     pub cores: &'a [Core],
+    pub earlier: &'a [(u64, &'a str)],
 }
 
 /// Release [`MAIN_TAG`] and its cores.
 pub static PINS: Pins<'static> = Pins {
     zip: MAIN_ZIP,
-    folder: "Main_Mister-v1.18.0",
+    folder: "Main_Mister-v1.19.0",
     main_size: 1_523_036,
-    main_md5: "0924db8de20266311e91e6b88eb0d5fb",
+    main_md5: "504dada58adaa1371081f1c188115b6f",
     cores: &CORES,
+    // v1.18.0
+    earlier: &[(1_523_036, "0924db8de20266311e91e6b88eb0d5fb")],
 };
 
 /// A modified core: its name (`_RA_Cores/Cores/<name>.rbf`) and file.
@@ -115,7 +130,7 @@ const fn core(name: &'static str, url: &'static str, size: u64, md5: &'static st
     }
 }
 
-/// The cores Main v1.18.0 needs (its release notes), their latest
+/// The cores Main v1.19.0 needs (its release notes), their latest
 /// releases (the files of Update_All's database).
 pub static CORES: [Core; 15] = [
     core(
@@ -162,9 +177,9 @@ pub static CORES: [Core; 15] = [
     ),
     core(
         "MegaCD",
-        "https://github.com/odelot/MegaCD_MiSTer/releases/download/poc-v3/MegaCD.rbf",
-        4_193_572,
-        "0dc82c2f2c84a28b7e7e0376a5232a5c",
+        "https://github.com/odelot/MegaCD_MiSTer/releases/download/v1.0/MegaCD.rbf",
+        4_174_296,
+        "48d087d91e884ef3d4f67fc0f77b62d4",
     ),
     core(
         "SMS",
@@ -186,15 +201,15 @@ pub static CORES: [Core; 15] = [
     ),
     core(
         "S32X",
-        "https://github.com/odelot/S32X_MiSTer/releases/download/poc-v2/S32X.rbf",
-        4_241_788,
-        "e6e24fd9c6a557d2eeffd9ebdeaea0b2",
+        "https://github.com/odelot/S32X_MiSTer/releases/download/v1.0/S32X.rbf",
+        4_265_784,
+        "a4d2a3209ad0aca748243d0fe4902056",
     ),
     core(
         "Saturn",
-        "https://github.com/odelot/Saturn_MiSTer/releases/download/poc-v2/Saturn.rbf",
-        4_626_828,
-        "fffd9dbc4df7cd548a0445b441d026cb",
+        "https://github.com/odelot/Saturn_MiSTer/releases/download/v1.0/Saturn.rbf",
+        4_638_144,
+        "7950b325cce6f9d17f7d391d928711d5",
     ),
     core(
         "Atari7800",
@@ -490,9 +505,20 @@ pub fn install(
         std::fs::rename(tmp, dest).map_err(|e| write_error(dest, &e))?;
     }
     let had_main = main.is_file();
-    let previous_kept = had_main && !holds(&main, pins.main_size, pins.main_md5);
+    let recorded = read_state(fat);
+    let previous = fat.join(PREVIOUS_FILE);
+    // an upgrade of this installer's own Main: what the rollback puts back
+    // is already kept, or nothing was there
+    let own_upgrade = recorded
+        .as_ref()
+        .is_some_and(|s| previous.is_file() || !s.had_main)
+        && pins
+            .earlier
+            .iter()
+            .any(|(size, md5)| holds(&main, *size, md5));
+    let previous_kept = had_main && !own_upgrade && !holds(&main, pins.main_size, pins.main_md5);
     if previous_kept {
-        std::fs::rename(&main, fat.join(PREVIOUS_FILE)).map_err(|e| write_error(&main, &e))?;
+        std::fs::rename(&main, &previous).map_err(|e| write_error(&main, &e))?;
     }
     std::fs::rename(&main_tmp, &main).map_err(|e| write_error(&main, &e))?;
     // the sound, the template when there is no configuration, launchers
@@ -511,7 +537,7 @@ pub fn install(
     let ini_path = fat.join("MiSTer.ini");
     let mut ini = IniFile::open(&ini_path).map_err(|e| InstallError::Write(e.to_string()))?;
     let found = ini.doc.get(INI_SECTION, "main").unwrap_or_default();
-    let state = match read_state(fat) {
+    let state = match recorded {
         // a reinstall keeps the value of the first install
         Some(s) => State {
             version: MAIN_TAG.to_owned(),

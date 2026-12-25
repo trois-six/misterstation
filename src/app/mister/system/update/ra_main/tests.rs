@@ -8,6 +8,8 @@ fn md5_of(data: &[u8]) -> &'static str {
 }
 
 const MAIN: &[u8] = b"\x7fELF fake RetroAchievements Main rcheevos/12.5";
+/// The Main of a release this installer pinned before.
+const OLD_MAIN: &[u8] = b"\x7fELF the previous release's Main";
 const CORE_NES: &[u8] = b"fake NES core";
 const CORE_SNES: &[u8] = b"fake SNES core";
 
@@ -51,6 +53,7 @@ fn release(folder: &Path) -> Pins<'static> {
         main_size: MAIN.len() as u64,
         main_md5: md5_of(MAIN),
         cores,
+        earlier: Box::leak(Box::new([(OLD_MAIN.len() as u64, md5_of(OLD_MAIN))])),
     }
 }
 
@@ -60,7 +63,10 @@ fn read(path: &Path) -> String {
 
 #[test]
 fn the_pinned_files_are_the_release_s() {
-    assert!(PINS.zip.url.ends_with("/v1.18.0/Main_Mister-v1.18.0.zip"));
+    assert!(PINS.zip.url.ends_with("/v1.19.0/Main_Mister-v1.19.0.zip"));
+    assert!(PINS.zip.url.contains(MAIN_TAG) && PINS.folder.ends_with(MAIN_TAG));
+    assert_eq!(PINS.zip.file_name(), "Main_Mister-v1.19.0.zip");
+    assert!(PINS.earlier.iter().all(|(_, md5)| *md5 != PINS.main_md5));
     assert_eq!(CORES.len(), 15);
     for c in &CORES {
         assert!(
@@ -204,6 +210,61 @@ fn another_main_is_kept_and_put_back() {
     );
     assert!(!fat.join(PREVIOUS_FILE).exists());
     assert_eq!(read(&fat.join("MiSTer.ini")), ini);
+}
+
+/// An upgrade over the release this installer put there: the rollback
+/// still gives what the first install found, another Main or none.
+#[test]
+fn an_upgrade_keeps_what_the_first_install_found() {
+    for foreign in [Some(b"another RA Main".as_slice()), None] {
+        let t = tempfile::tempdir().unwrap();
+        let fat = t.path().join("fat");
+        let folder = t.path().join("offline");
+        std::fs::create_dir_all(fat.join("misterstation")).unwrap();
+        let pins = release(&folder);
+        // the earlier install
+        std::fs::write(fat.join(MAIN_FILE), OLD_MAIN).unwrap();
+        if let Some(main) = foreign {
+            std::fs::write(fat.join(PREVIOUS_FILE), main).unwrap();
+        }
+        std::fs::write(fat.join("MiSTer.ini"), "[RA_*]\nmain=MiSTer_RA\n").unwrap();
+        let state = State {
+            version: "v0".into(),
+            previous_ini_main: String::new(),
+            had_main: foreign.is_some(),
+        };
+        std::fs::write(fat.join(STATE_FILE), state.text()).unwrap();
+        let cancel = AtomicBool::new(false);
+        let fetcher = FolderFetcher::new(&folder);
+        let done = install(&fat, &fetcher, &pins, &cancel, &mut |_| {}).unwrap();
+        assert!(!done.previous_kept);
+        assert_eq!(std::fs::read(fat.join(MAIN_FILE)).unwrap(), MAIN);
+        assert_eq!(status(&fat).version.as_deref(), Some(MAIN_TAG));
+        assert_eq!(
+            std::fs::read(fat.join(PREVIOUS_FILE)).ok().as_deref(),
+            foreign
+        );
+        rollback(&fat).unwrap();
+        assert_eq!(std::fs::read(fat.join(MAIN_FILE)).ok().as_deref(), foreign);
+    }
+}
+
+/// The same earlier release found by the first install (Update_All's, no
+/// state) is another Main: kept, and put back.
+#[test]
+fn an_earlier_release_found_by_the_first_install_is_kept() {
+    let t = tempfile::tempdir().unwrap();
+    let fat = t.path().join("fat");
+    let folder = t.path().join("offline");
+    std::fs::create_dir_all(&fat).unwrap();
+    let pins = release(&folder);
+    std::fs::write(fat.join(MAIN_FILE), OLD_MAIN).unwrap();
+    let cancel = AtomicBool::new(false);
+    let fetcher = FolderFetcher::new(&folder);
+    let done = install(&fat, &fetcher, &pins, &cancel, &mut |_| {}).unwrap();
+    assert!(done.previous_kept);
+    rollback(&fat).unwrap();
+    assert_eq!(std::fs::read(fat.join(MAIN_FILE)).unwrap(), OLD_MAIN);
 }
 
 /// Update_All's database installed the same Main and line: a rollback
