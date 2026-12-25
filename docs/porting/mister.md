@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:10:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -822,7 +822,7 @@ to a file by a preloaded shim for the test) gives the evidence:
 
 # The system catalogue
 
-`resources/mister/es_systems.cfg` has 194 systems (2026-12-18): every
+`resources/mister/es_systems.cfg` has 195 systems (2026-12-25): every
 core of the official distribution and of Update_All's databases with a
 game library, and the libraries Degauss knows. The diff, the systems
 added and corrected, what is left out and why, the platform names and
@@ -854,6 +854,12 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
   `.sg` games, would show an error for one it does not have. The slots of
   earlier files are redirected as they are read, so the Adam core must be
   installed.
+* **Revision 3** (2026-12-25): the PC/AT 286, more disk extensions of the
+  Lisa, the IIGS and the N-Gage, the renamed Power Macintosh 7300 core.
+  A Lisa or IIGS disk image is mounted in the drive its content asks for
+  (`mister::disk_layout`, at the launch: one `stat` and one read of 84
+  bytes), see [Degauss 1.3.5 and 1.3.6](../research/mister-system-libraries.md#degauss-135-and-136).
+  Not tried on the board.
 * **Corrections** (bugs: a file loaded into the wrong slot): the PC-FX
   CD in `S0` (`S2` is the FX-BMP card), the Mac Plus floppies in `S2`
   (`F1` is the ROM loader), the CD32 drive at Minimig index 4 (index 1

@@ -4,6 +4,9 @@
 
 * **Creation**: [Installing MiSTerStation on a MiSTer](install-mister.md): a release installed from the SD card and Main's Scripts menu (`install_misterstation.sh`); the [quickstart](quickstart.md) is about building.
 * **Update**: [Development](development.md): the menu core's licence and the address of its sources in the MiSTer tarball (`MENU_SOURCE`), the menu core required on a `v*` tag.
+* **Update**: [MiSTer system libraries](research/mister-system-libraries.md), [MiSTer porting notes](porting/mister.md), [game drives](porting/mister-game-drives.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): Degauss 1.3.5 and 1.3.6 compared; catalogue revision 3 (PC/AT 286, Lisa and IIGS disks mounted by their content, `games/LISA`).
+* **Update**: [MiSTer core builds and RetroAchievements](porting/mister-core-variants.md) and [native MiSTer updater](porting/mister-system-update.md): the renamed Power Macintosh 7300 core and its 70 MHz build, odelot's Main_MiSTer v1.19.0 and the upgrade of an earlier install.
+* **Update**: [Scrapers](porting/app-scrapers.md): `id:<number>` in a manual ScreenScraper search.
 * **Update**: [RomM](porting/batocera-romm.md) and [music sources](porting/batocera-music-sources.md): the time, CPU and memory measured on the DE10-Nano (a library of 10,000 games, five streams), and what was checked there.
 
 ## 2026-12-24

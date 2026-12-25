@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -871,7 +871,7 @@ branch[^sinden-releasing].
 
 ## The RetroAchievements Main_MiSTer
 
-Not a database: odelot's RetroAchievements Main_MiSTer v1.18.0 and its
+Not a database: odelot's RetroAchievements Main_MiSTer v1.19.0 and its
 15 cores, installed only when the user asks (RETROACHIEVEMENT SETTINGS >
 MAIN_MISTER WITH RETROACHIEVEMENTS, `update::ra_main`) from the network
 or an offline update folder (`mirror/`, filled by

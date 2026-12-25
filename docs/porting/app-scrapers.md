@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:30:12Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -206,6 +206,18 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 | Any `Retry-After` is waited for (up to 68 years, or any date): a background worker answered `Retry-After: 86400` sleeps a day, and STOP cannot end the run | a delay over 5 minutes gives up the request (no result); the background workers' waits end as soon as the run is stopped |
 | TheGamesDB box from the `thumb` size | the `large` size (ES's) |
 | Cookie jar, FastScrap (S33), pad-to-key (S34) | not taken |
+
+### A game by its ScreenScraper number
+
+MiSTerStation (Degauss 1.3.5 and 1.3.6 have it): `id:114416` typed as the
+name of a manual search is that ScreenScraper game, in one `jeuInfos.php`
+request with `gameid` (and the `systemeid` of the system's first known
+platform). The answer is taken whatever its system: an arcade game is
+listed under a sub-system of MAME's. `id:` is read without case, blanks
+around it are ignored, and anything but a positive number after it stays
+a name. ES's TheGamesDB scraper already took its own numbers that way.
+The answer to a number of another system was not checked against the
+real server (no request was sent).
 
 ## Background scraping (S26)
 

@@ -1,12 +1,18 @@
 ---
 type: Research
 title: "MiSTer system libraries: MiSTerStation's catalogue against Degauss and the MiSTer distributions"
-description: "The diff between the systems MiSTerStation's MiSTer catalogue (resources/mister/es_systems.cfg) knew on 2026-12-18 and the libraries Degauss 1.3.4 and the MiSTer distributions (Distribution_MiSTer, Update_All's databases) offer, how each core's MGL parameters were checked against its CONF_STR and Main_MiSTer's matching, the 95 systems added and 17 corrected, what was left out and why, the platform names and scraper ids, the costs, and how the catalogue could be updated without a release."
+description: "The diff between the systems MiSTerStation's MiSTer catalogue (resources/mister/es_systems.cfg) knew on 2026-12-18 and the libraries Degauss (1.3.4, then 1.3.6) and the MiSTer distributions (Distribution_MiSTer, Update_All's databases) offer, how each core's MGL parameters were checked against its CONF_STR and Main_MiSTer's matching, the 95 systems added and 17 corrected, what was left out and why, the platform names and scraper ids, the costs, and how the catalogue could be updated without a release."
 tags: [research, mister, catalogue, es_systems, mgl, cores, degauss, update_all, scrapers, platforms]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:10:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/tree/761a69f8ee87a66118cdabe4153e9939ecbd6cca", title: "Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied" }
+  - { id: degauss-136, resource: "https://github.com/giancarloerra/Degauss/releases/tag/v1.3.6", title: "Degauss 1.3.5 and 1.3.6 (release notes, assets/systems.toml); facts only" }
+  - { id: pcat, resource: "https://github.com/MiSTer-devel/PCAT-286_MiSTer", title: "PCAT-286_MiSTer (CONF_STR and README, 2026-12)" }
+  - { id: lisa, resource: "https://github.com/MiSTer-devel/Apple-Lisa_MiSTer", title: "Apple-Lisa_MiSTer (CONF_STR, DISKS.md, 2026-12)" }
+  - { id: iigs, resource: "https://github.com/MiSTer-devel/Apple-IIgs_MiSTer", title: "Apple-IIgs_MiSTer (CONF_STR, 2026-12-18)" }
+  - { id: main-iigs, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/0d89452/support/iigs/iigs_fmt.cpp", title: "Main_MiSTer at 0d89452: iigs_fmt.cpp, the classes of Apple IIgs disk images" }
+  - { id: macppc, resource: "https://github.com/MiSTer-devel/MacPPC7300_MiSTer", title: "MacPPC7300_MiSTer (CONF_STR, the 70 and 100 MHz builds)" }
   - { id: distribution, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/tree/25d73b7c2293ac93024e431564a8d6cb8225bba0", title: "Distribution_MiSTer db.json at 25d73b7 (2026-12-18): the official cores, games folders and docs" }
   - { id: update-all, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/databases.py", title: "Update_All at 69ac49d: the databases it offers (jtcores, Coin-Op Collection, LLAPI, Y/C, Dual SDRAM, alt-cores, MiSTer Frontier, MultiDatabases...)" }
   - { id: confstr, resource: "https://github.com/MiSTer-devel", title: "The cores' sources (MiSTer-devel/<core>_MiSTer, default branches of 2026-12-18): the CONF_STR of each core's top .sv" }
@@ -25,7 +31,8 @@ sources:
 On 2026-12-18 MiSTerStation's MiSTer catalogue (`resources/mister/es_systems.cfg`)
 had 99 systems; Degauss 1.3.4 knows 192 system libraries[^degauss] and
 the official distribution installs 187 non-arcade cores and 182 games
-folders[^distribution]. The catalogue now has **194 systems**: 95 added
+folders[^distribution]. The catalogue then had **194 systems** (195 since
+2026-12-25, see [Degauss 1.3.5 and 1.3.6](#degauss-135-and-136)): 95 added
 (75 computers, 17 consoles and handhelds, 3 engines and music players),
 17 existing ones corrected. 71 platform names were added for the
 machines no frontend names, 12 of them with a ScreenScraper system. Every
@@ -114,7 +121,7 @@ for the same core.
 | `gnw` | Nintendo Game and Watch (GNW) | `Game And Watch` | `GameAndWatch` | `.gnw` f0 d1 | `gameandwatch` (52) | `gameandwatch` | no |
 | `gameking` | TimeTop GameKing | `GameKing` | `GameKing` | `.bin` f1 d1 | `gameking` (-) | `gameking` | GameKing |
 | `pocketstation` | Sony PocketStation | `PocketStation` | `PocketStation` | `.gme .mcs` f1 d1; `.mcd` s1 d1 | `pocketstation` (-) | `pocketstation` | PocketStation |
-| `ngage` | Nokia N-Gage | `NGage` | `NGage` | `.mmc` s4 d1 | `ngage` (30 (Batocera)) | `ngage` | no |
+| `ngage` | Nokia N-Gage | `NGage` | `NGage` | `.mmc .img .bin` s4 d1 | `ngage` (30 (Batocera)) | `ngage` | no |
 | `bbcbridge` | BBC Bridge Companion | `BBCBridgeCompanion` | `BBCBridgeCompanion` | `.bin` f1 d1 | `bbcbridge` (-) | `bbcbridge` | BBCBridgeCompanion |
 | `loopy` | Casio Loopy | `Loopy` | `Loopy` | `.bin` f1 d1 | `loopy` (98 (Batocera)) | `loopy` | Loopy |
 | `myvision` | Nichibutsu My Vision | `MyVision` | `MyVision` | `.bin` f1 d1 | `myvision` (305) | `myvision` | MyVision |
@@ -133,7 +140,7 @@ for the same core.
 | `apogee` | Apogee BK-01 | `APOGEE` | `Apogee` | `.rka .rkr .gam` f0 d1 | `apogee` (-) | `apogee` | Apogee |
 | `apple1` | Apple I | `Apple-I` | `Apple-I` | `.txt` f0 d1 | `apple1` (-) | `apple1` | AppleI |
 | `apple3` | Apple III | `Apple-III` | `Apple-III` | `.woz .dsk .do .po .nib .2mg` s0 d1; `.hdv` s4 d1 | `apple3` (-) | `apple3` | Apple-III |
-| `lisa` | Apple Lisa | `Apple-Lisa` | `Apple-Lisa` | `.img .vhd` s0 d2; `.dsk` s1 d2 | `lisa` (-) | `lisa` | AppleLisa |
+| `lisa` | Apple Lisa | `Apple-Lisa`, `LISA` | `Apple-Lisa` | `.img .image .vhd` s0 d2; `.dsk .dc .dc4 .dc42` s1 d2 (by content) | `lisa` (-) | `lisa` | AppleLisa |
 | `bk` | Elektronika BK-0011M | `BK0011M` | `BK0011M` | `.bin` f0 d1; `.dsk .bkd` s1 d1; `.hdi .vhd` s0 d1 | `bk` (93 (Batocera)) | `bk` | BK0011M |
 | `bmjr` | Hitachi Basic Master Jr. | `BasicMasterJr` | `BasicMasterJr` | `.bmt .bin` f1 d1 | `bmjr` (-) | `bmjr` | BasicMasterJr |
 | `bml3` | Hitachi Basic Master Level 3 / MB-S1 | `BasicMasterL3` | `BasicMasterL3` | `.d88` s0 d2 +reset; `.l3` s2 d2 | `bml3` (-) | `bml3` | BasicMasterL3 |
@@ -161,7 +168,7 @@ for the same core.
 | `maciici` | Apple Macintosh IIci | `MACIICI` | `MacIIci` | `.dsk` s0 d1; `.img .vhd` s2 d1; `.iso .toast` s4 d1 | `macintosh` (146) | `maciici` | MACIICI |
 | `maciicx` | Apple Macintosh IIcx | `MACIICX` | `MacIIcx` | `.dsk` s0 d1; `.img .vhd` s2 d1; `.iso .toast` s4 d1 | `macintosh` (146) | `maciicx` | MACIICX |
 | `macquadra` | Apple Macintosh Quadra 800 | `MacQuadra800` | `MacQuadra800` | `.hda .vhd` s0 d1; `.iso .toast .cue .chd` s4 d1 | `macintosh` (146) | `macquadra` | MacQuadra800 |
-| `macppc` | Apple Power Macintosh 7300 | `MacPPC7300` | `MacPPC7300_OC` | `.hda .vhd` s0 d1; `.iso .toast .cue .chd` s4 d1; `.dsk .img .ima` s6 d1 | `macintosh` (146) | `macppc` | MacPPC7300 |
+| `macppc` | Apple Power Macintosh 7300 | `MacPPC7300` | `MacPPC7300OC` (`MacPPC7300_OC` before 2026-12), `<core>` `MacPPC7300` | `.hda .vhd` s0 d1; `.iso .toast .cue .chd` s4 d1; `.dsk .img .ima` s6 d1 | `macintosh` (146) | `macppc` | MacPPC7300 |
 | `multicomp` | MultiComp | `MultiComp` | `MultiComp` | `.img` s0 d1 | `multicomp` (-) | `multicomp` | MultiComp |
 | `next` | NeXT Computer | `NeXT` | `NeXT` | `.vhd .img` s0 d1; `.iso .cue .chd` s3 d1; `.ima .flp .vfd .fd` s4 d1; `.mo .od` s5 d1 | `next` (-) | `next` | NeXT |
 | `nextcolor` | NeXTstation Color | `NeXT-Color` | `NeXT-Color` | `.hda .vhd .img` s0 d1; `.iso .cue .chd` s3 d1; `.ima .flp .vfd .fd` s4 d1 | `next` (-) | `nextcolor` | NeXT-Color |
@@ -219,9 +226,12 @@ Notes:
   list the NES and SNES folders with platform `ignore` (no scraping),
   as Degauss's NESMusic and SNESMusic; the NES and SNES systems got the
   matching slots so that a zip of their folder holding music launches.
-* **N-Gage**: the games are game cards (`.mmc`, mounted in `S4`); the
+* **N-Gage** (the QD too: the core tells them apart): the games are game
+  cards (`.mmc`, `.img` or `.bin`, mounted in `S4`); the
   core needs `boot0.rom`/`boot1.rom` and the blank `.vhd` drives in
-  `games/NGage`[^ngage], which are not listed.
+  `games/NGage`[^ngage], which are not listed. The core also mounts a card
+  as `.vhd`; that extension stays out because the firmware's drives
+  (`boot0.vhd`, `boot1.vhd`, `c.vhd`, `pmm.vhd`) have it.
 * **Workstations** (DEC AlphaStation, HP 9000, IBM RS/6000, NeXT, SGI
   Indy, Sun, Symbolics) list their disk and CD images.
 * **Mac family**: `.img` is a SCSI disk on the IIci, IIcx and SE/30
@@ -231,6 +241,31 @@ Notes:
 * **Archives**: the new cartridge consoles list `.zip`, `.gz` and `.7z`
   like the existing ones; computers, disc systems and the N-Gage do
   not.
+
+## Degauss 1.3.5 and 1.3.6
+
+Compared on 2026-12-25[^degauss-136]; catalogue revision 3, every slot
+read in the core's `CONF_STR`.
+
+| Degauss | Here |
+|---|---|
+| PC/AT 286 | added: `pcat286`, `games/PCAT-286`, `_Computer/PCAT-286`; floppies `.img .ima .vfd` s0 d1, hard disks `.vhd` s2 d1 with a reset (`S0,IMGIMAVFD`, `S2,VHD`; a hard disk is taken into account at a reset)[^pcat]; platform `pc` as the PC/XT. The system and EGA BIOS are the user's |
+| Nokia N-Gage / QD | already there (`ngage`); `.img` and `.bin` cards added |
+| Apple Lisa, `games/Apple-Lisa` or `games/LISA` | both listed (`alias="LISA"`); `ProFile` images in `S0`, Sony and Twiggy floppies in `S1`, told by their size[^lisa] |
+| Apple IIGS formats and drives | `.iso .img` added; hard disk `S0`, 3.5" `S2`, 5.25" `S3`, told by the content[^iigs] |
+| Apple IIGS multi-disk MGLs | nothing to do: an MGL of the games folder is given to Main as it is (Main opens `S5` to `S8` since 14e00c6) |
+| Power Macintosh 7300 | the 100 MHz build found under both names, the 70 MHz one offered in CORE VERSION ([notes](../porting/mister-core-variants.md))[^macppc] |
+
+**Disks told by their content** (`mister::disk_layout`). An extension
+does not say which drive an Apple disk belongs in: an 800K `.po` is a
+3.5" floppy, a 32 MB one a hard disk, and Main refuses an image mounted
+in a drive of another class[^main-iigs]. At the launch of a Lisa or IIGS
+image, its size and first 84 bytes choose the slot's index, with Main's
+own classes (`WOZ` disk type, `2IMG` format and length, `DiskCopy` 4.2,
+raw sizes). An unknown or unreadable image keeps the slot of the
+catalogue, and a slot naming another drive (a user's file) is kept. The
+rule is in the program, not in the catalogue: an older
+`es_systems.cfg` gets it, and an older MiSTerStation reads this one.
 
 ## Systems corrected
 
@@ -393,6 +428,12 @@ and [the guide](../MISTER.md#systems-catalogue-updates).
 
 [^degauss]: Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied
 [^distribution]: Distribution_MiSTer db.json at 25d73b7 (2026-12-18): the official cores, games folders and docs
+[^degauss-136]: Degauss 1.3.5 and 1.3.6 release notes and systems.toml; facts only
+[^pcat]: PCAT-286_MiSTer (CONF_STR and README)
+[^lisa]: Apple-Lisa_MiSTer (CONF_STR, DISKS.md)
+[^iigs]: Apple-IIgs_MiSTer (CONF_STR)
+[^main-iigs]: Main_MiSTer iigs_fmt.cpp
+[^macppc]: MacPPC7300_MiSTer (CONF_STR, the 70 and 100 MHz builds)
 [^confstr]: The cores' sources (MiSTer-devel/<core>_MiSTer, default branches of 2026-12-18): the CONF_STR of each core's top .sv
 [^main]: Main_MiSTer at ac2e102 (menu.cpp: MGL <file> matching; support/arcade/mra_loader.cpp: MGL parse; support/st/st_tos.cpp: tos_mgl_load; user_io.cpp: Archie)
 [^main-minimig]: Main_MiSTer aa271e41eb (2026-09-23): Minimig CD32 and CDTV MGL file handling (index 4, 5)

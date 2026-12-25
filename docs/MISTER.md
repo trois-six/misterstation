@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T17:10:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -598,6 +598,7 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `mister@browse` | `main`: listed as Main's Cores menu lists it (only `_` folders, no menu core, Main's names and `names.txt`); its gamelist stays in `~/.emulationstation/gamelists`; its `folder=` names other top `_` folders of Main's root it lists too |
 | `mister@setname`, `@same_dir` | `<setname>` |
 | `mister@folder` | games folder names (comma separated): the system also shows these folders on the merged USB drives and network shares (game drives) |
+| `mister@alias` | other names of the `<path>` folder (comma separated), listed beside it when they exist, on the SD card too (`games/LISA`) |
 | `mister@type/index/delay/reset_delay/reset_hold` | default slot (one-slot shorthand) |
 | `slot@ext` | extensions (case-insensitive, `?` wildcard); the longest match wins |
 | `slot@type/index/delay` | `<file>` attributes |
@@ -608,7 +609,7 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
-The shipped `resources/mister/es_systems.cfg` has 194 systems: consoles,
+The shipped `resources/mister/es_systems.cfg` has 195 systems: consoles,
 handhelds, computers, engines, and arcade via `.mra` in `/media/fat/_Arcade`:
 every core of the official distribution and of Update_All's databases
 that has a game library, and the libraries Degauss knows (see
@@ -726,6 +727,7 @@ on merged USB drives and network shares) and their cores:
 | MS-DOS (ao486) | `dos` | `_DOS Games` | `(direct)` |
 | Windows (ao486) | `windows` | `_Win 3.1 Games` | `(direct)` |
 | IBM PC/XT | `pcxt` | `games/PCXT` | `_Computer/PCXT` |
+| IBM PC/AT 286 | `pcat286` | `games/PCAT-286` | `_Computer/PCAT-286` |
 | NEC PC-8801 | `pc88` | `games/PC8801` | `_Computer/PC88` |
 | Tandy Color Computer 2 | `coco` | `games/CoCo2` | `_Computer/CoCo2` |
 | Tandy Color Computer 3 | `coco3` | `games/COCO3` | `_Computer/CoCo3` |
@@ -746,7 +748,7 @@ on merged USB drives and network shares) and their cores:
 | Apogee BK-01 | `apogee` | `games/APOGEE` | `_Computer/Apogee` |
 | Apple I | `apple1` | `games/Apple-I` | `_Computer/Apple-I` |
 | Apple III | `apple3` | `games/Apple-III` | `_Computer/Apple-III` |
-| Apple Lisa | `lisa` | `games/Apple-Lisa` | `_Computer/Apple-Lisa` |
+| Apple Lisa | `lisa` | `games/Apple-Lisa`, `games/LISA` | `_Computer/Apple-Lisa` |
 | Elektronika BK-0011M | `bk` | `games/BK0011M` | `_Computer/BK0011M` |
 | Hitachi Basic Master Jr. | `bmjr` | `games/BasicMasterJr` | `_Computer/BasicMasterJr` |
 | Hitachi Basic Master Level 3 / MB-S1 | `bml3` | `games/BasicMasterL3` | `_Computer/BasicMasterL3` |
@@ -774,7 +776,7 @@ on merged USB drives and network shares) and their cores:
 | Apple Macintosh IIci | `maciici` | `games/MACIICI` | `_Computer/MacIIci` |
 | Apple Macintosh IIcx | `maciicx` | `games/MACIICX` | `_Computer/MacIIcx` |
 | Apple Macintosh Quadra 800 | `macquadra` | `games/MacQuadra800` | `_Computer/MacQuadra800` |
-| Apple Power Macintosh 7300 | `macppc` | `games/MacPPC7300` | `_Computer/MacPPC7300_OC` |
+| Apple Power Macintosh 7300 | `macppc` | `games/MacPPC7300` | `_Computer/MacPPC7300OC` |
 | MultiComp | `multicomp` | `games/MultiComp` | `_Computer/MultiComp` |
 | NeXT Computer | `next` | `games/NeXT` | `_Computer/NeXT` |
 | NeXTstation Color | `nextcolor` | `games/NeXT-Color` | `_Computer/NeXT-Color` |
@@ -951,9 +953,9 @@ RetroAchievements on MiSTer needs odelot's RetroAchievements Main_MiSTer
 as `MiSTer_RA` and `[RA_*] main=MiSTer_RA` in `MiSTer.ini`: either
 OPTIONAL DATABASES > RETROACHIEVEMENTS CORES (Update_All's database,
 then START UPDATE), or RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH
-RETROACHIEVEMENTS (release v1.18.0 and its cores, from the network or
+RETROACHIEVEMENTS (release v1.19.0 and its cores, from the network or
 from `misterstation-offline-update/retroachievements/` on the SD card or
-a USB drive: `Main_Mister-v1.18.0.zip` and the cores' `.rbf` files, or
+a USB drive: `Main_Mister-v1.19.0.zip` and the cores' `.rbf` files, or
 `prepare_offline_update.py --retroachievements`; ROLL BACK puts the
 previous Main back). Then enter the account in RETROACHIEVEMENT
 SETTINGS (written to `/media/fat/retroachievements.cfg`) and choose the

@@ -4,7 +4,7 @@ title: "Porting notes: game drives on MiSTer"
 description: How MiSTerStation shows the games of merged USB drives and network shares with those of the SD card in Main_MiSTer's order, keeps a gamelist per storage, and reproduces Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts with a native exFAT format, with its costs, deviations and what to check on a DE10-Nano.
 tags: [porting, mister, batocera, storage, usb, gamelist, exfat, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: bato-window, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp", title: "Batocera Window.cpp (processStorageRequest)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (mergeDrive, prepareDrive, ignoreDevicePermanently, ejectDrive)" }
@@ -59,6 +59,11 @@ finds.
   `N`, `/media/network[/games]/<f>`, `/media/fat/cifs[/games]/<f>`, then
   the SD card's place, where `<path>` goes when it is
   `/media/fat[/games]/<f>` (else after everything).
+* `<mister alias=...>` names other folders beside `<path>`, listed after
+  it when they exist, with or without a merged drive
+  (`game_drives::with_aliases`, one `stat` each): the Apple Lisa's
+  `games/LISA`. The other systems with several `folder=` names keep
+  `<path>` alone on the SD card.
 * The SD card's legacy folder `/media/fat/<f>` is not added: the SD
   card's games are `<path>`'s, as in ES. Drives `usb6` and `usb7`
   (`usbmount` mounts up to 8, Main looks at 6) come after `usb5`.

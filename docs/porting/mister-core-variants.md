@@ -4,12 +4,13 @@ title: "Porting notes: MiSTer core builds and RetroAchievements on MiSTer"
 description: How MiSTerStation offers the builds of a system's core installed on the card (RetroAchievements, unstable, Dual SDRAM, Y/C, LLAPI, compatible cores such as the unified MSX core) per system and per game with a STANDARD FIRST or RETROACHIEVEMENTS FIRST preference, enables Update_All's RetroAchievements cores database with its MiSTer.ini line, installs odelot's RetroAchievements Main_MiSTer on request with a rollback, and detects that Main, with the owner's decisions, the costs, the deviations and the board check.
 tags: [porting, mister, cores, retroachievements, mgl, update_all, degauss, msx]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README: installed core launchers, RetroAchievements and Unstable cores, Core Preference, Dual SDRAM, Turbo builds (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-131, resource: "https://github.com/giancarloerra/Degauss/releases/tag/v1.3.1", title: "Degauss 1.3.1 release notes: cached core-variant search, MSX1 tapes and VHDs on the unified MSX core, older 1chipMSX builds" }
   - { id: degauss-ra, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/support/ra-main/README.md", title: "Degauss RA Main notes: [RA_*] main= selection, odelot's v1.18.0" }
-  - { id: odelot, resource: "https://github.com/odelot/Main_MiSTer/releases/tag/v1.18.0", title: "odelot's RetroAchievements Main_MiSTer v1.18.0 (GPL-3.0) and its required cores" }
+  - { id: degauss-136, resource: "https://github.com/giancarloerra/Degauss/releases/tag/v1.3.6", title: "Degauss 1.3.6 release notes: RA Main 1.19.0, the renamed Power Macintosh 7300 core" }
+  - { id: odelot, resource: "https://github.com/odelot/Main_MiSTer/releases/tag/v1.19.0", title: "odelot's RetroAchievements Main_MiSTer v1.19.0 (GPL-3.0) and its required cores" }
   - { id: ua-model, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d5/src/update_all/settings_screen_model.py", title: "Update_All settings screen: the RetroAchievements cores database and its mister_ini_add [RA_*] main=MiSTer_RA" }
   - { id: ua-ra, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/master/src/update_all/retroachievements_service.py", title: "Update_All retroachievements_service.py (retroachievements.cfg)" }
   - { id: ua-ini, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/master/src/update_all/mister_ini_edits.py", title: "Update_All mister_ini_edits.py (mister_ini_add, mister_ini_del)" }
@@ -79,7 +80,16 @@ optional set name (`same_dir`), `minbuild` and own slots. The shipped
 20261118, its own slots), Neo Geo Turbo V2 and Turbo
 (`_Console/console_extra`, set name `NEOGEO_TURBO` in the Neo Geo's
 folder) for `neogeo` and `neogeomvs`, N64 Turbo (80 MHz, `_Other`) for
-`n64`, PSX 2X CPU (`_Other`) for `psx`.
+`n64`, PSX 2X CPU (`_Other`) for `psx`, the 70 MHz build
+(`_Computer/MacPPC7300`) for `macppc`.
+
+A core the distribution renamed is found under both names
+(`RENAMED_CORES`, every variant): the Power Macintosh 7300's 100 MHz
+build was `MacPPC7300_OC_<date>.rbf` and is `MacPPC7300OC_<date>.rbf`
+since December 2026. The current name is looked for first; an
+`es_systems.cfg` with either name launches the file that is there. AUTO
+keeps the 100 MHz build, the 70 MHz one when it is alone
+(Degauss[^degauss-136]).
 
 ## Choosing
 
@@ -185,7 +195,8 @@ INTERNET, INSTALL FROM <drive> for each offline folder holding the
 release, ROLL BACK when MiSTerStation installed it. Nothing happens
 until the user confirms.
 
-* What: release v1.18.0 (Degauss 1.3.4 bundles it[^degauss-ra]) as
+* What: release v1.19.0 (2026-12-22, Degauss 1.3.6 bundles
+  it[^degauss-136]) as
   `MiSTer_RA` beside the official `MiSTer`, its 15 cores in
   `_RA_Cores/Cores`, their launchers `_RA_Cores/<Core>.mgl` (when
   missing), `achievement.wav`, `retroachievements.cfg` from the release
@@ -201,12 +212,20 @@ until the user confirms.
 * Offline: an offline update folder on the SD card or a drive, its
   `mirror/` (as `prepare_offline_update.py --retroachievements` fills it)
   or `retroachievements/` with the files under their release names.
+* v1.19.0 adds the hardcore mode of the Saturn, the 32X and the Mega
+  CD[^odelot], with new builds of these three cores; the twelve others,
+  the sound and the configuration template are v1.18.0's. HARDCORE MODE
+  (RETROACHIEVEMENT SETTINGS) writes `hardcore=1` in
+  `retroachievements.cfg` for every core. STATUS shows the release
+  installed; installing again upgrades it.
 * Rollback: the `MiSTer_RA` replaced is kept as `MiSTer_RA.previous`;
   `misterstation/retroachievements-main.txt` records, at the first install,
   the `[RA_*]` value found and whether a `MiSTer_RA` was there. ROLL BACK
   puts the previous Main back, or removes `MiSTer_RA` when there was none
   (an identical one, Update_All's, stays), and the line as it was. The
-  cores stay.
+  cores stay. An upgrade over the Main of an earlier release this
+  installer pinned (`Pins::earlier`) does not keep that one: the rollback
+  still gives what the first install found.
 * Cost: nothing until the screen opens (four `stat`s, `MiSTer.ini`, one
   `stat` per drive); an install reads about 62 MB (the 1 MB zip in
   memory, the cores streamed to the card) and writes them.
@@ -288,6 +307,7 @@ of this change in a scratch home (the board left as found afterwards):
 
 [^degauss]: Degauss README
 [^degauss-131]: Degauss 1.3.1 release notes
+[^degauss-136]: Degauss 1.3.6 release notes
 [^degauss-ra]: Degauss RA Main notes
 [^odelot]: odelot's RetroAchievements Main_MiSTer
 [^ua-model]: Update_All settings screen
