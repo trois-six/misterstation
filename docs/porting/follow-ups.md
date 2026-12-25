@@ -111,6 +111,11 @@ subject's own page, under "Deliberate differences". The plans are in the
 * Opus files and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) are listed as
   music and skipped.
 * Radio stations that offer only HLS or MP4 streams are not listed.
+* With the libVLC player, and for the screen reader's speech, the sound uses
+  an output of its own: on an ALSA device without a sound server it cannot
+  play together with the music.
+* The FFmpeg player reads only SubRip (`.srt`) subtitles, and draws them
+  without styles.
 * The screen reader opens its output at 22,050 Hz: a voice made at 16 kHz
   (MBROLA) plays too fast.
 * omxplayer, on the old Raspberry Pi systems, places its video on the whole
