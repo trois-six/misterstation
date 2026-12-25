@@ -165,17 +165,15 @@ menu core. A width or height below 120, or above the output size, falls
 back to the output size. Main scales by the largest integer factor that
 fits, and centers the result. The stride is `(w * bpp + 15) & ~15`[^main-video].
 The default policy, `Resolution::ByCore`, depends on the menu core that
-runs when the screen is taken (the owner's decision of 2026-11-15, see
-the [FPGA acceleration study](research/mister-fpga-acceleration.md)):
+runs when the screen is taken:
 
 * with MiSTerStation's menu core, `Auto { 1920, 1080 }`: the output's own
-  size up to 1080p, and 1920x1080 on 2160p. Its FPGA layers make that
-  size smooth (a video view takes about 60 % of a core at 1920x1080);
+  size up to 1080p, and 1920x1080 on 2160p. The core makes that size
+  smooth ([below](#misterstations-menu-core-fpga-compositor));
 * on the official menu core, where the software renderer draws every
   pixel, `Auto { 960, 540 }`: 1080p gives 960x540, 720p gives 640x360,
   and 1024x768 gives 512x384 (carousel at 56 frames per second at
-  960x540, below 12 at 1920x1080). It was `{ 640, 480 }` (1080p at
-  640x360, scale 3) before the NEON and two-core renderer.
+  960x540, below 12 at 1920x1080).
 
 `Auto` takes the largest `console / n` that fits, so the result is
 always an exact integer scale. `--resolution W H` sets another size on
@@ -217,7 +215,7 @@ new size. The command-line options still win at startup.
 
 SYSTEM SETTINGS > DISPLAY > CRT OUTPUT shows MiSTerStation on a CRT
 connected to the analog output, with stock Main and the official menu
-core (phase 1; details in the [display and CRT notes](porting/mister-crt.md)[^crt-notes]):
+core (details in the [display and CRT notes](porting/mister-crt.md)[^crt-notes]):
 
 | Choice | What the CRT gets | `MiSTer.ini` `[Menu]` |
 |---|---|---|
@@ -242,16 +240,18 @@ core (phase 1; details in the [display and CRT notes](porting/mister-crt.md)[^cr
 * With HDMI connected too, the TV shows the same picture scaled by Main:
   at 15 kHz it looks squashed (1920x720 on 1080p). Scrolling can tear on
   the CRT (its timing is not the HDMI one MiSTerStation waits for).
-  480i, a tear-free CRT picture and HDMI at its own aspect come with
-  MiSTerStation's menu core later (phase 2).
+  480i, a tear-free CRT picture and HDMI at its own aspect are not
+  available.
 * Setting the options by hand in `MiSTer.ini` works the same:
   MiSTerStation recognizes Main's CRT console at each start and return
   from a game.
 
 ## MiSTerStation's menu core (FPGA compositor)
 
-MiSTerStation's own menu core is a fork of the menu core that composes
-layers at the HDMI output (see the [FPGA acceleration study](research/mister-fpga-acceleration.md)).
+MiSTerStation's own menu core is a fork of the menu core. It composes
+the UI, the videos and large pictures as layers at the HDMI output, and
+draws the frames of an animation in place of the CPU: that is what makes
+1920x1080 smooth on the DE10-Nano.
 To use it, put it as `misterstation-menu.rbf` into MiSTerStation's
 folder, next to the `misterstation` binary:
 `/media/fat/misterstation/misterstation-menu.rbf`. `install.sh` does it
@@ -277,22 +277,27 @@ the board must then be restarted.
 
 With the core:
 
-* the UI is drawn into `/dev/fb0` as before and looks the same;
-* videos played with the FFmpeg build go to the FPGA's video layer: the
+* a still screen looks the same as without it, pixel for pixel;
+* while the whole screen moves (a carousel slide, a transition), frames
+  are drawn at half the size, by the core when it can, and shown 2x: the
+  picture is softer until the motion ends;
+* videos played with the FFmpeg build go to the core's video layer: the
   CPU no longer converts, scales or redraws them, and they are scaled
   bilinearly to the TV's resolution (smoother than before);
-* what a theme draws over a video (bezels, texts, subtitles, menus) is
-  drawn as before, over it;
-* a video with a rounded-corner, saturation or tint effect, a rotated
-  video, a screen with a `screenshader`, or a second video at the same
-  time, is drawn by the CPU as before.
+* what a theme draws over a video (bezels, texts, subtitles, menus) stays
+  over it;
+* a theme's large backgrounds are shown by the core while they move,
+  cross-fade or slide;
+* a video with a tint effect, a rotated video, a screen with a
+  `screenshader`, or a second video at the same time, is drawn by the
+  CPU, as without the core.
 
-Launching a game or quitting MiSTerStation turns the core's table off,
-so the core shows Main's framebuffer as the official menu does; the core
+Launching a game or quitting MiSTerStation turns the core's layers off,
+so the core shows Main's framebuffer as the official menu does. The core
 stays loaded after `misterstation.sh --stop` and works as the menu. A
 game returns to the official menu, from which MiSTerStation loads its
-core again. The
-details, differences and costs are in the [compositor notes](porting/mister-fpga.md)[^fpga-notes].
+core again. How it works, the visible differences and the costs are in
+the [compositor notes](porting/mister-fpga.md)[^fpga-notes].
 
 ## Input
 

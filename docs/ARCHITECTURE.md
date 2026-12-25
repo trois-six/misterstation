@@ -253,7 +253,10 @@ display list; `swap_buffers()` hands it to the selected backend:
   every frame; this makes a static menu free). Axis-aligned quads (images,
   glyphs, rectangles) take a fixed-point fast path; minification uses
   ES's `GL_LINEAR` below two texels per pixel and box-filtered mip
-  levels from two.
+  levels from two. On a MiSTer running MiSTerStation's own menu core, the
+  FPGA composes videos and large pictures under the UI and draws the
+  frames of an animation (`src/app/mister/compositor/`, see the
+  [compositor notes](porting/mister-fpga.md)).
 * `gl` (feature): OpenGL 2.1 / GLES 2.0 through SDL2, like
   `Renderer_GL21` / `Renderer_GLES20`.
 * `gl14` / `gles1` (features): fixed-function OpenGL 1.4 / OpenGL ES 1.0
