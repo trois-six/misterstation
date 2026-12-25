@@ -7,7 +7,7 @@ card or of a USB drive instead of the network. This script fills it on a
 computer that has the network:
 
     python3 prepare_offline_update.py /media/me/USBDRIVE \\
-        --ini downloader.ini --misterstation misterstation-v1.0.0-mister.tar.gz
+        --ini downloader.ini --misterstation misterstation-mister-v1.0.0.tar.gz
 
 * every database of `downloader.ini` (a copy of the MiSTer's
   `/media/fat/downloader.ini`; without `--ini`, MiSTer Distribution alone,
@@ -431,7 +431,7 @@ def main(argv=None):
     p.add_argument("--sinden-driver", action="store_true",
                    help="add the Sinden light gun driver")
     p.add_argument("--misterstation", metavar="TARBALL",
-                   help="add a MiSTerStation release (misterstation-*-mister.tar.gz)")
+                   help="add a MiSTerStation release (misterstation-mister-*.tar.gz)")
     p.add_argument("--catalogue", metavar="FILE",
                    help="add a MiSTer systems catalogue (mister-catalogue-<revision>.cfg)")
     p.add_argument("--update-all", action="store_true",
