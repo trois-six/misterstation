@@ -82,6 +82,9 @@ subject's own page, under "Deliberate differences". The plans are in the
   Batocera refuses it.
 * The results of a manual search on several scrapers do not show which media
   each one has.
+* With SHOW MULTI-GAME ZIPS AS FOLDERS, a game inside a zip has no
+  RetroAchievements hash and cannot be deleted from the menu, and the
+  per-game options set on a zip of one game do not follow to its game.
 * The ANTI-ALIASING setting is saved and has no effect.
 * HIDE WHEN RUNNING A GAME removes the launch screen only: the window is
   still closed and opened again at each launch.
@@ -125,6 +128,10 @@ subject's own page, under "Deliberate differences". The plans are in the
 * Game drives: the gamelist is recovered after a crash on the SD card only;
   drives set to be ignored forever are not listed; FORMAT & MERGE makes one
   partition of 2 TiB at most.
+* A zip or an `.mra` replaced by another file of the same name is seen at
+  the next UPDATE GAMELISTS, not at the next start.
+* Cores installed by the Downloader or Update_All scripts are not in
+  INSTALLED BY THE UPDATES.
 * The first start of a video reduced by more than two shows black lines for
   a few frames.
 * The analog output for a CRT stays with the official menu core: no FPGA
