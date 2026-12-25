@@ -2,6 +2,7 @@
 
 ## 2026-12-25
 
+* **Update**: [Web API](porting/batocera-web-api.md): `/launch` and the search find the games of a system that is also a group.
 * **Creation**: [Installing MiSTerStation on a MiSTer](install-mister.md): a release installed from the SD card and Main's Scripts menu (`install_misterstation.sh`); the [quickstart](quickstart.md) is about building.
 * **Update**: [Development](development.md): the menu core's licence and the address of its sources in the MiSTer tarball (`MENU_SOURCE`), the menu core required on a `v*` tag.
 * **Update**: [MiSTer system libraries](research/mister-system-libraries.md), [MiSTer porting notes](porting/mister.md), [game drives](porting/mister-game-drives.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): Degauss 1.3.5 and 1.3.6 compared; catalogue revision 3 (PC/AT 286, Lisa and IIGS disks mounted by their content, `games/LISA`).

@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, our own web page (library, collections, personal home, scraper, remote control) compared with Degauss's, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-24T14:36:50Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -178,7 +178,7 @@ unless stated.
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
 | `GET /romm_sync` | the request's thread | starts a synchronization of the [RomM](batocera-romm.md) library (`?full=1`: all of it): 200, 409 when one runs, 503 when no server is paired. It says nothing of the server |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
-| `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c[^upstream]) | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
+| `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c[^upstream]) | `404` when not found (Batocera answered `200`); a trailing newline is ignored; the games of a system that is also a group are found (upstream d1483762), by the web page's search too |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
 | `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; on a Batocera installation Batocera's `batocera-es-swissknife --emukill` (the emulator asked to exit through `hotkeygen`, so it saves, then killed after 5 s), answered once it is done, and when it finds no `emulatorlauncher` (exit code 21) the game's processes are ended as elsewhere: `SIGTERM` to the game's shell and the processes descending from it, while a game runs |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
