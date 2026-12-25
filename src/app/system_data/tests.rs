@@ -1222,12 +1222,22 @@ fn parallel_loading_matches_one_worker() {
 
     crate::core::log::open();
     let log_path = crate::core::log::get_log_path();
+    let roms = env.path("");
     let read_log = || {
         crate::core::log::flush();
         let text = fs::read_to_string(&log_path).unwrap();
-        // the lines without their time ("Mon dd hh:mm:ss ")
+        // the lines without their time ("Mon dd hh:mm:ss "); the loader's
+        // only: tests that touch no shared state (HTTP requests) run
+        // meanwhile and log to the same file
         text.lines()
-            .map(|l| l.get(16..).unwrap_or(l).to_owned())
+            .map(|l| l.get(16..).unwrap_or(l))
+            .filter(|l| {
+                l.contains(&roms)
+                    || l.contains("/resources/mame")
+                    || l.contains("System \"")
+                    || *l == "mismatch"
+            })
+            .map(str::to_owned)
             .collect::<Vec<_>>()
     };
 
