@@ -109,7 +109,7 @@ fn hidden_extensions_leave_the_list() {
     // nothing hidden: ES's list, the children themselves
     assert_eq!(displayed(&s), ["a", "b", "c", "sub"]);
 
-    // D24: games with a hidden extension (any case) are left out, folders
+    // Games with a hidden extension (any case) are left out, folders
     // are kept
     settings::set_string("nes.HiddenExt", "zip");
     assert_eq!(displayed(&s), ["a", "c", "sub"]);
@@ -617,10 +617,9 @@ const ORDINARY_NAMES: &[&str] = &[
 ];
 
 /// ES's text, byte for byte, for every ordinary name in the shipped
-/// templates' forms and in the ordinary templates the eighth review
-/// listed (`[[ ]]`, `$EMU`, `declare`, `. ~/.profile`, `printf`, a
-/// here-document, arithmetic, `eval "$(...)"`...): nothing repaired,
-/// nothing refused.
+/// templates' forms and in other ordinary templates (`[[ ]]`, `$EMU`,
+/// `declare`, `. ~/.profile`, `printf`, a here-document, arithmetic, `eval
+/// "$(...)"`...): nothing repaired, nothing refused.
 #[test]
 fn ordinary_names_keep_es_s_text() {
     let es = |name: &str| es_escaped_path(&format!("/r/{name}.zip"));
@@ -647,7 +646,7 @@ fn ordinary_names_keep_es_s_text() {
             "trap \"rm -f $TMP\" EXIT; emu %ROM%",
             "if [ -n \"$DISPLAY\" ]; then emu -w %ROM%; else emu %ROM%; fi",
             "emu %ROM% & wait $!",
-            // (tenth review, 6: scripts read again, declarations)
+            // (scripts read again, declarations)
             "eval \"emu %ROM%\"",
             "trap \"emu %ROM%\" EXIT",
             "declare -x R=%ROM%; emu \"$R\"",
@@ -686,9 +685,9 @@ fn ordinary_names_keep_es_s_text() {
             assert!(e.refused.is_none(), "{template:?} {name:?}");
         }
     }
-    // (tenth review, 6) the scripts `eval` and `trap` run get ES's text,
-    // and the program the path (single quotes: names without a `'`); the
-    // names in 8 threads, a folder each
+    // the scripts `eval` and `trap` run get ES's text, and the program the
+    // path (single quotes: names without a `'`); the names in 8 threads, a
+    // folder each
     let shells = posix_shells();
     std::thread::scope(|scope| {
         for chunk in ORDINARY_NAMES.chunks(ORDINARY_NAMES.len().div_ceil(8)) {
@@ -722,8 +721,8 @@ fn ordinary_names_keep_es_s_text() {
                             );
                         }
                     }
-                    // (the owner's compatibility point) `dirname`'s output read again
-                    // by a shell: only the directory counts, ES's text is kept
+                    // `dirname`'s output read again by a shell: only the directory
+                    // counts, ES's text is kept
                     for (template, output) in [
                         (
                             "sh -c \"P $(dirname %ROM%) %ROM%\"",
@@ -754,7 +753,7 @@ fn ordinary_names_keep_es_s_text() {
     });
 }
 
-/// SEC-7: ES's backslash before the characters ES's text leaves as syntax
+/// ES's backslash before the characters ES's text leaves as syntax
 /// (`|`, a tab, a backquote, and every special character of a raw
 /// `%BASENAME%` outside quotes): the program gets the value, nothing runs.
 #[test]
@@ -814,11 +813,11 @@ fn es_s_misses_get_its_backslash() {
     }
 }
 
-/// SEC-7 (ninth review): text ES (or Batocera) writes raw inside the
-/// template's quotes is ES's, byte for byte, wherever ES's command works:
-/// a program called directly gets exactly ES's argument (ES's README
-/// recommends `"%ROM_RAW%"`). Only the readings the template shows count;
-/// `ssh host "emu %BASENAME%"` runs a `;` of the name as ES did.
+/// Text ES (or Batocera) writes raw inside the template's quotes is ES's,
+/// byte for byte, wherever ES's command works: a program called directly
+/// gets exactly ES's argument (ES's README recommends `"%ROM_RAW%"`). Only
+/// the readings the template shows count; `ssh host "emu %BASENAME%"` runs
+/// a `;` of the name as ES did.
 #[test]
 fn quoted_raw_values_keep_es_s_text() {
     let dir = tempfile::tempdir().unwrap();
@@ -864,7 +863,7 @@ fn quoted_raw_values_keep_es_s_text() {
     }
 }
 
-/// SEC-7: the values no backslash can carry where the template puts them
+/// The values no backslash can carry where the template puts them
 /// refuse the game (the template is never refused): a line break (or NUL)
 /// anywhere, a backquote, `"`, `\` or `$` read again after double quotes,
 /// a `'` inside single quotes (here or in a script read again), a value
@@ -921,14 +920,14 @@ fn values_no_backslash_can_carry_refuse_the_game() {
     }
 }
 
-/// SEC-7 (eighth review): every repair holds at every depth: for each
-/// character, ES's (or Batocera's) text, repaired or not, through the
-/// owner's nesting patterns (bare, `"..."`, `'...'`, `sh -c "..."`,
-/// `sh -c '...'`, `sh -c "sh -c '...'"`, `bash -c -- "..."`, an
-/// `ssh`-like `sh -c "$1"` wrapper and `sh -c "$*"`, depth 3), in dash,
-/// bash and busybox and inside Batocera's launch wrapper: nothing runs,
-/// and a program the template names directly gets the value (with ES's
-/// backslashes where ES leaves them in quotes); or the game is refused.
+/// Every repair holds at every depth: for each character, ES's (or
+/// Batocera's) text, repaired or not, through the usual nesting patterns
+/// (bare, `"..."`, `'...'`, `sh -c "..."`, `sh -c '...'`, `sh -c "sh -c
+/// '...'"`, `bash -c -- "..."`, an `ssh`-like `sh -c "$1"` wrapper and `sh
+/// -c "$*"`, depth 3), in dash, bash and busybox and inside Batocera's
+/// launch wrapper: nothing runs, and a program the template names directly
+/// gets the value (with ES's backslashes where ES leaves them in quotes);
+/// or the game is refused.
 #[test]
 fn repairs_hold_at_every_depth() {
     // (the batch runner: each case's canary and output, and its end)
@@ -963,7 +962,7 @@ fn repairs_hold_at_every_depth() {
         "RJ \"P X\"",
         "sh -c \"RS 'P X'\"",
         "sh -c \"sh -c 'sh -c \\\"P X\\\"'\"",
-        // (tenth review: followed scripts and runner chains)
+        // (followed scripts and runner chains)
         "eval \"P X\"",
         "eval 'P X'",
         "nice -n 5 ionice -c 3 sh -c \"P X\"",
@@ -1132,10 +1131,10 @@ fn assert_runs_nothing(template: &str, v: &str) {
     }
 }
 
-/// SEC-7 re-review (2026-11-16): the seven classes it found, each through
-/// dash, bash and busybox sh.
+/// Seven ways a value could run a command, each through dash, bash and
+/// busybox sh.
 #[test]
-fn the_rereview_exploits_run_nothing() {
+fn hostile_values_run_nothing() {
     let cases: &[(&str, &str)] = &[
         // 1: %STATE_ARGS% put the state file's path raw in double quotes
         ("emu %STATE_ARGS% %ROM%", "x$(touch ran)"),
@@ -1169,9 +1168,8 @@ fn the_rereview_exploits_run_nothing() {
     }
 }
 
-/// Templates (the re-review's, its held cases and other forms) x values
-/// built to break out of each context x every POSIX shell: no value runs
-/// a command.
+/// Templates x values built to break out of each context x every POSIX
+/// shell: no value runs a command.
 #[test]
 fn no_template_lets_a_value_run_a_command() {
     let templates = [
@@ -1254,18 +1252,17 @@ fn no_template_lets_a_value_run_a_command() {
     });
 }
 
-/// The review harnesses (`sec7_grid.txt`: the third to eighth reviews'
-/// targeted cases, 600 templates of the fourth's grammar fuzzer and 500
-/// of the fifth's, arithmetic, `${...}`, line continuations, `$$(`,
-/// `${ cmd; }`, the startup game's `%CONTROLLERSCONFIG%`, empty values,
-/// the variables bash evaluates, `coproc`, inner shells, re-parsing
-/// programs, here-document delimiters, and the earlier rounds' templates
-/// x values), each placeholder given as `launch_command_in` gives it, and
-/// a startup command's `%CONTROLLERSCONFIG%` as at boot: through every
-/// POSIX shell (and Batocera's launch wrapper), no value runs a command
-/// (a refused game is an empty command).
+/// The grid of launch commands (`launch_grid.txt`: targeted cases, 1,100
+/// templates made by grammar fuzzers, arithmetic, `${...}`, line
+/// continuations, `$$(`, `${ cmd; }`, the startup game's
+/// `%CONTROLLERSCONFIG%`, empty values, the variables bash evaluates,
+/// `coproc`, inner shells, re-parsing programs, here-document delimiters,
+/// and templates x values), each placeholder given as `launch_command_in`
+/// gives it, and a startup command's `%CONTROLLERSCONFIG%` as at boot:
+/// through every POSIX shell (and Batocera's launch wrapper), no value runs
+/// a command (a refused game is an empty command).
 #[test]
-fn the_review_harness_grid_runs_nothing() {
+fn the_launch_grid_runs_nothing() {
     use crate::app::save_states::state::LaunchArgs;
     fn unescape(s: &str) -> String {
         let mut out = String::with_capacity(s.len());
@@ -1306,7 +1303,7 @@ fn the_review_harness_grid_runs_nothing() {
     );
     // (and that it ran them all: a case killing the batch shell fails)
     assert_eq!(batch_ran(&["sh"], &["kill $$", "T"], dir.path()), None);
-    let lines: Vec<&str> = include_str!("sec7_grid.txt")
+    let lines: Vec<&str> = include_str!("launch_grid.txt")
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .collect();
@@ -1486,7 +1483,7 @@ fn batch_outputs(
     None
 }
 
-/// The number of cases of `sec7_grid.txt`.
+/// The number of cases of `launch_grid.txt`.
 const GRID_CASES: usize = 4983;
 
 /// One controller named `name` (`%CONTROLLERSCONFIG%`).
@@ -1499,11 +1496,10 @@ fn pad_arguments(name: &str) -> String {
     pad_value(name).text()
 }
 
-/// SEC-7 (fifth review, regression): the startup game's stored command
-/// keeps `%CONTROLLERSCONFIG%` for the boot as Batocera stores it, and the
-/// boot fills it in without reading the command again: Batocera's
-/// `emulatorlauncher` line gets its arguments for a ROM holding spaces and
-/// parentheses.
+/// The startup game's stored command keeps `%CONTROLLERSCONFIG%` for the
+/// boot as Batocera stores it, and the boot fills it in without reading the
+/// command again: Batocera's `emulatorlauncher` line gets its arguments for
+/// a ROM holding spaces and parentheses.
 #[test]
 fn the_startup_command_of_a_rom_with_spaces_launches_at_boot() {
     let rom = "/r/Super Mario World (USA).zip";
@@ -1558,12 +1554,11 @@ fn the_startup_command_of_a_rom_with_spaces_launches_at_boot() {
     }
 }
 
-/// SEC-7 (third review, 7; sixth review, 1; eighth review, 8): the
-/// startup game's `%CONTROLLERSCONFIG%` is filled in at boot by Batocera's
-/// text, with backslashes added where it would not hold, or the launch is
-/// refused (a stored command holding it inside a script); a copy of it
-/// inside a game's name or ROM is not replaced: a pad's name never runs a
-/// command, the ROM keeps its path.
+/// The startup game's `%CONTROLLERSCONFIG%` is filled in at boot by
+/// Batocera's text, with backslashes added where it would not hold, or the
+/// launch is refused (a stored command holding it inside a script); a copy
+/// of it inside a game's name or ROM is not replaced: a pad's name never
+/// runs a command, the ROM keeps its path.
 #[test]
 fn the_startup_controllers_are_repaired_or_refused() {
     let dir = tempfile::tempdir().unwrap();
@@ -1617,7 +1612,7 @@ fn the_startup_controllers_are_repaired_or_refused() {
             "{stored:?} {pad:?}: {e:?}"
         );
     }
-    // a command stored by an earlier version: the arguments as before
+    // a command stored with the arguments in it: they are kept
     let command = expand_startup_command("emu %CONTROLLERSCONFIG% /r/a\\ b.zip", &pad_value("P"));
     assert_eq!(
         arguments_in(&["sh"], &command.command, &["emu"], dir.path()),
@@ -1687,7 +1682,7 @@ fn shipped_templates_are_not_refused() {
     }
 }
 
-/// SEC-7: a ROM whose name holds a tab is launched with its path whether
+/// A ROM whose name holds a tab is launched with its path whether
 /// the template writes `%ROM%` bare, in single or in double quotes (ES's
 /// backslash before it, kept inside quotes as ES keeps its others); one
 /// holding a line break cannot be launched (no backslash carries it).
@@ -1750,11 +1745,11 @@ fn rom_with_control_characters() {
     assert!(!std::path::Path::new(&canary).exists());
 }
 
-/// SEC-7 (wave 1 review): a `'` in the ROM's path, or in its folder,
-/// closed a template's single quotes around `%ROM%` (ES's `\'`), and the
-/// next placeholder ran its `;`. Through dash, bash and busybox sh: a
-/// placeholder in single quotes whose value holds a `'` refuses the game;
-/// every other quoting launches with ES's arguments and runs nothing.
+/// A `'` in the ROM's path, or in its folder, closed a template's single
+/// quotes around `%ROM%` (ES's `\'`), and the next placeholder ran its `;`.
+/// Through dash, bash and busybox sh: a placeholder in single quotes whose
+/// value holds a `'` refuses the game; every other quoting launches with
+/// ES's arguments and runs nothing.
 #[test]
 fn quotes_in_paths_and_names_never_leave_the_template_s_quotes() {
     let dir = tempfile::tempdir().unwrap();
@@ -2023,7 +2018,7 @@ fn languages_and_regions_stay_in_memory() {
     assert_eq!(other.metadata.borrow().get("lang"), "en");
     assert_eq!(other.metadata.borrow().get("region"), "");
 
-    // REDETECT (D21) keeps them for the gamelist
+    // REDETECT keeps them for the gamelist
     other.metadata.borrow_mut().reset_changed_flag();
     let changed = crate::app::gamelist::redetect_languages_and_regions(&s, |g| {
         g.redetect_language_and_region()

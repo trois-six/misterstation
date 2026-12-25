@@ -5,10 +5,10 @@
 //! command at boot with the value as the first pad's name.
 //!
 //! Invariants: no panic; a template holding no `%` comes out as written
-//! and is never refused (ES runs it as is; SEC-7 refuses games, never
-//! templates); a refused expansion is an empty command; an empty template
-//! stays empty. The shell-level invariants (no value runs a command, the
-//! intended arguments) are `launch_command`'s.
+//! and is never refused (ES runs it as is; the expansion refuses games,
+//! never templates); a refused expansion is an empty command; an empty
+//! template stays empty. The shell-level invariants (no value runs a
+//! command, the intended arguments) are `launch_command`'s.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

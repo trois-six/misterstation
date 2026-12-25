@@ -1,8 +1,8 @@
 //! The launch command through real shells (`sh`, `dash`, `bash`,
-//! busybox's `sh` when installed; `FUZZ_SHELLS` picks others): SEC-7's
-//! invariants ("ES's text everywhere", see
-//! `src/app/file_data/command_text.rs`), which the review grid
-//! (`src/app/file_data/sec7_grid.txt`) checks on fixed cases, on
+//! busybox's `sh` when installed; `FUZZ_SHELLS` picks others): the
+//! invariants of the expansion ("ES's text everywhere", see
+//! `src/app/file_data/command_text.rs`), which the test grid
+//! (`src/app/file_data/launch_grid.txt`) checks on fixed cases, on
 //! generated ones.
 //!
 //! * **No extra command**: whatever the value holds (made to break out of

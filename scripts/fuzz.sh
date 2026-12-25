@@ -5,7 +5,7 @@
 #
 # The corpus grows in target/fuzz/corpus/<target> from run to run; the
 # seeds are the repository's own files of that kind (fixtures, shipped
-# configuration, the SEC-7 review grid), copied to target/fuzz/seeds. A
+# configuration, the launch grid), copied to target/fuzz/seeds. A
 # crash is saved to target/fuzz/artifacts/<target>/ and fails the run;
 # replay it with `cargo +nightly fuzz run --fuzz-dir fuzz
 # --target-dir target/fuzz/build <target> <file>`.
@@ -59,8 +59,8 @@ theme)
   dict=fuzz/dict/xml.dict
   ;;
 expand_command)
-  # the review grid's cases: the template, a NUL, the first value
-  python3 -I - src/app/file_data/sec7_grid.txt "$seeds" <<'EOF'
+  # the launch grid's cases: the template, a NUL, the first value
+  python3 -I - src/app/file_data/launch_grid.txt "$seeds" <<'EOF'
 import os, sys
 def unescape(s):
     out, it = [], iter(s)

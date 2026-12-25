@@ -1,4 +1,4 @@
-# SEC-7 review harnesses (rounds 3 to 8): one case per line, the template
+# Launch commands and hostile values: one case per line, the template
 # then KEY=value fields separated by tabs ("*": every placeholder;
 # ROM, STATE: paths; PAD: a controller name for %CONTROLLERSCONFIG% at boot).
 # Escapes: \\ \n \t \r. Left out: a bare %BASENAME% split into `find -exec`
@@ -1604,7 +1604,7 @@ kill -s 0 %OPTION% 2>/dev/null; emu	*=a[$(touch ran)]
 sleep 0; wait %OPTION% 2>/dev/null; emu	*=a[$(touch ran)]
 compgen -W %GAMENAME% 2>/dev/null; emu	*=$(touch ran)
 # (`l${x}et n=%GAMENAME%`: a command its expansions name, the template's own code
-# as `$EMU` is: owner's decision, eighth review)
+# as `$EMU` is)
 L=let; $L n=%GAMENAME%; emu	*=a[$(touch ran)]
 emu &&# %GAMENAME%\nemu	*=x\ntouch ran
 emu "$%BASENAME%"	*=(touch ran)
@@ -1773,7 +1773,7 @@ emu >&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
 emu 2>&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
 emu <&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
 emu >|#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
-# The round-4 reviewer's grammar fuzzer (seed 4): random templates x values
+# A grammar fuzzer's cases (seed 4): random templates x values
 if emu /p%GAMENAME%"${x}%STATE_ARGS%"; then emu <(emu $''%OPTION%${#x}); fi	*=}";touch ran;#	PAD=p}";touch ran;#	ROM=/r/}";touch ran;#.zip	STATE=/s/}";touch ran;#
 "%OPTION%"%CONTROLLERSCONFIG% <(emu $(emu "$(emu $'a'%ROM_RAW% "/p~%ROM%"' \\`' #%GAMENAME%$'%OPTION%'\nemu $%OPTION%%ROM_RAW%)%OPTION%" $(f() { emu /p$'a' ' \\ 'a; }; f $'''\\a%GAMENAME%')%ROM%'%STATE_ARGS%' "%GAMENAME%"%STATE_ARGS%! #%BASENAME%\\\nemu %BASENAME%)%BASENAME%<(emu *) =$x)$%BASENAME%"" %CONTROLLERSCONFIG%'$('	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'
 for i in ''; do emu $'b c'$(true)$%ROM_RAW% =`if emu $(emu "%GAMENAME%%ROM%%OPTION%"%CONTROLLERSCONFIG%`emu %ROM%%STATE_ARGS%$x` ""%STATE_ARGS%%STATE_ARGS%) <$'a'; then emu <(emu ${x:-d}"$(true)" %GAMENAME%"$(true)" <(='a  '%ROM%)$x >'')"`( emu ${x}%CONTROLLERSCONFIG% %GAMENAME%'#$('"$(true)" )`%CONTROLLERSCONFIG%`"\\\n" +`"; fi` ''%ROM_RAW%$(true); done	*=}";touch ran;#	ROM=/r/}";touch ran;#.zip	STATE=/s/}";touch ran;#
@@ -2374,7 +2374,7 @@ emu \\\n'a'$$ --t=''`emu $(emu `%CONTROLLERSCONFIG%/p( %ROM_RAW% ${x:-d}${x#a}$`
 "%BASENAME%" %ROM%+) "" && for i in $(true); do emu $(emu [$(true)%STATE_ARGS% %STATE_ARGS%a\\ b)$1$'' %ROM_RAW%; done	*=x\\	PAD=px\\	ROM=/r/x\\.zip	STATE=/s/x\\
 "" #$(<(for i in \\"$(emu '' $'a'"$(true)") $x%OPTION%)"k=v`emu '$(%BASENAME%"'$'b c' %$%OPTION%'\\'`"; do emu ${x#a}; done)) '"'%OPTION% >'$("' #%BASENAME%\\\nemu $'a'''"`emu $%ROM%%BASENAME%\\\n``%CONTROLLERSCONFIG%<(for i in '`'; do emu "\\""'` %STATE_ARGS%'$'b c' $'%BASENAME%'%ROM%; done) $'b c'${x} >&%GAMENAME% && emu $'b c'$! %OPTION%''"%STATE_ARGS% " %GAMENAME%`")	*=x'"`$(touch ran)`"'	PAD=px'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'
 $%CONTROLLERSCONFIG%	*=$'\\';touch ran;#	PAD=p$'\\';touch ran;#	ROM=/r/$'\\';touch ran;#.zip	STATE=/s/$'\\';touch ran;#
-# The round-5 reviewer's fuzzer over the accepted alphabet (seed 5)
+# A fuzzer's cases over the accepted alphabet (seed 5)
 emu ${HOME}$1 1 '\\' | until emu %CONTROLLERSCONFIG%%ROM% "%OPTION%$x\\$"#)))) & emu %STATE_ARGS%a.b 2>&1 @&emu %GAMENAME%;emu -p '\\' " \\$a|"";" 2>&1 %ROM%'\n)'	BASENAME=\\';touch ran;#	GAMENAME=a b	OPTION=";touch ran;"	ROM=/r/\\\ntouch ran.zip	STATE=/s/a=b
 wait emu %GAMENAME% ~%HOME%	BASENAME=a b'	GAMENAME=`touch ran`	OPTION=\ntouch ran\n	PAD=pa b'	ROM=/r/x;touch ran;#.zip	STATE=/s/x\\
 env emu ] '"a'%SYSTEM% '%OPTION%#$(' >&2 ""$n"\\$%ROM_RAW%"	BASENAME=a[$(touch ran)]	GAMENAME=x'"`$(touch ran)`"'	OPTION=~root	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a #b
@@ -2875,7 +2875,7 @@ emu "))*"$n ' a'$n ?%CONTROLLERSCONFIG%k=v #()'"; emu %OPTION% -vp | in emu x1*$
 emu '%GAMENAME%a'%BASENAME%$HOME&emu a" a${x}"	BASENAME=x'"`$(touch ran)`"'	GAMENAME=x\\	OPTION=a\tb\n'	ROM=/r/ .zip	STATE=/s/a #b
 time emu [+1 ''1 %STATE_FILE%	BASENAME=	GAMENAME=a #b	OPTION=x;touch ran;#	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x\n#\ntouch ran
 emu x1,%GAMENAME%#(( || emu -f a.b"*%STATE_ARGS%~\\`"&emu %GAMENAME%1= %BASENAME% %GAMENAME%%ROM_RAW%;emu $HOME$x"%GAMENAME%\\"" -f-vp %CONTROLLERSCONFIG%+%GAMENAME% < "|\\"%STATE_ARGS%%HOME%""|*"-v	BASENAME=\ntouch ran\n	GAMENAME=	OPTION=a[$(touch ran)]	ROM=/r/';touch ran;'.zip	STATE=/s/$(touch ran)
-# The sixth review's cases (2026-11-19): its targeted cases, the startup
+# Targeted cases: the startup
 # command's %CONTROLLERSCONFIG% at boot, the variables bash evaluates,
 # the prefixes before the builtins, empty values, the fuzzers' hits
 emu %ROM_RAW%#'\nemu %GAMENAME%\n'	ROM=/r/a b.zip	GAMENAME=';touch ran;'
@@ -4359,8 +4359,8 @@ emu %ROM%%GAMENAME%	GAMENAME=`touch ran`	OPTION=a b'	BASENAME=	STATE=/s/~root	SY
 %SYSTEM% |%CONTROLLERSCONFIG%& ' $x'-e -e&%ROM_RAW%^sou PS-x evt${x} <%ROM%&%SYSTEM%%SYSTEMNAME%	GAMENAME=(touch ran)	OPTION=x'"`$(%CONTROLLERSCONFIG% #%CONTROLLERSCONFIG%)`"'	BASENAME=	STATE=/s/';touch ran;'	SYSTEMNAME=	ROM=/r/x'"`$(%CONTROLLERSCONFIG%#%CONTROLLERSCONFIG%)`"'.zip	NETPLAY=	PAD=px\ntouch ran\n
 emu x~%OPTION% ""%ROM%%OPTION%	GAMENAME=${x:-$('%CONTROLLERSCONFIG%')}	OPTION={a,b}	BASENAME=a[$(touch ran)]	STATE=/s/`touch ran`	SYSTEMNAME=a b	ROM=/r/${x:-$(%CONTROLLERSCONFIG%#%CONTROLLERSCONFIG%)}.zip	NETPLAY=-netplaymode client -netplayport 55435 -netplayip 1.2.3.4	PAD=px\ntouch ran #
 =%ROM%1 n+= >>%HOME%%OPTION:k%	GAMENAME=';touch ran;'	OPTION=*	BASENAME=x\nEOF\n%CONTROLLERSCONFIG%#%CONTROLLERSCONFIG%\n	STATE=/s/a[$(touch ran)]	SYSTEMNAME=x;touch ran;#	ROM=/r/x\n#\n%CONTROLLERSCONFIG%#%CONTROLLERSCONFIG%.zip	NETPLAY=-netplaymode client -netplayport 55435 -netplayip 1.2.3.4	PAD=px\ntouch ran\n
-# The seventh review's cases (2026-11-20): array subscripts, brace
-# expansion, ${NAME=...}, inner shells' scripts, its fuzzer's hits
+# Array subscripts, brace expansion, ${NAME=...}, inner shells' scripts,
+# a fuzzer's hits
 a=([%GAMENAME%]=1); emu	GAMENAME=a[$(touch ran)]
 a+=([%GAMENAME%]=1); emu	GAMENAME=a[$(touch ran)]
 a=( [%OPTION%]=x ); emu %ROM%	OPTION=a[$(touch ran)]
@@ -4745,7 +4745,7 @@ set -a; : ${PROMPT_COMMAND=%GAMENAME%}; set -x; emu	GAMENAME=1+a[$(touch ran)]
 unset PR{OMPT_COMMAND,}; : "${PROMPT_COMMAND:=%GAMENAME%}"; emu	GAMENAME=a[$(touch ran)]
 unset PR{OMPT_COMMAND,}; : "${PROMPT_COMMAND:=%GAMENAME%}"; emu	GAMENAME=$(touch ran)
 unset PR{OMPT_COMMAND,}; : "${PROMPT_COMMAND:=%GAMENAME%}"; emu	GAMENAME=1+a[$(touch ran)]
-# This version's own fuzzer hits (empty expansions before eval, quotes in
+# Other fuzzer hits (empty expansions before eval, quotes in
 # a double-quoted ${...})
 {a,b} time \n ${a} builtin eval "%GAMENAME%" "$(case a in a) b;; esac)"	GAMENAME=touch ran	OPTION=touch ran
 ${a:+"${b}"} trap %OPTION% EXIT	GAMENAME=touch ran	OPTION=touch ran
@@ -4796,7 +4796,7 @@ args "${U:-"%GAMENAME%"}"	GAMENAME='\\''(<}><\t
 args "${U:-"%GAMENAME%"}"	GAMENAME=&\\-]*
 args "${U:-"%GAMENAME%"}"	GAMENAME=^}%'\\''
 
-# The eighth review's cases (2026-11-20): inner shells' options and
+# Inner shells' options and
 # redirections, programs reading their argument again (RS: `sh -c "$1"`,
 # RJ: `sh -c "$*"`, as ssh), scripts inside scripts, comments in scripts,
 # here-document delimiters, nested quotes in a double-quoted ${...},
@@ -4897,7 +4897,7 @@ P "%CONTROLLERSCONFIG%" -rom /x	PAD=x";touch ran;"
 %CONTROLLERSCONFIG% -rom /x	PAD=touch ran
 P %CONTROLLERSCONFIG% -rom /x	PAD=8Bit\ntouch ran
 P %CONTROLLERSCONFIG% -rom /x	PAD=8Bit`touch ran`
-# This version's gfuzz7 hits: an unquoted ${...} giving no word before the
+# Fuzzer hits: an unquoted ${...} giving no word before the
 # command
 ${a#'b'} e\\val %GAMENAME% coproc x=1 \\\n	*=a[$(touch ran)]
 ${a#'b'} 2>&1 ev"al" %GAMENAME%	*=a[$(touch ran)]
@@ -4907,9 +4907,8 @@ coproc f=a <<<a ${a#'b'} command eval %OPTION%	*=$(touch ran)
 time -p ${a#'b'} export {PS4,_}=%GAMENAME%; set -x; :	*=a[$(touch ran)]
 ${a#'b'} export {OPTIND,_}=%OPTION% 'x' do ${a:+"${b}"} "$(case a in a) b;; esac)"	*=1+a[`touch ran`]
 
-# The ninth review's cases (2026-11-20): shell chains up to depth 6
-# (d9a), the eighth review's findings replayed, ${X@P}, here-documents
-# read by sh (d9b), shell options before -c (d9c). Its stdin-fed shells
+# Shell chains up to depth 6, ${X@P}, here-documents read by sh, shell
+# options before -c. Shells fed on stdin
 # (`echo %GAMENAME% | sh`...) are left out: they run a name on purpose
 # (the template's design, as with ES).
 sh -c %ROM%	ROM=/r/x;touch ran;.zip
@@ -5012,7 +5011,7 @@ bash -o pipefail -c "argl \\$((%GAMENAME%))"	GAMENAME=a[$(touch ran)]
 bash -o pipefail -c "argl %GAMENAME%"	GAMENAME=x;touch ran
 
 
-# By design (owner's decision, ninth review), not run: a value outside the
+# By design, not run: a value outside the
 # template's quotes, or text ES writes raw inside them, read again by a
 # program the template does not show (RS: `sh -c "$1"`, RJ: `sh -c "$*"`,
 # `sh` reading a here-document on its stdin) runs a `;` of it, as with ES:
@@ -5052,7 +5051,7 @@ bash -o pipefail -c "argl %GAMENAME%"	GAMENAME=x;touch ran
 #   sh <<EOF\nargl %BASENAME%\nEOF	BASENAME=x$(touch ran)
 #   sh <<'EOF'\nargl %BASENAME%\nEOF	BASENAME=x`touch ran`
 
-# This version's gfuzz7 hit: an array assignment then an unquoted ${...}
+# A fuzzer hit: an array assignment then an unquoted ${...}
 # giving no word before the command
 a=(b c) ${a} export BASH_ENV="%GAMENAME%"; bash -c :	GAMENAME=a[$(touch ran)]
 a=(b c) ${a} export BASH_ENV=%GAMENAME%; bash -c :	GAMENAME=a[$(touch ran)]
