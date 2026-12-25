@@ -91,6 +91,8 @@ MiSTerStation also has its own menu core, a fork of the MiSTer menu core
 - videos are converted and scaled by the FPGA into their own layer, under
   the interface, instead of by the CPU (a video view drops from up to
   167 % to about 55 % of a core);
+- it draws the frames of the animations, so a carousel slides at 30 to 60
+  frames a second with most themes;
 - the interface runs at 1920x1080 with it, 960x540 without it;
 - MiSTerStation loads it by itself when the file is installed and falls
   back to the official menu core otherwise. The official `menu.rbf` is
@@ -131,6 +133,10 @@ and install path.
 The documentation is in [`docs/`](docs/index.md):
 - the [architecture](docs/ARCHITECTURE.md);
 - the [MiSTer FPGA integration](docs/MISTER.md);
+- the [performance](docs/performance.md) of the DE10-Nano: what is fast,
+  what is slow, start-up times and memory;
+- the [known limits](docs/porting/follow-ups.md) and the
+  [roadmap](docs/roadmap.md);
 - for each part of EmulationStation and each Batocera feature, how it was
   built and how it differs.
 

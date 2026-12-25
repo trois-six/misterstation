@@ -19,10 +19,11 @@ sources:
 # MiSTerStation architecture and porting rules
 
 MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie
-fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`). It must be a
-1:1 functional and visual clone of ES; its code may be organized
-differently (owner's decision of 2026-11-09, see
-[decisions](research/decisions.md)). It runs in two modes:
+fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`)[^es]. It
+looks and behaves like ES; its code may be organized differently, because
+only what can be observed matters to a user, a theme or a file. On top of ES
+it adds Batocera's features and the MiSTer's system settings
+([features](features.md)). It runs in two modes:
 
 * **EmulationStation replacement**: reads the same `~/.emulationstation`
   files (`es_systems.cfg`, `es_settings.cfg`, `es_input.cfg`, `gamelist.xml`,
@@ -30,6 +31,10 @@ differently (owner's decision of 2026-11-09, see
   like ES.
 * **MiSTer FPGA frontend**: same UI, but games launch MiSTer cores (MGL /
   `load_core` through `/dev/MiSTer_cmd`), see `src/app/mister/`.
+
+The program is named MiSTerStation everywhere the user reads it. What other
+programs rely on keeps ES's names: the `~/.emulationstation` folder, the
+setting names, the file formats and the arguments of the event scripts.
 
 ## Target constraints
 
@@ -45,6 +50,8 @@ Consequences for every module:
 * Keep memory bounded: honor `MaxVRAM`, free what ES frees, don't duplicate
   buffers. Alpha textures are 1 byte/texel.
 * I/O on SD cards is slow: never re-read or re-stat files ES doesn't.
+* The measured costs of the board and the budgets are in
+  [performance](performance.md).
 * Prefer `std` and small pure-Rust crates; any C dependency must be behind a
   feature flag and must cross-compile for `armv7-unknown-linux-musleabihf`
   (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg`).
@@ -65,7 +72,7 @@ Consequences for every module:
 | SDL2 (window, events, joysticks) | `src/core/backend/` (fbdev+evdev, SDL2, desktop window, GL) |
 | — (new) | `src/app/mister/`: MiSTer integration |
 
-Every stub file says which ES file it ports. Port **every** function of that
+A file that ports an ES file says which one. Port **every** function of that
 file, in the same order, keeping ES's comments. Names become snake_case
 (`getHelpPrompts` → `get_help_prompts`, `mCursor` → `cursor`). Overloads get
 a suffix (`set_position` / `set_position_v`).
@@ -250,12 +257,12 @@ display list; `swap_buffers()` hands it to the selected backend:
 
 * `software`: CPU rasterizer. Only the screen area covered by draw commands
   that changed since the previous frame is repainted (ES redraws everything
-  every frame; this makes a static menu free). Axis-aligned quads (images,
-  glyphs, rectangles) take a fixed-point fast path; minification uses
-  ES's `GL_LINEAR` below two texels per pixel and box-filtered mip
-  levels from two. On a MiSTer running MiSTerStation's own menu core, the
-  FPGA composes videos and large pictures under the UI and draws the
-  frames of an animation (`src/app/mister/compositor/`, see the
+  every frame; this makes a static menu free). How it works and why:
+  [software renderer](porting/software-renderer.md) and
+  [frames in motion](porting/software-renderer-motion.md). On a MiSTer
+  running MiSTerStation's own menu core, the FPGA composes videos and large
+  pictures under the UI and draws the frames of an animation
+  (`src/app/mister/compositor/`, see the
   [compositor notes](porting/mister-fpga.md)).
 * `gl` (feature): OpenGL 2.1 / GLES 2.0 through SDL2, like
   `Renderer_GL21` / `Renderer_GLES20`.
@@ -283,4 +290,5 @@ Read-only checkouts for porting (do not modify):
 * Main_MiSTer: `target/ref/main`, a clone of
   `https://github.com/MiSTer-devel/Main_MiSTer`
 
+[^es]: EmulationStation (RetroPie fork)
 [^okf]: Open Knowledge Format v0.2
