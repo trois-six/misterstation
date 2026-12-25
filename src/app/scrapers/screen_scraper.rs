@@ -582,6 +582,21 @@ pub fn screenscraper_generate_scraper_requests(query: &ScraperQuery, handle: &Sc
     // Check if the user has overridden the file name
     if !query.name_override.is_empty() {
         let ss_config = ScreenScraperConfig::new();
+        // MiSTerStation: `id:<number>` is that game, whatever its system
+        // (an arcade game is listed under a sub-system of MAME's): one
+        // request, whose answer is taken as it is
+        if let Some(id) = screen_scraper_extensions::typed_game_id(&query.name_override) {
+            let system = query
+                .platform_ids
+                .iter()
+                .find_map(|p| screenscraper_platform_id(*p));
+            let path = screen_scraper_extensions::game_id_url(&ss_config, id, system);
+            let request =
+                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
+                    .manual(query.is_manual_scrape);
+            requests.borrow_mut().push_back(Box::new(request));
+            return;
+        }
         let name = query.name_override.replace(['_', '-'], " ");
         let path = screen_scraper_extensions::game_search_url(&ss_config, &name, true);
         push_platform_requests(query, path, requests, results);
@@ -1310,6 +1325,45 @@ mod tests {
             )]
         );
         assert_eq!(handle.take_rom_md5(), None);
+        done();
+    }
+
+    /// `id:` and a number typed as the name: that game, in one request;
+    /// anything else is a name.
+    #[test]
+    fn a_typed_game_number_is_looked_up() {
+        let _home = home();
+        let run = |name: &str, platforms: &[PlatformId]| {
+            let server = TestServer::start(vec![]);
+            search(&server, name, platforms);
+            server.requests()
+        };
+        for name in ["id:114416", " ID: 114416 "] {
+            assert_eq!(
+                run(name, &[PlatformId::Commodore64]),
+                [format!("{}&gameid=114416&systemeid=66", base())],
+                "{name:?}"
+            );
+        }
+        // an arcade game: MAME's number, one request for several platforms
+        assert_eq!(
+            run("id:40160", &[PlatformId::Arcade, PlatformId::Neogeo]),
+            [format!("{}&gameid=40160&systemeid=75", base())]
+        );
+        for name in [
+            "id:",
+            "id:0",
+            "id:+5",
+            "id:12a",
+            "id:99999999999",
+            "Id Software",
+        ] {
+            let requests = run(name, &[PlatformId::Commodore64]);
+            assert!(
+                requests.len() == 1 && requests[0].contains("/jeuRecherche.php?"),
+                "{name}: {requests:?}"
+            );
+        }
         done();
     }
 

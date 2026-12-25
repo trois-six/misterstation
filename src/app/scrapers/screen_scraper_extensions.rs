@@ -117,6 +117,38 @@ pub fn game_search_url(
     url
 }
 
+/// The ScreenScraper game number typed as a name, `id:114416` (as ES's
+/// TheGamesDB scraper takes its own numbers); `None` for any other name.
+#[must_use]
+pub fn typed_game_id(name: &str) -> Option<u32> {
+    let name = name.trim();
+    let id = name
+        .get(..3)
+        .filter(|p| p.eq_ignore_ascii_case("id:"))
+        .and_then(|_| name.get(3..))?
+        .trim();
+    // (`parse` alone takes a sign)
+    if !id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    id.parse().ok().filter(|id| *id > 0)
+}
+
+/// `jeuInfos.php?...&gameid=<id>`, with the system `system_id` when known;
+/// then the user's account.
+#[must_use]
+pub fn game_id_url(config: &ScreenScraperConfig, id: u32, system_id: Option<u16>) -> String {
+    let mut url = engine_url(API_URL_BASE)
+        + "/jeuInfos.php?"
+        + &dev_login_query(config)
+        + &format!("&gameid={id}");
+    if let Some(system) = system_id {
+        url.push_str(&format!("&systemeid={system}"));
+    }
+    append_user_credentials(&mut url);
+    url
+}
+
 /// `ScreenScraperConfig::getUserInfoUrl()`.
 pub fn user_info_url(config: &ScreenScraperConfig) -> String {
     let mut url = engine_url(API_URL_BASE) + "/ssuserInfos.php?" + &dev_login_query(config);
