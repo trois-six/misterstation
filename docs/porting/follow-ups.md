@@ -34,6 +34,11 @@ subject's own page, under "Deliberate differences". The plans are in the
 * `systemInfoCountOnly` is accepted and has no effect, and the system
   view's text has one form for all systems, where Batocera has variants
   for collections and for entries that are not games.
+* `systemInfoDelay`, `animateSelection` and `logoBackgroundImage` are
+  accepted and have no effect either. The storyboards of the events `open`,
+  `staticImage`, `activateNext`, `activatePrev`, `deactivateNext` and
+  `deactivatePrev` are never played
+  ([theme format](batocera-theme-format.md)).
 * The splash screen ignores the `SplashScreenProgress` setting, and of
   `splash.xml` the text glow, rounded corners, linear smoothing and
   `{game:...}` values.
