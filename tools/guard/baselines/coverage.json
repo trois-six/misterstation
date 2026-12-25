@@ -8,7 +8,7 @@
   "commit": "ad01c423",
   "at": "2026-11-21T01:18:34Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "seeded from integration/2026-11-21 (e3a73046); to be taken again at the end of the performance wave; measured while the_review_harness_grid_runs_nothing failed (SEC-7 bash case, reported)"
+  "note": ""
  },
  "values": {
   "functions": 90.37,

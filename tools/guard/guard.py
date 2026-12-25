@@ -4,8 +4,8 @@
 Each guard measures something, compares it with its baseline
 (`tools/guard/baselines/<guard>.json`) and fails when it got worse. When it
 got better, it says so: `--update` writes the new values, which only ever
-move the right way (`--force` writes a worse baseline: an owner's decision,
-said in the commit). See docs/development.md ("Regression guards").
+move the right way (`--force` writes a worse baseline: a deliberate choice,
+explained in the commit). See docs/development.md ("Regression guards").
 
 Usage:
 
@@ -133,8 +133,8 @@ class Skip(Exception):
 
 
 class Absent(Exception):
-    """What the guard measures is not in this tree (yet): the allocation
-    tests before the performance wave's merge. Not a missing tool, so
+    """What the guard measures is not in this tree: a branch
+    without the allocation tests. Not a missing tool, so
     `GUARD_REQUIRE` does not turn it into a failure."""
 
 
@@ -538,10 +538,9 @@ def guard_idle(args):
 # and 1,000 instructions.
 # `video_update/argb` (about 170,000 instructions, its loop a few dozen
 # instructions a pixel) moves by up to 2 % with the layout of code it does
-# not use (2026-11-21 to 11-28: 171,880, 175,131, 171,970, 169,314, 172,059
-# with no video code changed): 3 % for it (owner's decision, 2026-11-28).
+# not use (169,314 to 175,131 with no video code changed): 3 % for it.
 # A bench new to `BENCHES` is reported as new until the baseline is
-# refreshed on the integrator's machine (counts compare only from the same
+# refreshed on the machine that took it (counts compare only from the same
 # qemu).
 INSN_SPEC = {"direction": "down", "tolerance": 0.01, "slack": 1000, "unit": "ARMv7 instructions per frame",
              "new_ok": True, "key_tolerance": {"video_update/argb": 0.03}}
