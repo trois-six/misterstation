@@ -81,7 +81,9 @@ subject's own page, under "Deliberate differences". The plans are in the
 * A game's metadata can be edited while a scraper runs in the background;
   Batocera refuses it.
 * The results of a manual search on several scrapers do not show which media
-  each one has.
+  each one has, nor which one failed.
+* The archives of Lutro, Atomiswave and Naomi games are hashed by their
+  content, where Batocera hashes the archive.
 * With SHOW MULTI-GAME ZIPS AS FOLDERS, a game inside a zip has no
   RetroAchievements hash and cannot be deleted from the menu, and the
   per-game options set on a zip of one game do not follow to its game.
@@ -106,6 +108,7 @@ subject's own page, under "Deliberate differences". The plans are in the
 
 * Opus files and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) are listed as
   music and skipped.
+* Radio stations that offer only HLS or MP4 streams are not listed.
 * The screen reader opens its output at 22,050 Hz: a voice made at 16 kHz
   (MBROLA) plays too fast.
 * omxplayer, on the old Raspberry Pi systems, places its video on the whole
@@ -132,6 +135,8 @@ subject's own page, under "Deliberate differences". The plans are in the
   the next UPDATE GAMELISTS, not at the next start.
 * Cores installed by the Downloader or Update_All scripts are not in
   INSTALLED BY THE UPDATES.
+* The arcade games of a RomM server are not listed: it has the ROM sets, not
+  the `.mra` files the cores need.
 * The first start of a video reduced by more than two shows black lines for
   a few frames.
 * The analog output for a CRT stays with the official menu core: no FPGA
@@ -143,6 +148,9 @@ subject's own page, under "Deliberate differences". The plans are in the
   system reports.
 * The game lists are not reloaded after a game installed from
   `windows_installers`.
+* RomM's save sync does not cover the memory cards and save folders of the
+  standalone emulators (PCSX2, Dolphin, PPSSPP, RPCS3...). The PlayStation 3
+  packages and Switch updates of a RomM server are not installed.
 
 # RetroAchievements
 
