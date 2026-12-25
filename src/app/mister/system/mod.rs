@@ -41,7 +41,7 @@
 //!   Main's storage switch), [`time`] (clock, NTP, RTC).
 //! * [`services`], [`security`], [`cifs`], [`persist`]: services,
 //!   passwords, network shares and the settings re-applied after Linux
-//!   updates; [`input_map`]: controller mappings shared with Main.
+//!   updates.
 //! * [`wpa`]: wpa_supplicant control client, first-time Wi-Fi configuration
 //!   and daemon start, and the Wi-Fi menu's worker.
 //! * [`sinden_provision`]: what a plugged Sinden needs before it is

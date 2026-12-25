@@ -2,7 +2,7 @@
 //! (§11): every concept document has a frontmatter block with a non-empty
 //! `type`, `index.md` files carry no frontmatter (except `okf_version` at
 //! the bundle root). Git holds the history: no `log.md`, no `generated` or
-//! `verified` date in a frontmatter. The
+//! `verified` date in a frontmatter, no date in the text of `docs/`. The
 //! repository's `README.md` is GitHub's landing page and stays plain.
 //! Links between documents are relative (OKF §6) so GitHub follows them,
 //! and must point at a file or directory that exists.
@@ -46,9 +46,32 @@ fn frontmatter(text: &str) -> Option<Vec<&str>> {
     None
 }
 
+/// The first line of the text (after the frontmatter) with a `20YY-MM-DD`
+/// date. A version tag (`UpdateAll_2026-12-10`) or a longer name keeps its
+/// date: only one with nothing glued before it counts.
+fn dated_line(text: &str) -> Option<&str> {
+    let skip = frontmatter(text).map_or(0, |fm| fm.len() + 2);
+    text.lines().skip(skip).find(|line| {
+        let b = line.as_bytes();
+        b.windows(10).enumerate().any(|(i, w)| {
+            let shape = w.iter().enumerate().all(|(k, c)| match k {
+                4 | 7 => *c == b'-',
+                _ => c.is_ascii_digit(),
+            });
+            let glued = i > 0 && (b[i - 1].is_ascii_alphanumeric() || b"_-/".contains(&b[i - 1]));
+            shape && w.starts_with(b"20") && !glued
+        })
+    })
+}
+
 fn check(path: &Path, bundle_root: &Path) -> Result<(), String> {
     let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
     let name = path.file_name().unwrap().to_string_lossy();
+    if path.starts_with(bundle_root)
+        && let Some(l) = dated_line(&text)
+    {
+        return Err(format!("dates are in git, not in the document: {l}"));
+    }
     match name.as_ref() {
         "index.md" => match frontmatter(&text) {
             None => Ok(()),
@@ -79,6 +102,13 @@ fn check(path: &Path, bundle_root: &Path) -> Result<(), String> {
             }
         }
     }
+}
+
+#[test]
+fn dates_are_found_and_version_tags_are_not() {
+    assert!(dated_line("---\nx: 2026-01-02\n---\nplain").is_none());
+    assert!(dated_line("measured (2026-01-02)").is_some());
+    assert!(dated_line("release `UpdateAll_2026-12-10_22.45`").is_none());
 }
 
 #[test]
