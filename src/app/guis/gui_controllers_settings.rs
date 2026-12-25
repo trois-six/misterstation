@@ -1230,7 +1230,7 @@ pub fn add_debounce_row(s: &mut GuiSettings) {
 
 /// OTHER SETTINGS, user interface: Batocera's control rows (I1, Degauss's
 /// X/Y swap, M24, the
-/// right stick volume, GUN MOVE TOLERENCE: how far a light gun moves
+/// right stick volume, GUN MOVE TOLERANCE: how far a light gun moves
 /// before it moves the mouse pointer, I8).
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
     let f = flags.clone();
@@ -1267,7 +1267,7 @@ pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::Me
         None,
     );
     s.add_slider(
-        tr("GUN MOVE TOLERENCE"),
+        tr("GUN MOVE TOLERANCE"),
         "",
         "GunMoveTolerence",
         super::gui_settings::SliderStore::Float,

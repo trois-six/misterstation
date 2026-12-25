@@ -1101,7 +1101,7 @@ msgstr "오른쪽 아날로그 스틱으로 볼륨 조절"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "오른쪽 스틱을 위/아래로 움직여 오디오 볼륨을 높이거나 낮춥니다."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "건 움직임 허용 오차"
 
 msgid "SAVE"

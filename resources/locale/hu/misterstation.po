@@ -965,7 +965,7 @@ msgstr "Váltás a Dél és Kelet gombok funkciói között"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "A MISTERSTATION VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "FEGYVERMOZGÁS TŰRÉSHATÁR"
 
 msgid "SAVE"

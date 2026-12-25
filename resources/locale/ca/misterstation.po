@@ -979,7 +979,7 @@ msgstr "LA PALANCA ANALÒGICA DRETA AJUSTA EL VOLUM"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Mou la palanca dreta amunt/avall per apujar o abaixar el volum."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
 
 msgid "SAVE"

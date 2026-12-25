@@ -1242,7 +1242,7 @@ pub(super) fn open_developer_settings() {
         None,
     );
     s.add_slider(
-        tr("GUN MOVE TOLERENCE"),
+        tr("GUN MOVE TOLERANCE"),
         "",
         "GunMoveTolerence",
         gui_settings::SliderStore::Float,

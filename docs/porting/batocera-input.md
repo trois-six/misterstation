@@ -312,7 +312,7 @@ Batocera bugs fixed:
 On a Batocera installation the menu also has Batocera's Bluetooth and hotkey
 rows ([installation notes](batocera-installation.md)). OTHER SETTINGS has the
 swap of the confirm and cancel buttons, `FirstJoystickOnly`, the volume on
-the right stick and GUN MOVE TOLERENCE[^b-menu].
+the right stick and GUN MOVE TOLERANCE[^b-menu].
 
 ### LIGHTGUNS
 
@@ -425,7 +425,7 @@ pointer device is present.
 * **Sources**: SDL's mouse and touch events, the desktop window's mouse, and
   on the framebuffer the evdev source, which reads mice and touch screens as
   SDL does (`backend/evdev/pointer.rs`). A light gun moves the pointer when it
-  moves by more than GUN MOVE TOLERENCE (2.5 % of the screen).
+  moves by more than GUN MOVE TOLERANCE (2.5 % of the screen).
 * **Dispatch** (`core/mouse.rs`): the top GUI and the help bar are hit-tested;
   a component can capture the mouse; a theme element's `onclick` action runs.
   A button nobody takes is an input of the mouse's fixed configuration (1 OK,

@@ -978,7 +978,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Przesuń prawy drążek w górę lub w dół, aby zwiększyć lub zmniejszyć głośność."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERANCJA RUCHU PISTOLETU"
 
 msgid "SAVE"

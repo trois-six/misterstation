@@ -775,7 +775,7 @@ fn developer_options_rows() {
         "ON-SCREEN KEYBOARD",
         "RETROARCH MENU DRIVER",
         "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
-        "GUN MOVE TOLERENCE",
+        "GUN MOVE TOLERANCE",
         "THREADED LOADING",
         "ASYNC IMAGE LOADING",
     ];

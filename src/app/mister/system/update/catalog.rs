@@ -636,7 +636,7 @@ pub const SINDEN_CORES: CatalogDb = CatalogDb {
     title: Cow::Borrowed("MiSTerStation Sinden Cores"),
     description: Cow::Borrowed("Official cores with a Sinden border"),
     requires: Cow::Borrowed(
-        "For a Sinden light gun, with MrLightgun's MiSTerSindenDriver; light gun games use these cores while the gun is plugged in.",
+        "For a Sinden light gun: light gun games use these cores while the gun is plugged in.",
     ),
     group: Cow::Borrowed(OWN_GROUP),
 };

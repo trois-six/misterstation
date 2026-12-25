@@ -864,8 +864,8 @@ msgstr "Switches the South and East buttons' functionality"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 
-msgid "GUN MOVE TOLERENCE"
-msgstr "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
+msgstr "GUN MOVE TOLERANCE"
 
 msgid "SAVE"
 msgstr "SAVE"

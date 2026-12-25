@@ -1101,7 +1101,7 @@ msgstr "右アナログスティックで音量調整をします"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "右スティックを上下に動かして、音量を上げ下げします"
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "ガンコン移動公差(許容誤差範囲)"
 
 msgid "SAVE"

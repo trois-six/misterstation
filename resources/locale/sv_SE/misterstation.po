@@ -977,7 +977,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Flytta den högra spaken uppåt eller nedåt för att höja eller sänka volymen."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "PISTOL FLYTTA TOLERENCE"
 
 msgid "SAVE"

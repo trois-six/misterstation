@@ -1106,7 +1106,7 @@ msgstr "ANALOGICO DESTRO REGOLA IL VOLUME"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Muovi l'analogico destro su/giù per alzare o abbassare il volume."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "MUOVI LA TOLLERANZA DELLA PISTOLA"
 
 msgid "SAVE"

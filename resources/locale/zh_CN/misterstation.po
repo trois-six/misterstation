@@ -1104,7 +1104,7 @@ msgstr "右侧模拟摇杆改变音量"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "枪支移动容忍度"
 
 msgid "SAVE"

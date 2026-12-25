@@ -976,7 +976,7 @@ msgstr "عصا التحكم التناظرية (ANALOG ) اليمنى تُغَي
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "حرّك العصا اليمنى للأعلى أو للأسفل لرفع مستوى الصوت أو خفضه."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "حساسية حركة المسدس"
 
 msgid "SAVE"

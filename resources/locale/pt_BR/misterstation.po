@@ -1112,7 +1112,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Mova o analógico direito para cima/baixo para aumentar ou diminuir o volume do áudio."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERÂNCIA DE MOVIMENTO DA PISTOLA"
 
 msgid "SAVE"

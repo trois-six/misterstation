@@ -1109,7 +1109,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Двигайте правый стик вверх/вниз, чтобы увеличить или уменьшить громкость."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
 
 msgid "SAVE"

@@ -977,7 +977,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Ses seviyesini yükseltmek veya alçaltmak için sağ çubuğu yukarı/aşağı hareket ettirin."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "SİLAH HAREKET TÖLERANSI"
 
 msgid "SAVE"

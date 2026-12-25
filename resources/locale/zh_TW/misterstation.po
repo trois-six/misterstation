@@ -895,7 +895,7 @@ msgstr "調換南功能鍵與東功能鍵的按鍵功能"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "光槍移動容忍度"
 
 msgid "SAVE"

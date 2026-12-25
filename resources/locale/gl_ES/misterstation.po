@@ -975,7 +975,7 @@ msgstr "A PANCA ANALÓXICADEREITA CAMBIA O VOLUME"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Move a panca dereita cara arriba/abaixo para subir ou baixar o volume."
 
-msgid "GUN MOVE TOLERENCE"
+msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERANCIA O MOVEMENTO DA ARMA"
 
 msgid "SAVE"
