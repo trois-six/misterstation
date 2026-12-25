@@ -27,7 +27,7 @@
 //! texel per pixel on its texel edges (an image at its size starting on
 //! an odd pixel), the samples move a quarter of a texel ([`on_edges`]).
 //! Turned quads and triangles keep their own path (they sample the
-//! levels built, as before).
+//! levels built).
 //!
 //! **The threshold, 1.8.** From the footprint, not from a theme:
 //! between 1.8 and 2 texels per pixel the copy is drawn at 0.9 to 1 texel
@@ -55,15 +55,15 @@
 //! frame and from its copy in another. The copies are freed when the
 //! motion ends ([`free`], from `half`), except the levels a full-size
 //! frame sampled meanwhile (those are a full-size frame's mip levels, kept
-//! as before until the texels change). A texture updated (an animation, a
-//! video) drops its levels with its texels, as before.
+//! until the texels change). A texture updated (an animation, a video)
+//! drops its levels with its texels.
 //!
 //! **Bounded, counted against `MaxVRAM`.** The copies are mip levels: the
 //! texture's memory counts them (`Texture::mem_usage`, what `MaxVRAM`
 //! limits). At most [`MAX_BYTES`] of them at a time: a new copy that
 //! would go past it first frees the copies the current frame does not
 //! sample, the least recently sampled first; when those are not enough,
-//! the image is drawn from its texels as before.
+//! the image is drawn from its texels.
 //!
 //! **Still frames stay exact.** Only half-size frames of a motion read the
 //! copies (`Target::built_mips`); the frame that ends a motion is a
@@ -230,14 +230,13 @@ pub(super) fn want(tex: &TextureRef, level: usize, frame: u64) {
 /// a single large change builds none, as the alpha runs are built by the
 /// second frame drawing a texture), nor a frame of a motion shorter than
 /// [`BUILD_AFTER`] (a tapped carousel's step: its frames draw from the
-/// texels, as before, see the module documentation).
+/// texels, see the module documentation).
 pub(super) fn builds(halves: u32, large: bool, age: Duration) -> bool {
     halves > 0 && large && age >= BUILD_AFTER
 }
 
 /// While `on`, [`want`] builds no copy (the copies built are still read):
-/// the frame draws the images without one from their texels, as before
-/// ([`builds`]).
+/// the frame draws the images without one from their texels ([`builds`]).
 pub(super) fn hold(on: bool) {
     HOLD.set(on);
 }

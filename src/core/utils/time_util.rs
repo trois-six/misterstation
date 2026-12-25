@@ -1173,8 +1173,8 @@ mod tests {
     use super::*;
 
     /// Batocera's `%x` after `setlocale(LC_TIME, "")`: glibc's results
-    /// (`LC_ALL=<locale>.UTF-8 date +%x`); the cabinet showed `11/11/26`
-    /// where Batocera shows `11/11/2026` in French.
+    /// (`LC_ALL=<locale>.UTF-8 date +%x`); in French Batocera shows
+    /// `11/11/2026`, not `11/11/26`.
     #[test]
     fn locale_dates() {
         assert!(LOCALE_DATES.windows(2).all(|w| w[0].name < w[1].name));

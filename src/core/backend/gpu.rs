@@ -469,7 +469,7 @@ mod tests {
     }
 
     /// A region past the texels panics instead of returning fewer texels
-    /// than the upload reads (S6 of the unsafe review).
+    /// than the upload reads.
     #[test]
     fn gather_region_rejects_a_region_past_the_texels() {
         let texels = [0u8; 20];

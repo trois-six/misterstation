@@ -52,7 +52,7 @@ pub struct HelpComponent {
     grid: Option<Rc<RefCell<ComponentGrid>>>,
     prompts: Vec<HelpPrompt>,
     style: HelpStyle,
-    /// Batocera's `mHotItem` (I8): the prompt under the mouse, -1 for none.
+    /// Batocera's `mHotItem`: the prompt under the mouse, -1 for none.
     hot_item: i32,
     /// What the grid was last laid out from by [`show`](Self::show) (the
     /// `ShowHelpPrompts` setting, the language and its direction, the X/Y
@@ -181,7 +181,7 @@ impl HelpComponent {
                 icon.set_resize(0.0, height);
             }
 
-            // Batocera (T2): the prompts are translated (ES's actions are
+            // Batocera: the prompts are translated (ES's actions are
             // the catalog keys)
             let lbl = gui_component::make(TextComponent::with_text(
                 &string_util::to_upper(tr(action)),
@@ -212,7 +212,7 @@ impl HelpComponent {
         let rtl = locale::is_rtl();
         let mut items: Vec<_> = icons.into_iter().zip(labels).collect();
         if rtl {
-            // Batocera (T3): the prompts from right to left, each label
+            // Batocera: the prompts from right to left, each label
             // before its icon
             items.reverse();
         }
@@ -302,7 +302,7 @@ impl GuiComponent for HelpComponent {
 
         if let Some(grid) = &self.grid {
             let mut grid = grid.borrow_mut();
-            // Batocera's Ctrl-M view (I15): the prompt under the pointer
+            // Batocera's Ctrl-M view: the prompt under the pointer
             if self.hot_item >= 0 && crate::core::mouse::debug_mouse() {
                 let grid_trans = trans * grid.get_transform();
                 let height = crate::core::mouse::layout_rect(&grid_trans, grid.get_size()).h;
@@ -333,7 +333,7 @@ impl GuiComponent for HelpComponent {
         }
     }
 
-    /// Batocera's `HelpComponent::hitTest` (I8): the bar (down to the
+    /// Batocera's `HelpComponent::hitTest`: the bar (down to the
     /// screen's bottom when its font is taller than what is left, from
     /// the left edge when it starts within 20 pixels of it), and the
     /// prompt under the pointer (`mHotItem`).
@@ -405,9 +405,8 @@ impl GuiComponent for HelpComponent {
             });
             return Some(true);
         }
-        // Owner's decision (2026-11-27), a deviation from Batocera: in a
-        // menu a gun's shot on the bar but on no prompt is no element's
-        // (see `mouse::gun_menu_shot`)
+        // Deviation from Batocera: in a menu a gun's shot on the bar but on
+        // no prompt is no element's (see `mouse::gun_menu_shot`)
         if button == 1 && crate::core::mouse::gun_menu_shot() {
             return Some(false);
         }

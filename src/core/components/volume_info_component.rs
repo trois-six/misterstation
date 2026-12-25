@@ -1,4 +1,4 @@
-//! Batocera's `VolumeInfoComponent` (P5): a small menu-styled box at the
+//! Batocera's `VolumeInfoComponent`: a small menu-styled box at the
 //! top left showing the system volume (a speaker icon, a vertical bar and
 //! the percentage) for 2.65 s, then fading out in 250 ms, whenever the
 //! volume changes; and Batocera's `BrightnessInfoComponent` (upstream

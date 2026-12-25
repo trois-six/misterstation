@@ -497,8 +497,8 @@ fn clicks_under_the_screensaver_only_wake_it() {
 
 #[test]
 fn the_pointer_asks_again_for_its_hide_wake() {
-    // review W2-10: the main loop keeps the earliest wake, an earlier
-    // move's; each update while the pointer shows asks for the next one
+    // The main loop keeps the earliest wake, an earlier move's; each update
+    // while the pointer shows asks for the next one
     let _lock = crate::core::test_lock::lock();
     reset_for_test();
     process_mouse_move(3, 4, false);
@@ -529,7 +529,7 @@ fn the_wheel_under_the_screensaver_only_wakes() {
 
 #[test]
 fn a_capture_ends_with_the_gui_of_its_component() {
-    // review W2-10: a list of a menu held the capture after the menu went
+    // A list of a menu held the capture after the menu went
     let _lock = crate::core::test_lock::lock();
     reset_for_test();
     let log = Log::default();

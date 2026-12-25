@@ -188,7 +188,7 @@ impl Pacer {
         // that changed nothing (the loop's frames before it are not this
         // frame's work: an animation's frames between two of its steps).
         // A frame further from the last one (a list's step after a pause)
-        // is not paced, as before
+        // is not paced
         let since_table = now.saturating_sub(at).saturating_sub(waited);
         let busy = match restart {
             Some(r) if r > at && refreshes(since_table, self.period) <= MAX_REFRESHES => {

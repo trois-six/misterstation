@@ -107,7 +107,7 @@ const HOLD_TO_SKIP_MS: i32 = 1000;
 /// Index of `A` in [`GUI_INPUT_CONFIG_LIST`].
 const ROW_A: usize = 6;
 
-/// Batocera's `initInputConfigStructure` (I9): which rows a joystick may
+/// Batocera's `initInputConfigStructure`: which rows a joystick may
 /// skip. A pad without hats may skip the d-pad (its directions are on
 /// axes, or it has none), and a device with at most one button (or the
 /// five buttons and nothing else of some arcade buttons) may skip `A`.

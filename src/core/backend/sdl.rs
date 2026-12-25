@@ -187,7 +187,7 @@ pub fn map_event(event: SdlEvent) -> Option<Event> {
         SdlEvent::JoyDeviceRemoved { which, .. } => Event::JoyDeviceRemoved {
             which: which as JoystickId,
         },
-        // Batocera (I8): the mouse and the touch screens
+        // Batocera: the mouse and the touch screens
         SdlEvent::MouseMotion { which, x, y, .. } => Event::MouseMotion {
             x,
             y,
@@ -430,9 +430,8 @@ impl SdlDisplay {
 }
 
 /// The pixels of `:/window_icon_256.png` (MiSTerStation's icon in place of
-/// ES's, the owner's decision; RGBA, top row first), read
-/// through `ResourceManager` like ES's `setIcon`; `None` when it cannot be
-/// read or decoded (no icon, as in ES).
+/// ES's; RGBA, top row first), read through `ResourceManager` like ES's
+/// `setIcon`; `None` when it cannot be read or decoded (no icon, as in ES).
 fn window_icon() -> Option<(Vec<u8>, u32, u32)> {
     let res_data = resource_manager::get_file_data(":/window_icon_256.png");
     let (mut raw_data, width, height) = image_io::load_from_memory_rgba32(res_data.as_slice());

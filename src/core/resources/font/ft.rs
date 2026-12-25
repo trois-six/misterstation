@@ -38,7 +38,7 @@ pub(super) enum FaceData {
     /// ES's `ResourceData`, read for the face (the font itself).
     Owned(ResourceData),
     /// A fallback font file, mapped once per path and shared by every font
-    /// size (item B8 of the Batocera report).
+    /// size.
     Shared(Rc<SharedFontFile>),
 }
 

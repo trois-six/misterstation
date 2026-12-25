@@ -493,7 +493,7 @@ fn an_archive_without_comment_reads_its_end_record_and_directory_only() {
     let read = bytes_read_by_open(z);
     assert!(read < 200, "{read} bytes read");
 
-    // with a comment, the tail is searched as before
+    // with a comment, the tail is searched
     let read = bytes_read_by_open(entries(&[("a", &big, false)]));
     assert!(read > 65_000, "{read} bytes read");
 }

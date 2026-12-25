@@ -1,4 +1,4 @@
-//! Mice and touch screens of the evdev source (Batocera, I8): what SDL
+//! Mice and touch screens of the evdev source (Batocera): what SDL
 //! 2.26's evdev layer (`SDL_evdev.c`) and its touch-to-mouse emulation
 //! (`SDL_touch.c`, `SDL_HINT_TOUCH_MOUSE_EVENTS`) report for them, as
 //! [`Event::MouseMotion`] / [`Event::MouseButton`] / [`Event::MouseWheel`].
@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn extreme_axis_ranges_do_not_overflow() {
-        // review W2-10: `max - min` and `value - min` overflowed an i32
+        // `max - min` and `value - min` overflowed an i32
         let full = AbsInfo {
             minimum: i32::MIN,
             maximum: i32::MAX,

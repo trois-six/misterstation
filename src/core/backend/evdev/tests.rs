@@ -903,7 +903,7 @@ fn pointers_are_not_read_without_a_window() {
     assert_eq!(src.cursor, pointer::Cursor::default());
 
     // a mouse is then neither a keyboard nor a pointer: no descriptor is
-    // kept for it (review W2-11); with a window it is a pointer
+    // kept for it; with a window it is a pointer
     let mouse = DeviceCaps::default()
         .with_rel(REL_X)
         .with_rel(REL_Y)

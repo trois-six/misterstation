@@ -11,7 +11,7 @@
 //! `DateTimeEditComponent` use to call `mParent->onSizeChanged()` (see
 //! [`notify_parent_size_changed`]).
 //!
-//! # Settings-menu framework (Batocera, features A4 and P10)
+//! # Settings-menu framework (Batocera)
 //!
 //! The new menus add, on top of ES's list:
 //!
@@ -145,7 +145,7 @@ impl ComponentListRow {
         invert_when_selected: bool,
     ) {
         let element = ComponentListElement::new(component, resize_width, invert_when_selected);
-        // Batocera (T3): a right-to-left row is mirrored, its first element
+        // Batocera: a right-to-left row is mirrored, its first element
         // (the label) on the right
         if locale::is_rtl() {
             self.elements.insert(0, element);
@@ -155,7 +155,7 @@ impl ComponentListRow {
     }
 
     /// The element taking the row's input and focus: ES's rightmost one,
-    /// the leftmost in a right-to-left row (Batocera, T3).
+    /// the leftmost in a right-to-left row (Batocera).
     fn value_element(&self) -> Option<&ComponentListElement> {
         if locale::is_rtl() {
             self.elements.first()
@@ -211,7 +211,7 @@ impl GroupHeaderComponent {
             label,
             theme.group_font(),
             theme.group.color,
-            // Batocera (T3): a left-aligned group goes right in RTL
+            // Batocera: a left-aligned group goes right in RTL
             if theme.group.alignment == Alignment::Left {
                 Alignment::start()
             } else {
@@ -355,7 +355,7 @@ pub struct ComponentList {
     themed: Option<ListTheme>,
 
     self_weak: Weak<RefCell<ComponentList>>,
-    /// Batocera's mouse (I8): the hover row and a press.
+    /// Batocera's mouse: the hover row and a press.
     mouse: mouse::ListMouse,
 }
 
@@ -557,7 +557,7 @@ impl ComponentList {
         self.read_only = value;
     }
 
-    /// `saySelectedLine` (Batocera, T1): the screen reader says the
+    /// `saySelectedLine` (Batocera): the screen reader says the
     /// selected row, its label first, then its value, appended.
     pub fn say_selected_line(&mut self) {
         if self.read_only {
@@ -815,7 +815,7 @@ impl ComponentList {
                         Blend::OneMinusSrcAlpha,
                     );
                 }
-                // Batocera (I8): the row under the mouse
+                // Batocera: the row under the mouse
                 if !self.read_only && i as i32 == self.mouse.hot_row {
                     let hot = |c: u32| alpha_scaled(c, opacity * HOT_ROW_OPACITY);
                     renderer::set_matrix(&trans);
@@ -831,7 +831,7 @@ impl ComponentList {
                         Blend::OneMinusSrcAlpha,
                     );
                 }
-                // Batocera's Ctrl-M view (I15): the hovered row's texts in
+                // Batocera's Ctrl-M view: the hovered row's texts in
                 // yellow
                 let color = if !self.read_only
                     && i as i32 == self.mouse.hot_row
@@ -988,7 +988,7 @@ impl IListComponent for ComponentList {
 
         self.update_help_prompts();
 
-        // Batocera (T1): the screen reader says the row the cursor stops on
+        // Batocera: the screen reader says the row the cursor stops on
         if text_to_speech::is_enabled()
             && state == CursorState::Stopped
             && self.old_cursor != self.list.cursor
@@ -1071,7 +1071,7 @@ impl GuiComponent for ComponentList {
         self.update_camera_offset();
     }
 
-    // Batocera: the mouse (I8), see `mouse`
+    // Batocera: the mouse, see `mouse`
     fn hit_test(
         &mut self,
         x: i32,
@@ -1568,7 +1568,7 @@ mod tests {
         assert!(p.borrow().focused);
     }
 
-    /// Batocera's mouse (I8): the hover row, a click selecting a row
+    /// Batocera's mouse: the hover row, a click selecting a row
     /// without scrolling and being OK on it, the wheel, a drag.
     #[test]
     fn the_mouse_hovers_clicks_scrolls_and_drags_rows() {
@@ -1621,11 +1621,10 @@ mod tests {
         crate::core::mouse::test_util::deinit();
     }
 
-    /// Owner's decision (2026-11-27), a deviation from Batocera: over the
-    /// views a gun's shot that is on no selectable row is no list's (the
-    /// menu's GUI confirms the selected row); on a row, and with no GUI
-    /// over the views (the lists of a view are Batocera's), it is a
-    /// mouse's.
+    /// Deviation from Batocera: over the views a gun's shot that is on no
+    /// selectable row is no list's (the menu's GUI confirms the selected
+    /// row); on a row, and with no GUI over the views (the lists of a view
+    /// are Batocera's), it is a mouse's.
     #[test]
     fn a_gun_shot_off_the_rows_is_no_list_s_only_in_a_menu() {
         use crate::core::mouse::as_gun_shot;
@@ -1660,7 +1659,7 @@ mod tests {
         assert!(!crate::core::mouse::has_mouse_capture(list.borrow().id()));
         assert_eq!(shot(10), (true, true));
         assert_eq!(list.borrow().get_cursor_id(), 0);
-        // other buttons are not the list's, as before
+        // other buttons are not the list's
         assert!(!as_gun_shot(|| list
             .borrow_mut()
             .mouse_click(3, true, 10, 10)));

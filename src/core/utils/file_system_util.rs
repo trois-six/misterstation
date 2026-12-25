@@ -13,7 +13,7 @@
 //!
 //! * [`get_directory_files`] (`getDirectoryFiles`): a listing with the
 //!   type of each entry taken from `readdir` (no `stat` per entry).
-//! * Directory listing cache (Batocera's `FileCache` folder entries, V14):
+//! * Directory listing cache (Batocera's `FileCache` folder entries):
 //!   [`warm_directory_cache`] lists a folder once and keeps the names of
 //!   its entries; [`exists`] then answers for any file of that folder
 //!   without a `stat` (an entry missing from the listing does not exist).
@@ -257,7 +257,7 @@ pub fn listing_hash(content_list: &[FileInfo]) -> (u32, u64) {
     }))
 }
 
-/// V14: lists `path` once and keeps the names of its entries, so that
+/// Lists `path` once and keeps the names of its entries, so that
 /// [`exists`] answers for its files without a `stat`. Returns false when
 /// the folder cannot be listed (nothing is kept). Already listed: no I/O.
 pub fn warm_directory_cache(path: &str) -> bool {
@@ -1437,7 +1437,7 @@ mod tests {
     }
 
     /// A full disk while writing the temporary file leaves the target as it
-    /// was (it used to be truncated by the in-place fallback).
+    /// was (an in-place fallback would truncate it).
     #[test]
     fn write_file_atomic_keeps_the_target_when_the_data_cannot_be_written() {
         let (_dir, base) = tmp();

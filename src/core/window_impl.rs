@@ -113,7 +113,7 @@ pub fn init() -> bool {
         );
     }
 
-    // Batocera: the clock, the indicators, the volume box (P1-P5)
+    // Batocera: the clock, the indicators, the volume box
     window_overlays::init();
 
     // update our help because font sizes probably changed
@@ -207,7 +207,7 @@ pub(super) fn input(config: &InputConfig, input: Input) {
         && input.id == SDLK_m
         && input_manager::get_mod_state() & keymod::LCTRL != 0
     {
-        // Batocera (I15): toggle the mouse debug view with Ctrl-M
+        // Batocera: toggle the mouse debug view with Ctrl-M
         crate::core::mouse::set_debug_mouse(!crate::core::mouse::debug_mouse());
     } else {
         // Batocera: the controller activity bar sees every input
@@ -259,7 +259,7 @@ pub(super) fn update(delta_time: i32) {
 
     if let Some((frame_time_elapsed, frame_count_elapsed)) = frame_stats {
         if settings::get_bool("DrawFramerate") {
-            // Batocera (M12): the memory figures, in a framed box
+            // Batocera: the memory figures, in a framed box
             let stats = fps_overlay::MemoryStats::current();
             let text = fps_overlay::framerate_text(frame_time_elapsed, frame_count_elapsed, &stats);
             let cache = fps_overlay::build(&text);
@@ -670,7 +670,7 @@ pub(super) fn render() {
     // a gun)
     crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));
 
-    // Batocera (I8): the mouse pointer, where the platform draws none
+    // Batocera: the mouse pointer, where the platform draws none
     crate::core::mouse::render_cursor();
 
     let time_since_last_input = with(|w| w.time_since_last_input);
@@ -941,8 +941,8 @@ fn render_es_loading_screen(text: &str, percent: f32, opacity: u8, screen: &mut 
         ); // 0xFFFFFFFF
     }
 
-    // `:/splash.svg` is MiSTerStation's logo (the owner's decision), in
-    // ES's 1280x720 viewBox, so it is laid out as ES's
+    // `:/splash.svg` is MiSTerStation's logo, in ES's 1280x720 viewBox, so
+    // it is laid out as ES's
     if screen.logo.as_ref().is_none_or(|l| (l.1, l.2) != (sw, sh)) {
         let mut splash = ImageComponent::new_ex(true, true);
         splash.set_resize(sw as f32 * 0.6, 0.0);
@@ -1122,7 +1122,7 @@ pub fn start_screen_saver(system: Option<SystemDataRef>) {
         return;
     };
     if !with(|w| w.render_screen_saver) {
-        // Batocera (X1): the behavior as argument
+        // Batocera: the behavior as argument
         scripting::fire_event(
             "screensaver-start",
             &[&settings::get_string("ScreenSaverBehavior")],
@@ -2433,7 +2433,7 @@ mod tests {
 
 #[cfg(test)]
 mod sinden_tests {
-    //! Batocera (I13): the UI inside a light gun's Sinden border.
+    //! Batocera: the UI inside a light gun's Sinden border.
 
     #![allow(
         clippy::cast_precision_loss,

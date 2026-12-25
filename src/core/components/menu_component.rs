@@ -4,7 +4,7 @@
 //! [`ComponentList`] of rows and an optional row of buttons, laid out in a
 //! 1x3 [`ComponentGrid`].
 //!
-//! # Settings-menu framework (Batocera, features A4, P9 and P10)
+//! # Settings-menu framework (Batocera)
 //!
 //! For the new menus, on top of ES's menu:
 //!
@@ -1405,7 +1405,7 @@ impl GuiComponent for MenuComponent {
     }
 }
 
-/// Batocera's `MenuComponent::onShow` (T1), run when a GUI is pushed while
+/// Batocera's `MenuComponent::onShow`, run when a GUI is pushed while
 /// the screen reader is on (Batocera's `pushGui` calls `onShow`, ES's
 /// does not): the selected row of each menu in `gui` is said.
 pub fn say_shown_menus(gui: &ComponentRef) {
@@ -1491,7 +1491,7 @@ pub fn make_arrow() -> Rc<RefCell<ImageComponent>> {
             b.set_color_shift(theme.text_color);
         }
         b.set_resize(0.0, math::round(theme.text_font().get_letter_height()));
-        // Batocera (T3): the arrow points left in RTL
+        // Batocera: the arrow points left in RTL
         if locale::is_rtl() {
             b.set_flip_x(true);
         }

@@ -1,4 +1,4 @@
-//! A horizontal row of tabs (Batocera's `ComponentTab`, feature P10).
+//! A horizontal row of tabs (Batocera's `ComponentTab`).
 //!
 //! Tabs are labels side by side, separated by vertical lines; LEFT/RIGHT
 //! move the selection, which is shown in the menu title color with a bar
@@ -123,7 +123,7 @@ pub struct ComponentTab {
     camera_offset: f32,
 
     cursor_changed_callback: Option<TabChangedCallback>,
-    /// Batocera's `mHotTab` (I8): the tab under the mouse, -1 for none.
+    /// Batocera's `mHotTab`: the tab under the mouse, -1 for none.
     hot_tab: i32,
 }
 
@@ -331,8 +331,7 @@ impl GuiComponent for ComponentTab {
         self.update_camera_offset();
     }
 
-    /// Batocera's `ComponentTab::hitTest` (I8): the tab under the
-    /// pointer.
+    /// Batocera's `ComponentTab::hitTest`: the tab under the pointer.
     fn hit_test(
         &mut self,
         x: i32,
@@ -470,7 +469,7 @@ impl GuiComponent for ComponentTab {
         let mut x = 0.0;
         for (i, entry) in self.list.entries.iter().enumerate() {
             let width = tab_width(&entry.data);
-            // Batocera (I8): the tab under the mouse is darker
+            // Batocera: the tab under the mouse is darker
             if i as i32 == self.hot_tab {
                 renderer::set_matrix(&trans);
                 renderer::draw_rect(x, 0.0, width, size.y, 0x0000_0010, 0x0000_0010);

@@ -1,13 +1,13 @@
-//! Batocera's `LocaleES` (feature T2): the UI translation catalogs.
+//! Batocera's `LocaleES`: the UI translation catalogs.
 //!
 //! Every UI string goes through [`tr`] (Batocera's `_()`), [`tr_ctx`]
 //! (`pgettext`) or [`ngettext`]. The catalogs are gettext `.po` files
-//! keyed on ES's English strings (the owner's decision: English output is
-//! exactly ES's text), stored as `:/locale/<language>/misterstation.po`
-//! (`<language>` is the `Language` setting, `fr_FR`, or its short form,
-//! `fr`), and parsed by the internal parser of Batocera's Windows build
-//! (no libintl): msgid, msgctxt, msgid_plural, and each language's plural
-//! rule (`Plural-Forms`), evaluated as the C expression gettext evaluates.
+//! keyed on ES's English strings (English output is exactly ES's text),
+//! stored as `:/locale/<language>/misterstation.po` (`<language>` is the
+//! `Language` setting, `fr_FR`, or its short form, `fr`), and parsed by the
+//! internal parser of Batocera's Windows build (no libintl): msgid,
+//! msgctxt, msgid_plural, and each language's plural rule (`Plural-Forms`),
+//! evaluated as the C expression gettext evaluates.
 //!
 //! Costs: in English nothing is loaded and each lookup is one atomic load
 //! and a branch, returning its argument. Another language parses its

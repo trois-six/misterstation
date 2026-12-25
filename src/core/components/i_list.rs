@@ -781,8 +781,8 @@ mod tests {
         test_util::screen();
         // moves at 0, 500 ms, then every 200 ms: the 12th at exactly 2500 ms
         // of updates, which a 2.5 s hold reaches or not depending on where
-        // the frames fall (the board's 2026-11-28 campaign: Super Nintendo,
-        // the 5th system, after 11 moves; All Games, the 6th, after 12)
+        // the frames fall (on the board: Super Nintendo, the 5th system,
+        // after 11 moves; All Games, the 6th, after 12)
         assert_eq!(carousel_after_a_hold(0, 50, 2500), 11 % 7);
         assert_eq!(carousel_after_a_hold(10, 16, 2500), 12 % 7);
         assert_eq!(carousel_after_a_hold(20, 33, 2500), 11 % 7);

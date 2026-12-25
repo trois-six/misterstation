@@ -1,4 +1,4 @@
-//! Batocera's mouse on a menu list (I8): `ComponentList::hitTest` (the
+//! Batocera's mouse on a menu list: `ComponentList::hitTest` (the
 //! selectable row under the pointer is the hover row, drawn with the menu
 //! theme's selector colors at a tenth of their opacity), `onMouseClick`
 //! (a click on a row selects it without scrolling and is OK on it,
@@ -81,10 +81,10 @@ impl ComponentList {
             return false;
         }
         let id = self.id();
-        // Owner's decision (2026-11-27), a deviation from Batocera: in a
-        // menu a gun's shot that is not on a selectable row (or the end of
-        // one that was not) is no element's: the GUI takes it as OK on the
-        // selected row, see `mouse::gun_menu_shot`
+        // Deviation from Batocera: in a menu a gun's shot that is not on a
+        // selectable row (or the end of one that was not) is no element's:
+        // the GUI takes it as OK on the selected row, see
+        // `mouse::gun_menu_shot`
         if mouse::gun_menu_shot()
             && if pressed {
                 self.mouse.hot_row < 0

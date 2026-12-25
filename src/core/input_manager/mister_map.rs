@@ -191,7 +191,7 @@ impl MainEnv {
         effective_system_map(&lookup.files, &self.roots.media_fat, &lookup_device)
     }
 
-    /// Batocera's automatic configuration (I4) in MiSTer mode: the ES
+    /// Batocera's automatic configuration in MiSTer mode: the ES
     /// configuration of the `gamecontrollerdb` entry Main_MiSTer uses for
     /// `device` when it has no mapping file, when that entry gives every
     /// input ES requires. Reads the two `gamecontrollerdb` text files (only
@@ -377,7 +377,7 @@ pub fn read_main_mapping(config: &InputConfig) -> bool {
         let lookup = env.lookup();
         match env.read_back(&lookup, &device, id)? {
             Some(read_back) => Ok(Some(read_back)),
-            // Batocera: the pad's GameController database entry (I4)
+            // Batocera: the pad's GameController database entry
             None => env.read_gamecontrollerdb(&lookup, &device, id),
         }
     }) {

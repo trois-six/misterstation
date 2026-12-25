@@ -361,11 +361,11 @@ pub fn is_bios_or_device(name: &str) -> bool {
 /// 11,000, 150 KB) are read once without logging ([`AssetCandidates`]);
 /// a name outside them is no such set whatever the files hold. When the
 /// files cannot be read that way, every name may be one (the tables
-/// answer, as before). A name the bundled files list as no BIOS or
-/// device set ([`known_ids`]) is none without the candidates: MiSTer's
-/// `arcade` system (744 `.mra` files on the board, some of an id's shape
-/// such as `ASO` or `megaforcu`) no longer reads the three files (3.7 MB)
-/// at every start for them.
+/// answer). A name the bundled files list as no BIOS or device set
+/// ([`known_ids`]) is none without the candidates: MiSTer's `arcade` system
+/// (744 `.mra` files on the board, some of an id's shape such as `ASO` or
+/// `megaforcu`) does not read the three files (3.7 MB) at every start for
+/// them.
 pub fn may_be_bios_or_device(name: &str) -> bool {
     known_ids::may_be_asset(name) && {
         es_log::shared_ref("mame_names::asset_candidates");
@@ -570,8 +570,7 @@ fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// a well-formed file of the shape ES's files have without building a
 /// document (a tenth of the instructions, no tree in memory: 4 MB instead
 /// of 13 MB at the peak for `mamenames.xml`); any other content is parsed
-/// by the pugixml port, as before. The two give the same names: see the
-/// tests.
+/// by the pugixml port. The two give the same names: see the tests.
 fn read_names(xmlpath: &str, tag: &str, fields: &[&str]) -> Option<Vec<NameList>> {
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
@@ -1008,7 +1007,7 @@ impl ArcadeRoms {
     /// The file is first read by [`ArcadeRoms::read_flat`], which takes the
     /// sets of a file of the bundled one's shape without building a
     /// document (no 11 MB tree at the peak); any other content is parsed
-    /// by the pugixml port, as before. The two give the same sets: see the
+    /// by the pugixml port. The two give the same sets: see the
     /// tests.
     fn load_file(xmlpath: &str) -> Self {
         let bytes = std::fs::read(xmlpath).ok();

@@ -603,8 +603,8 @@ impl Backend for SoftwareBackend {
                 prepare_frame(list, area, self.frames);
             }
             // what lies between the rectangles is unchanged: a surface may
-            // present their bounding box (one present per frame, as
-            // before) or only them
+            // present their bounding box (one present per frame) or only
+            // them
             let bounds = dirty.bounds();
             let (rows, parallel) = (band_rows(self.width), parallel_pixels());
             #[cfg(test)]
@@ -4200,8 +4200,8 @@ fn rect_spans<const K: bool>(
                 return true;
             }
         };
-        // (a half-size frame's images at two texels per pixel took
-        // `half_frame_box` before)
+        // (a half-size frame's images at two texels per pixel are drawn
+        // above, by `half_frame_box`)
         if linear::enabled() {
             cols.linear.draw::<K>(frame, row, sm, p, quad, c);
             return true;

@@ -1,5 +1,5 @@
-//! Batocera's `ControllerActivityComponent` and `BatteryIndicatorComponent`
-//! (P2, P3, P4): the window's status indicators.
+//! Batocera's `ControllerActivityComponent` and
+//! `BatteryIndicatorComponent`: the window's status indicators.
 //!
 //! * The controller activity bar (bottom left): one item per player's
 //!   controller (a square, a disc for a wheel, or the theme's icons) that

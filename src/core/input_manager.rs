@@ -45,14 +45,14 @@
 //!   added without ES configuration takes the one Main_MiSTer's mapping
 //!   file gives, when complete, and it is saved to `es_input.cfg`
 //!   ([`mister_map`]).
-//! * Batocera's other input features (I3, I4, I6, I7, I11, I14, M24):
-//!   `es_input.cfg` looked up by GUID and name first, then in a system-wide
-//!   `es_input.cfg` next to the binary; unknown pads configured from their
-//!   GameController mapping ([`sdl_mapping`]); "connected" /
-//!   "disconnected" toasts; the players' assignment and the
-//!   `FirstJoystickOnly` filter; trigger axes resting at their minimum;
-//!   wheels and the USB / Bluetooth parent from udev's database
-//!   ([`sysfs`]); the fixed configurations of the light guns and the mouse.
+//! * Batocera's other input features: `es_input.cfg` looked up by GUID and
+//!   name first, then in a system-wide `es_input.cfg` next to the binary;
+//!   unknown pads configured from their GameController mapping
+//!   ([`sdl_mapping`]); "connected" / "disconnected" toasts; the players'
+//!   assignment and the `FirstJoystickOnly` filter; trigger axes resting at
+//!   their minimum; wheels and the USB / Bluetooth parent from udev's
+//!   database ([`sysfs`]); the fixed configurations of the light guns and
+//!   the mouse.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -132,9 +132,9 @@ struct InputManagerState {
     pending_writes: Vec<Rc<InputConfig>>,
     /// Batocera's `mJoysticksInitialValues`: the resting value of each axis
     /// (Batocera's key `<axis>@<GUID>`), taken when a pad of that GUID is
-    /// first opened and kept for the session (I11). Kept per GUID, indexed
+    /// first opened and kept for the session. Kept per GUID, indexed
     /// by axis, so an axis event looks it up without building the key
-    /// (wave 6, H: one allocation per axis event less).
+    /// (one allocation per axis event less).
     axis_initial_values: BTreeMap<String, Vec<i32>>,
     /// Batocera's `mGunInputConfig` and `mMouseButtonsInputConfig`: fixed
     /// configurations, not read from `es_input.cfg`.
@@ -366,7 +366,7 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
                 is_wheel,
             },
         );
-        // Batocera (I11): the resting value of each axis, the first time a
+        // Batocera: the resting value of each axis, the first time a
         // pad of this GUID is seen
         // (the axes of a GUID are always added from 0, so the ones not seen
         // yet are those past the end of its list)
@@ -604,7 +604,7 @@ pub fn get_input_config_by_device(device: i32) -> Option<Rc<InputConfig>> {
 
 /// `window->input(getInputConfigByDevice(device), input)`.
 ///
-/// Batocera's `FirstJoystickOnly` (M24, `Window::input`): when the setting
+/// Batocera's `FirstJoystickOnly` (`Window::input`): when the setting
 /// is on, a joystick other than player 1's is ignored (any joystick but
 /// device index 0 when no player has one). One settings lookup per
 /// joystick input.
@@ -670,7 +670,7 @@ pub fn parse_event(ev: &Event) -> bool {
     let mut caused_event = false;
     match *ev {
         Event::JoyAxisMotion { which, axis, value } => {
-            // Batocera (I11): some axes are "full" (from -32768 to 32767),
+            // Batocera: some axes are "full" (from -32768 to 32767),
             // their unpressed state is not 0 (triggers): the value is taken
             // relative to the axis' resting value
             let axis = usize::from(axis);
@@ -834,7 +834,7 @@ pub fn parse_event(ev: &Event) -> bool {
             false
         }
 
-        // Batocera (I8): the mouse and the touch screens
+        // Batocera: the mouse and the touch screens
         Event::MouseButton { button, down, x, y } => {
             parse_mouse_button(i32::from(button), down, x, y);
             true
@@ -881,7 +881,7 @@ pub fn parse_event(ev: &Event) -> bool {
     }
 }
 
-/// Batocera's controller toasts (I6): `<icon> <name> connected` (a wheel
+/// Batocera's controller toasts: `<icon> <name> connected` (a wheel
 /// for wheels, a pad otherwise) when `ShowControllerNotifications` is on.
 fn notify_controller(name: &str, is_wheel: bool, what: &str) {
     if name.is_empty() || !settings::get_bool("ShowControllerNotifications") {
@@ -894,7 +894,7 @@ fn notify_controller(name: &str, is_wheel: bool, what: &str) {
 /// `loadInputConfig`: returns true if successfully loaded, false if not
 /// (or didn't exist).
 ///
-/// Batocera's lookup (I3): the user's `es_input.cfg` then the system-wide
+/// Batocera's lookup: the user's `es_input.cfg` then the system-wide
 /// one next to the binary, each first by exact device (GUID and name,
 /// then the GUID without SDL 2.26's name CRC and the name), then
 /// approximately (GUID, then name, then the GUID without the CRC on both
@@ -915,7 +915,7 @@ fn load_input_config(config: &InputConfig) -> bool {
 
 /// `tryLoadInputConfig(path, config, allowApproximate)`.
 ///
-/// Performance (wave 6, H): the file is parsed once and its entries kept
+/// Performance: the file is parsed once and its entries kept
 /// ([`input_files::with_entries`]) instead of being parsed again by each
 /// of the four lookups of every device.
 fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bool) -> bool {
@@ -944,9 +944,9 @@ fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bo
 /// [`try_load_input_config`] looks devices up in. An empty list when the
 /// document has no `<inputList>` (no device found, like ES).
 ///
-/// Only these entries are copied out of the parsed document (wave 6, H):
-/// the rest of the file (`<inputAction>`, other elements) is read in
-/// place, not copied into an owned `Document` first.
+/// Only these entries are copied out of the parsed document: the rest of
+/// the file (`<inputAction>`, other elements) is read in place, not copied
+/// into an owned `Document` first.
 fn input_config_entries(
     dom: &XmlDocument,
     res: &XmlParseResult,
@@ -1053,12 +1053,12 @@ fn find_input_config<'a>(
     found
 }
 
-/// The parsed `es_input.cfg` files (wave 6, H): Batocera's lookup tries
-/// the user's file and the system-wide one, exactly then approximately,
-/// for the keyboard, CEC and every joystick (twice for the joysticks
-/// present at start-up: they also send "device added"), and ES parsed the
-/// file again for each try (three to eight parses at start-up). Each file
-/// is now parsed once and its `<inputConfig>` entries kept.
+/// The parsed `es_input.cfg` files: Batocera's lookup tries the user's file
+/// and the system-wide one, exactly then approximately, for the keyboard,
+/// CEC and every joystick (twice for the joysticks present at start-up:
+/// they also send "device added"), and ES parsed the file again for each
+/// try (three to eight parses at start-up). Each file is now parsed once
+/// and its `<inputConfig>` entries kept.
 ///
 /// A kept file is checked with one `stat` per lookup (device, inode,
 /// size, modification time: an edit by another program is seen, as when
@@ -1066,7 +1066,7 @@ fn find_input_config<'a>(
 /// configuration ([`forget`], from `write_device_config` and after the
 /// `onfinish` commands). Bounded: two files at most (the user's and the
 /// system-wide one), each kept only up to [`MAX_KEPT_BYTES`]; a larger
-/// file is parsed per lookup, as before. A typical file (keyboard and two
+/// file is parsed per lookup. A typical file (keyboard and two
 /// or three pads, 3-6 KB) keeps 10-25 KB of heap.
 mod input_files {
     use std::cell::RefCell;
@@ -1136,7 +1136,7 @@ mod input_files {
         let stamp = match std::fs::metadata(path) {
             Ok(m) if m.len() <= MAX_KEPT_BYTES => Stamp::of(&m),
             // gone since `exists` or too large: parsed for this lookup only
-            // (the same error as before when it is gone)
+            // (the usual error when it is gone)
             _ => return f(&parse(path)),
         };
         FILES.with(|files| {
@@ -1744,8 +1744,7 @@ pub fn parse_mouse_button(button: i32, down: bool, x: i32, y: i32) {
 /// A light gun's trigger or second button as a mouse button where the gun
 /// aims (`GunManager`'s `processMouseButton`, then the mouse's inputs):
 /// [`parse_mouse_button`], but in a menu a shot that hits no element
-/// confirms the selected row (owner's decision, see
-/// [`super::mouse::gun_menu_shot`]).
+/// confirms the selected row (see [`super::mouse::gun_menu_shot`]).
 pub fn parse_gun_button(button: i32, down: bool, x: i32, y: i32) {
     super::mouse::as_gun_shot(|| parse_mouse_button(button, down, x, y));
 }

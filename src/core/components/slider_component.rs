@@ -54,7 +54,7 @@ pub struct SliderComponent {
     color: u32,
     /// The knob is tinted with `color` (a `batocera` menu theme).
     tint_knob: bool,
-    /// Batocera's mouse (I8): `mScreenX`, the slider's left edge on the
+    /// Batocera's mouse: `mScreenX`, the slider's left edge on the
     /// screen when last hit-tested, and `mIsKnobHot`, the knob under the
     /// pointer.
     screen_x: f32,
@@ -186,7 +186,7 @@ impl GuiComponent for SliderComponent {
         &mut self.base
     }
 
-    /// Batocera's `SliderComponent::hitTest` (I8): only the knob is hit.
+    /// Batocera's `SliderComponent::hitTest`: only the knob is hit.
     ///
     /// Batocera bug fixed: `mIsKnobHot` was never cleared, so a slider
     /// whose knob was once under the pointer was taken for hot ever after;
@@ -417,7 +417,7 @@ mod tests {
         tts::finish();
     }
 
-    /// Batocera's mouse (I8): the knob is the only part hit; dragged, it
+    /// Batocera's mouse: the knob is the only part hit; dragged, it
     /// sets the value along the line (from the minimum: Batocera bug
     /// fixed).
     #[test]

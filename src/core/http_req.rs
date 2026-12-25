@@ -18,13 +18,12 @@
 //!
 //! # Requests with options (Batocera)
 //!
-//! [`HttpReq::with_options`] adds what Batocera's `HttpReq` offers
-//! (feature A11 of the Batocera inventory), re-implemented from its
-//! behavior: streaming the body to a file (written to `<file>.tmp`, renamed
-//! once complete), POST bodies, request headers, response headers
-//! (`Retry-After`), download progress, and HTTP statuses outside 2xx
-//! reported as errors ([`Status::HttpError`]). [`HttpReq::new`] keeps ES's
-//! behavior exactly: the RetroPie scrapers depend on it.
+//! [`HttpReq::with_options`] adds what Batocera's `HttpReq` offers,
+//! re-implemented from its behavior: streaming the body to a file (written
+//! to `<file>.tmp`, renamed once complete), POST bodies, request headers,
+//! response headers (`Retry-After`), download progress, and HTTP statuses
+//! outside 2xx reported as errors ([`Status::HttpError`]). [`HttpReq::new`]
+//! keeps ES's behavior exactly: the RetroPie scrapers depend on it.
 //!
 //! Memory stays bounded: the transfer reads through one fixed buffer, a
 //! file download never holds more than that buffer, and an in-memory body

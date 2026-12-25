@@ -1,4 +1,4 @@
-//! Batocera's `InputManager::loadFromSdlMapping` (I4): a joystick ES has
+//! Batocera's `InputManager::loadFromSdlMapping`: a joystick ES has
 //! no configuration for is configured from its SDL GameController mapping
 //! (`a:b0,b:b1,leftx:a0,dpup:h0.1,...`), and the result is saved to
 //! `es_input.cfg` like a configuration made in ES's screen.

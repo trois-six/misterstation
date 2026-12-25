@@ -1,4 +1,4 @@
-//! The decoding thread of the FFmpeg player (new code).
+//! The decoding thread of the FFmpeg player (no ES equivalent).
 //!
 //! A [`Session`] is one playback of one file, shared between the UI
 //! thread (the player component) and its decoder thread:

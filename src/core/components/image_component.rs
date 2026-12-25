@@ -317,15 +317,15 @@ impl ImageComponent {
         c
     }
 
-    /// Not in ES (owner's decision of 2026-12-14: the system view's assets
-    /// load visible first, the others in the background): the next file
-    /// set is not read when it is set. It is read, the image laid out and
-    /// its texture loaded as ES would have loaded it when set, at the
-    /// latest before the image is drawn ([`Self::load_deferred_now`], from
-    /// [`GuiComponent::render`]), or earlier on the loader thread
-    /// ([`Self::advance_deferred`]): once loaded, the image is the one ES
-    /// makes, pixel for pixel. Not for Batocera's `AsyncImages` loads,
-    /// already made when the image is drawn.
+    /// Not in ES (the system view's assets load visible first, the others
+    /// in the background): the next file set is not read when it is set. It
+    /// is read, the image laid out and its texture loaded as ES would have
+    /// loaded it when set, at the latest before the image is drawn
+    /// ([`Self::load_deferred_now`], from [`GuiComponent::render`]), or
+    /// earlier on the loader thread ([`Self::advance_deferred`]): once
+    /// loaded, the image is the one ES makes, pixel for pixel. Not for
+    /// Batocera's `AsyncImages` loads, already made when the image is
+    /// drawn.
     pub fn set_deferred(&mut self) {
         if self.deferral == Deferral::No {
             self.deferral = Deferral::Wanted;
@@ -1446,12 +1446,12 @@ thread_local! {
     static DEFERRED_WAIT: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Not in ES (the views' assets loaded visible first, owner's decisions of
-/// 2026-12-14 and 2026-12-15): while set, a deferred image not loaded yet
-/// is not drawn but left to the loader thread (it shows once loaded):
-/// the view controller sets it while a view transition moves the camera,
-/// after its first frame, so that a move never waits for a file. At rest,
-/// what shows is loaded before it is drawn. Returns the value before.
+/// Not in ES (the views' assets loaded visible first): while set, a
+/// deferred image not loaded yet is not drawn but left to the loader thread
+/// (it shows once loaded): the view controller sets it while a view
+/// transition moves the camera, after its first frame, so that a move never
+/// waits for a file. At rest, what shows is loaded before it is drawn.
+/// Returns the value before.
 #[must_use]
 pub fn set_deferred_loads_wait(on: bool) -> bool {
     DEFERRED_WAIT.replace(on)
@@ -1798,7 +1798,7 @@ impl ImageComponent {
             }
             if elem.has("saturation") {
                 // Batocera's clamp only enforces the lower bound:
-                // over-saturation is kept (project decision)
+                // over-saturation is kept
                 bato.saturation = elem.get_float("saturation").max(0.0);
             }
             if let Some(shader) = elem.shader("shader") {
@@ -3012,11 +3012,10 @@ mod tests {
         assert!(done(img), "timed out");
     }
 
-    /// The system view's deferred assets (owner's decision of
-    /// 2026-12-14): an image whose file is read later reads nothing when
-    /// set, and is laid out and drawn as the image loaded at once, whether
-    /// it is loaded when drawn or on the loader thread first; dynamic or
-    /// not, a bitmap or an SVG.
+    /// The system view's deferred assets: an image whose file is read later
+    /// reads nothing when set, and is laid out and drawn as the image
+    /// loaded at once, whether it is loaded when drawn or on the loader
+    /// thread first; dynamic or not, a bitmap or an SVG.
     #[test]
     fn deferred_images_load_when_drawn_or_in_the_background() {
         let _lock = test_util::settings_lock();
@@ -3101,11 +3100,11 @@ mod tests {
         }
     }
 
-    /// The game list views' images (owner's decision of 2026-12-15): a
-    /// deferred image off the screen, or met while the views move, is not
-    /// drawn and reads nothing; its updates then load it on the loader
-    /// thread, and it is drawn as the image loaded at once. One whose
-    /// first draw found no file defers the next file set until drawn.
+    /// The game list views' images: a deferred image off the screen, or met
+    /// while the views move, is not drawn and reads nothing; its updates
+    /// then load it on the loader thread, and it is drawn as the image
+    /// loaded at once. One whose first draw found no file defers the next
+    /// file set until drawn.
     #[test]
     fn deferred_images_off_the_screen_or_moving_load_in_the_background() {
         let _lock = test_util::settings_lock();

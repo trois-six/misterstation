@@ -237,14 +237,14 @@ fn refresh_help_prompts() {
 pub fn push_gui(gui: ComponentRef) {
     frame_elision::request();
     if let Some(top) = peek_gui() {
-        // Batocera (I8): `hitTest(-1, -1)`, the pointer leaves the old top
+        // Batocera: `hitTest(-1, -1)`, the pointer leaves the old top
         super::mouse::clear_hover_of(&top);
         call_top_window(top, false);
     }
     let id = gui.borrow().id();
     with(|w| w.gui_stack.push((id, gui.clone())));
     gui.borrow_mut().update_help_prompts();
-    // Batocera (T1): `pushGui` calls `onShow`, where the menus are said
+    // Batocera: `pushGui` calls `onShow`, where the menus are said
     if crate::core::text_to_speech::is_enabled() {
         crate::core::components::menu_component::say_shown_menus(&gui);
     }
@@ -305,7 +305,7 @@ pub fn remove_gui(id: ComponentId) {
         Some((gui, was_top && !w.gui_stack.is_empty()))
     });
     if let Some((gui, new_top)) = removed {
-        // Batocera (I8): a removed GUI loses the mouse capture
+        // Batocera: a removed GUI loses the mouse capture
         super::mouse::on_gui_removed(id);
         if new_top && let Some(top) = peek_gui() {
             request_help_prompts_update();
@@ -359,7 +359,7 @@ pub fn input(config: &InputConfig, input: Input) {
 
 /// `Window::update`.
 pub fn update(delta_time: i32) {
-    // Batocera (I8): the coalesced pointer motion, the pointer hidden 5 s
+    // Batocera: the coalesced pointer motion, the pointer hidden 5 s
     // after its last move
     super::mouse::update(delta_time);
     window_impl::update(delta_time);
@@ -396,8 +396,8 @@ pub fn is_sleeping() -> bool {
 
 /// A pointer event that is no input (the wheel) while the screensaver or
 /// the sleeping screen hides the GUIs: it wakes the screen or ends the
-/// screensaver, as any input, and goes no further (review W2-10: the
-/// wheel scrolled the hidden list). False when nothing hid the GUIs.
+/// screensaver, as any input, and goes no further (the wheel does not
+/// scroll the hidden list). False when nothing hid the GUIs.
 pub fn wake_from_pointer() -> bool {
     let woke = window_impl::wake_from_pointer();
     if woke {

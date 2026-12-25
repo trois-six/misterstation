@@ -1,8 +1,7 @@
-//! Batocera's mouse on the game carousel (I8, and the follow-up V1):
-//! `CarouselComponent::onMouseClick` (a press and a release without a
-//! drag is OK, `sendMouseClick`), `onMouseMove` (a drag scrolls the
-//! carousel by a logo per logo width, twice that on a wheel) and
-//! `onMouseWheel` (one game per notch).
+//! Batocera's mouse on the game carousel: `CarouselComponent::onMouseClick`
+//! (a press and a release without a drag is OK, `sendMouseClick`),
+//! `onMouseMove` (a drag scrolls the carousel by a logo per logo width,
+//! twice that on a wheel) and `onMouseWheel` (one game per notch).
 
 use super::*;
 use crate::core::input_manager;

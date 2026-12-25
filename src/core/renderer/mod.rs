@@ -2689,7 +2689,7 @@ pub fn push_clip_rect_at(pos: Vec2i, size: Vec2i, page: Vec2, page_size: Vec2i) 
 
 /// [`push_clip_rect`] and [`push_clip_rect_at`]: `AT` gives each its own
 /// instance, inlined whole there (one shared instance of the state's
-/// closure was left out of line: 1.5 k more instructions for a static
+/// closure is left out of line: 1.5 k more instructions for a static
 /// frame on the DE10-Nano).
 #[allow(clippy::inline_always)] // (`push_clip_rect`'s code as ES's, the group's part cold)
 #[inline(always)]
@@ -2947,12 +2947,11 @@ pub fn pages_wanted() -> bool {
     PAGES_WANTED.get()
 }
 
-/// Not in ES (the views' assets loaded visible first, owner's decisions of
-/// 2026-12-14 and 2026-12-15): whether something drawn within `lo`..`hi`
-/// (its own coordinates) under the matrix `m` can put a pixel in this
-/// frame: it meets the current clip rectangle (the screen without one).
-/// Always true while a camera group records its page (a page reaches past
-/// the screen) or the draws go to an offscreen list.
+/// Not in ES (the views' assets loaded visible first): whether something
+/// drawn within `lo`..`hi` (its own coordinates) under the matrix `m` can
+/// put a pixel in this frame: it meets the current clip rectangle (the
+/// screen without one). Always true while a camera group records its page
+/// (a page reaches past the screen) or the draws go to an offscreen list.
 #[must_use]
 pub fn may_show(m: &Transform, lo: Vec2, hi: Vec2) -> bool {
     use super::math::Vec3;
@@ -3044,9 +3043,9 @@ pub fn set_page_only(on: bool) -> bool {
 
 /// Not in ES (MiSTer's menu core, see [`pages`]): what the view draws
 /// until [`end_page_group`] moves with the camera `spec` describes; it is
-/// recorded in the frame as before and in the page's space too. A group
-/// opened inside another is part of it; only the frame's first group is
-/// kept. Nothing is recorded when [`pages_wanted`] is false.
+/// recorded in the frame as any command and in the page's space too. A
+/// group opened inside another is part of it; only the frame's first group
+/// is kept. Nothing is recorded when [`pages_wanted`] is false.
 pub fn begin_page_group(spec: PageSpec) {
     let wanted = PAGES_WANTED.get();
     with(|s| {
@@ -3459,7 +3458,7 @@ struct Recording<'a> {
 ///
 /// A camera group's commands only (see [`pages`]): the frames without a
 /// group keep [`record`]'s own loop, inlined there (a loop shared with
-/// the group's recording was left out of line: 18 % more instructions
+/// the group's recording is left out of line: 18 % more instructions
 /// for a frame recorded without a group).
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // (`record`'s own casts, its copy)
 fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &Recording<'_>) {

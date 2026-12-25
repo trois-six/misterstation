@@ -3,9 +3,9 @@
 //! Used to enter text. The cursor is a byte offset into the UTF-8 text,
 //! moved a character at a time with `Utils::String` cursors like ES.
 //!
-//! MiSTerStation addition (the owner's decision for password entry, not in
-//! ES or Batocera): a password field ([`TextEditComponent::set_password`])
-//! shows each character as a dot ([`PASSWORD_DOT`]), the last typed one in
+//! MiSTerStation addition for password entry (not in ES or Batocera): a
+//! password field ([`TextEditComponent::set_password`]) shows each
+//! character as a dot ([`PASSWORD_DOT`]), the last typed one in
 //! clear for [`PASSWORD_REVEAL_MS`] milliseconds. The value is unchanged;
 //! only what is drawn is masked. The reveal counts down in `update` with
 //! the frame delta and asks the main loop for one wake-up when it ends

@@ -147,7 +147,7 @@ impl DateTimeComponent {
         let s = state.clone();
         text.set_text_provider(Some(Box::new(move || s.borrow().get_display_string())));
         let mut c = Self { text, state };
-        // Batocera (T2): the language's date format (ES's in English)
+        // Batocera: the language's date format (ES's in English)
         c.set_format(locale::date_format());
         c
     }

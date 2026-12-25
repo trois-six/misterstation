@@ -468,7 +468,7 @@ fn mix_keeps_the_coverage_and_opaque_pixels() {
         let want = 0xFF00_0000 | ch(s, opaque, 16) << 16 | ch(s, opaque, 8) << 8 | ch(s, opaque, 0);
         assert_eq!(mix(opaque, s, a), want);
         assert_eq!(mix_k::<true>(opaque, s, a), want);
-        // over any pixel: the colors as before, the coverages' "over"
+        // over any pixel: the usual colors, the coverages' "over"
         let got = mix_k::<true>(d, s, a);
         assert_eq!(
             got & 0x00FF_FFFF,

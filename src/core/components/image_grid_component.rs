@@ -285,7 +285,7 @@ pub struct ImageGridComponent<T> {
     /// milliseconds): the selected tile plays its game's video.
     allow_video: bool,
     video_delay: f32,
-    /// Batocera's mouse (I8): a press and the tile under the pointer.
+    /// Batocera's mouse: a press and the tile under the pointer.
     mouse: mouse::GridMouse,
     /// Not in ES: the tiles' images load visible first
     /// ([`ImageGridComponent::set_deferred_tiles`]).
@@ -689,9 +689,9 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         );
     }
 
-    /// Not in ES (owner's decision of 2026-12-15, the game list views'
-    /// images loaded visible first): the images of the tiles built from now
-    /// on read their files when first drawn, or before on the loader thread
+    /// Not in ES (the game list views' images loaded visible first): the
+    /// images of the tiles built from now on read their files when first
+    /// drawn, or before on the loader thread
     /// (`ImageComponent::set_deferred`): those of the rows off the grid's
     /// area load in the background.
     pub fn set_deferred_tiles(&mut self) {
@@ -1300,7 +1300,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
     }
 
-    // Batocera: the mouse (I8), see `mouse`
+    // Batocera: the mouse, see `mouse`
     fn hit_test(
         &mut self,
         x: i32,
@@ -1327,7 +1327,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         self.base.update_children(delta_time);
 
         self.list_update(delta_time);
-        // Batocera: a press held on a tile (I8)
+        // Batocera: a press held on a tile
         self.update_long_click(delta_time);
 
         for tile in &mut self.tiles {
@@ -1619,8 +1619,8 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         // Apply size property, will trigger a call to onSizeChanged() which will build the tiles
         // ES quirk: this second pass also resets the z-index to the default
         // and the visibility to true. Batocera's applies the z-index too
-        // (decision C15: a `batocera` theme's `zIndex` places the grid among
-        // the view's elements) and leaves the visibility the first pass set.
+        // (a `batocera` theme's `zIndex` places the grid among the view's elements) and leaves
+        // the visibility the first pass set.
         let second_pass = if theme.is_batocera() {
             SIZE | Z_INDEX | (properties & VISIBLE)
         } else {
@@ -2038,7 +2038,7 @@ mod tests {
         }
     }
 
-    /// Batocera's mouse (I8): a drag moves the cursor a row per tile
+    /// Batocera's mouse: a drag moves the cursor a row per tile
     /// distance crossed, the rows scrolling after it; a press that dragged
     /// is no click, a click on the selected tile is OK.
     #[test]
@@ -2092,8 +2092,7 @@ mod tests {
         assert_eq!(*log.borrow(), ["1=a", "0=a"]);
 
         // held 500 ms on the selected tile: the long click, and the
-        // release is no OK (review W2-2: it pressed the game menu's
-        // first row)
+        // release is no OK (it pressed the game menu's first row)
         thread_local! {
             static LONG_CLICKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
         }

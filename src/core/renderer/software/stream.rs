@@ -22,7 +22,7 @@
 //! of those rectangles outside the dirty area are bands too, copied from
 //! the frame as they are. The page gets the frame's pixels, copied by the
 //! same kernel ([`copy_pixels`]); the surface then shows it at the end of
-//! the frame, as before ([`Surface::band_page_done`](super::Surface::band_page_done)).
+//! the frame ([`Surface::band_page_done`](super::Surface::band_page_done)).
 //!
 //! A page not yet free (a fast frame, published less than a refresh after
 //! the previous one), a frame with a video key (its second pass changes the
@@ -35,7 +35,7 @@
 //! frame at all: each thread draws its bands into a band buffer of its own
 //! (`BAND_PIXELS`, 192 KB, the two of them in the L2 cache) and copies it
 //! into the page, then reuses it for its next band ([`Streams`]). The 8.3
-//! MB of a 1080p frame are no longer written to RAM as the cache evicts
+//! MB of a 1080p frame are not written to RAM as the cache evicts
 //! them, then read back for the copy: the page store is the frame's only
 //! traffic. The frame is then stale; a still frame leaves it so (the page
 //! holds the picture), the first frame that changes less than the whole

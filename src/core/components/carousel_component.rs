@@ -1,6 +1,6 @@
-//! Batocera's `CarouselComponent` (feature V1): a carousel of items (the
-//! games of the `gamecarousel` game list view), drawn like the system
-//! view's carousel. Re-implemented from Batocera's behavior, never copied.
+//! Batocera's `CarouselComponent`: a carousel of items (the games of the
+//! `gamecarousel` game list view), drawn like the system view's carousel.
+//! Re-implemented from Batocera's behavior, never copied.
 //!
 //! Each item shows, in order of preference, an instance of the theme's
 //! `<itemTemplate>`, the item's image of the carousel's `imageSource`
@@ -185,7 +185,7 @@ pub struct CarouselComponent<T> {
     binder: Option<LogoBinder<T>>,
     /// The entries holding a component.
     live: Vec<usize>,
-    /// Batocera's mouse (I8): a press on the carousel.
+    /// Batocera's mouse: a press on the carousel.
     mouse: mouse::CarouselMouse,
 }
 
@@ -1113,7 +1113,7 @@ impl<T: 'static> GuiComponent for CarouselComponent<T> {
         &mut self.base
     }
 
-    // Batocera: the mouse (I8), see `mouse`
+    // Batocera: the mouse, see `mouse`
     fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
         Some(self.mouse_click(button, pressed, x, y))
     }

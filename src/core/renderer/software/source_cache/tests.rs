@@ -372,7 +372,7 @@ fn kept_sources_draw_what_the_stepped_loop_draws_in_bands_on_two_threads() {
     }
 }
 
-/// Batocera's UI shrunk inside a Sinden border (I13): every picture is
+/// Batocera's UI shrunk inside a Sinden border: every picture is
 /// drawn scaled into the inside; the sources kept still draw what the
 /// stepped loop draws, at both sizes, for margins of odd and even widths.
 #[test]
@@ -454,8 +454,8 @@ fn unused_sources_are_freed() {
 #[test]
 fn kept_sources_stay_within_the_cap() {
     // more turned images than the cap holds: the first ones are kept, the
-    // others drawn as before, frame after frame (no thrashing), every
-    // pixel as without the cache
+    // others drawn without the cache, frame after frame (no thrashing),
+    // every pixel as without the cache
     let _lock = crate::core::test_lock::lock();
     let (w, h) = (1280, 720);
     let logo = image(9, 400, 300, false, &sprite(400, 300));

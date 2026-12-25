@@ -1,5 +1,5 @@
 //! Port of `es-core/src/Scripting.{h,cpp}`: user scripts run on events,
-//! with Batocera's event scripts (features X1-X4).
+//! with Batocera's event scripts.
 //!
 //! For an event `name`, every executable file of the `name/` folder of each
 //! script folder is run through the shell with the non-empty leading

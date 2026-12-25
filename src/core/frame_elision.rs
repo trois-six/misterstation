@@ -6,8 +6,8 @@
 //! one, only to find nothing to draw: 0.2-1.2 ms per frame on the
 //! DE10-Nano at 60 frames per second. [`window::update`] still runs on
 //! every frame, so timers, the screensaver countdown and animations
-//! advance exactly as before; only the drawing of a frame that would show
-//! the same pixels is skipped.
+//! advance exactly as without it; only the drawing of a frame that would
+//! show the same pixels is skipped.
 //!
 //! A frame is rendered when any of these holds:
 //!

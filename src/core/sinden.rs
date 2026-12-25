@@ -26,36 +26,34 @@
 //!
 //! # Joystick mode only
 //!
-//! MiSTerStation supports the joystick mode only (the owner's decision of
-//! 2026-11-26): the driver is started with `--set Joystick=1`, which
-//! forces it for both players over the user's file (and makes the driver
-//! refuse a `set_config` of `Joystick` or `JoystickP2`). Main_MiSTer's
-//! input maps for a Sinden (`mister::light_gun`), `MrLightgun`'s MiSTer
-//! guide and the gun manager's button roles assume it. The buttons keep
-//! Sinden's default `JoystickModeButton*` table: MiSTerStation never
-//! writes a `Button*` or `JoystickModeButton*` key (a layout is set in
-//! MiSTerStation's own mapping). A system's service (a desktop) keeps its
-//! own configuration: a gun it reports in another mode is logged. A
-//! Batocera installation never starts this driver (its own Sinden service
-//! drives the gun).
+//! MiSTerStation supports the joystick mode only: the driver is started
+//! with `--set Joystick=1`, which forces it for both players over the
+//! user's file (and makes the driver refuse a `set_config` of `Joystick` or
+//! `JoystickP2`). Main_MiSTer's input maps for a Sinden
+//! (`mister::light_gun`), `MrLightgun`'s MiSTer guide and the gun manager's
+//! button roles assume it. The buttons keep Sinden's default
+//! `JoystickModeButton*` table: MiSTerStation never writes a `Button*` or
+//! `JoystickModeButton*` key (a layout is set in MiSTerStation's own
+//! mapping). A system's service (a desktop) keeps its own configuration: a
+//! gun it reports in another mode is logged. A Batocera installation never
+//! starts this driver (its own Sinden service drives the gun).
 //!
 //! # Without the driver (air-gapped installations)
 //!
 //! The driver's program is not part of the release: it is downloaded, and
-//! an air-gapped MiSTer may never get it. The owner's decision of
-//! 2026-11-27: **no internet means no driver, so no Sinden support**: when
-//! the driver cannot run, a plugged Sinden is disabled, and that is all.
-//! MiSTerStation behaves as with no Sinden plugged (the gun manager lists
-//! no such gun, so no border, crosshair, navigation or prompt; a game
-//! launches as one without a Sinden). [`serves`] is the one source of
-//! truth: true while the driver runs (or starts) for the gun. Before
-//! disabling, a MiSTer tries to get the program once per plug (what
-//! [`set_provision`] set: one background job, never the UI thread). One
-//! warning per plug says why (`program not found at <path>`, `gave up
-//! after N failures`, a gun's driver stopped), no popup, no timer: the
-//! program is looked for once per gun plug (the scan), a driver given up
-//! stays so until the Sinden is plugged again or the program installed
-//! ([`restart`]).
+//! an air-gapped MiSTer may never get it. **No internet means no driver, so
+//! no Sinden support**: when the driver cannot run, a plugged Sinden is
+//! disabled, and that is all. MiSTerStation behaves as with no Sinden
+//! plugged (the gun manager lists no such gun, so no border, crosshair,
+//! navigation or prompt; a game launches as one without a Sinden).
+//! [`serves`] is the one source of truth: true while the driver runs (or
+//! starts) for the gun. Before disabling, a MiSTer tries to get the program
+//! once per plug (what [`set_provision`] set: one background job, never the
+//! UI thread). One warning per plug says why (`program not found at
+//! <path>`, `gave up after N failures`, a gun's driver stopped), no popup,
+//! no timer: the program is looked for once per gun plug (the scan), a
+//! driver given up stays so until the Sinden is plugged again or the
+//! program installed ([`restart`]).
 //!
 //! The driver needs nothing from the kernel but usbfs: since its 0.4.0 it
 //! captures the gun's camera itself (`/dev/bus/usb/BBB/DDD`, no V4L2, no
@@ -120,8 +118,8 @@ impl Supervisor {
     }
 }
 
-/// What was done to make the Sinden servable (the owner's decision of
-/// 2026-11-27: a MiSTer fetches a missing driver once per plug).
+/// What was done to make the Sinden servable (a MiSTer fetches a missing
+/// driver once per plug).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Provided {
     /// The driver's program was downloaded.
@@ -542,9 +540,8 @@ fn is_executable(path: &Path) -> bool {
 }
 
 /// The `--set` arguments: the joystick mode, for both players, over the
-/// user's file (the only mode MiSTerStation supports: the owner's
-/// decision of 2026-11-26; the driver refuses a `set_config` of
-/// `Joystick` or `JoystickP2` then).
+/// user's file (the only mode MiSTerStation supports; the driver refuses a
+/// `set_config` of `Joystick` or `JoystickP2` then).
 #[must_use]
 pub fn forced_keys() -> Vec<(String, String)> {
     vec![("Joystick".to_owned(), "1".to_owned())]

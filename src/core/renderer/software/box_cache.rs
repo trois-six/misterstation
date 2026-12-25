@@ -26,7 +26,7 @@
 //! them for the runs of a pixel row whose texels they cover (a row at the
 //! weight 128 whose pair of texel rows has the parity, a run of pairs of
 //! the parity inside the kept window) and filters the rest from the
-//! texels as before, then tints and blends the row as before: the same
+//! texels, then tints and blends the row as without the cache: the same
 //! pixels bit for bit, wherever the image is drawn, clipped or cut by a
 //! band or a dirty rectangle.
 //!
@@ -38,8 +38,8 @@
 //! (on the main thread, before the bands: the bands and the helper thread
 //! only read them, without a lock), and read by that frame and the next
 //! ones. An image that moves or changes samples another window, a texture
-//! updated has another version: nothing kept, drawn as before. One window
-//! per texture (the first quad's, when one texture is drawn twice).
+//! updated has another version: nothing kept, drawn from the texels. One
+//! window per texture (the first quad's, when one texture is drawn twice).
 //!
 //! **Bounded and free when unused.** At most [`CAP_BYTES`] of averages
 //! and [`MAX_KEPT`] textures, a fixed cap (not counted under `MaxVRAM`:
@@ -336,7 +336,7 @@ pub(super) struct BoxCache {
     /// frame before's.
     seen: Seen,
     seen_before: Seen,
-    /// Tests: averages computed; every image drawn as before.
+    /// Tests: averages computed; every image drawn from the texels.
     #[cfg(test)]
     fills: u64,
     /// Tests: the pixel rows read from averages since freed.
@@ -527,7 +527,7 @@ impl BoxCache {
         )
     }
 
-    /// Tests: every image drawn as before.
+    /// Tests: every image drawn from the texels.
     #[cfg(test)]
     pub(super) fn switch_off(&mut self) {
         self.off = true;

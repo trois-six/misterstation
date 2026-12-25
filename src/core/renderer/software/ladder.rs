@@ -45,7 +45,7 @@
 //!   frame's time is not a measure: the program waited for the key that
 //!   started it), the 960x540 frames before any motion was measured, and
 //!   whenever the surface measures nothing (no pacing: the frames are
-//!   drawn as before).
+//!   drawn the usual way).
 //!
 //! Still frames, and the frame that ends a motion, are always exact.
 //!
@@ -106,8 +106,8 @@ impl Rung {
 const COST: [u32; 5] = [100, 70, 40, 25, 20];
 
 /// The part of a frame's time that does not scale with its pixels: ES's
-/// update, the display list, its comparison, the table (the study's 3.5
-/// ms per-frame constant, estimated).
+/// update, the display list, its comparison, the table (3.5 ms per frame,
+/// estimated).
 const FIXED: Duration = Duration::from_micros(3_500);
 
 /// Frames in a row over the budget that step down.

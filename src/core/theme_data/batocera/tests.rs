@@ -242,14 +242,13 @@ fn auto_dialect_detection() {
 }
 
 /// A theme laid out like a Batocera theme whose Batocera parts ES only
-/// ignores (synthetic: the constructs of the NeoGeo theme the owner runs
-/// on his MiSTer, whose license forbids sharing it): system folders whose
-/// `theme.xml` (format version 4) includes a common file of format
-/// version 7, which includes a file theming the `menu` view, and
-/// `$system` theme music in the system view. (NeoGeo's system files also
-/// give their `video` extras a `path`, a property ES rejects, which `auto`
-/// already detects everywhere: left out here, so that only constructs ES
-/// ignores remain.)
+/// ignores (synthetic: the constructs of the NeoGeo theme, whose license
+/// forbids sharing it): system folders whose `theme.xml` (format version 4)
+/// includes a common file of format version 7, which includes a file
+/// theming the `menu` view, and `$system` theme music in the system view.
+/// (NeoGeo's system files also give their `video` extras a `path`, a
+/// property ES rejects, which `auto` already detects everywhere: left out
+/// here, so that only constructs ES ignores remain.)
 fn neogeo_like(dir: &Dir) -> String {
     dir.write(
         "neo.xml",

@@ -1,6 +1,6 @@
-//! Batocera's `TextToSpeech` (feature T1 of the Batocera inventory): the
-//! screen reader. Not part of RetroPie ES; re-implemented from Batocera's
-//! behavior (`es-core/src/TextToSpeech.{h,cpp}` and its call sites).
+//! Batocera's `TextToSpeech`: the screen reader. Not part of RetroPie ES;
+//! re-implemented from Batocera's behavior
+//! (`es-core/src/TextToSpeech.{h,cpp}` and its call sites).
 //!
 //! # What is spoken, and when
 //!

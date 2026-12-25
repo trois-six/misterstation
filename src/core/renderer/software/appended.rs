@@ -17,7 +17,7 @@
 //! commands over those pixels, without clearing them, gives the new
 //! list's pixels there. So each dirty rectangle is split ([`split`]) into
 //! the parts no old command past the prefix touches, drawn that way
-//! ([`Base::Over`]), and the rest, replayed as before (and planned with
+//! ([`Base::Over`]), and the rest, replayed as usual (and planned with
 //! the layer cache). The condition is checked per part: where the old
 //! help bar was, or a closing menu, the rectangle is replayed.
 //!

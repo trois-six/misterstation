@@ -273,7 +273,7 @@ impl Sound {
     }
 }
 
-/// Batocera's `Mix_LoadWAV` (AU9): ES's `SDL_LoadWAV` for WAV files, and
+/// Batocera's `Mix_LoadWAV`: ES's `SDL_LoadWAV` for WAV files, and
 /// the music decoders for Ogg Vorbis, MP3 and FLAC sounds, decoded once
 /// and whole (their samples then go through SDL's converter like a WAV's).
 /// A `.wav` path is read by ES's loader directly; other paths are
@@ -402,7 +402,7 @@ mod tests {
         std::fs::write(&path, b"nothing to hear").unwrap();
         assert!(Sound::new(path.to_str().unwrap()).get_data().is_none());
 
-        // Batocera (AU9): Ogg Vorbis, MP3 and FLAC sounds
+        // Batocera: Ogg Vorbis, MP3 and FLAC sounds
         #[cfg(feature = "music")]
         for name in ["tone.ogg", "tone.mp3", "tone.flac", "mono22.mp3"] {
             let path = format!("{}/tests/fixtures/audio/{name}", env!("CARGO_MANIFEST_DIR"));

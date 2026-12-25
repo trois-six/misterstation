@@ -1,5 +1,5 @@
-//! Batocera's mouse and touch input (I8), re-implemented from its
-//! behavior: the mouse half of `Window` (`hitTest`, `processMouseMove`,
+//! Batocera's mouse and touch input, re-implemented from its behavior: the
+//! mouse half of `Window` (`hitTest`, `processMouseMove`,
 //! `processMouseButton`, `processMouseWheel`, the mouse capture, the
 //! pointer hidden 5 s after the last move) and `GuiComponent`'s defaults
 //! (`hitTest`, `onMouseClick` running the theme's `onclick` action,
@@ -311,7 +311,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 }
 
 thread_local! {
-    /// Batocera's `Settings::DebugMouse` (I15, Ctrl-M with `--debug`): a
+    /// Batocera's `Settings::DebugMouse` (Ctrl-M with `--debug`): a
     /// runtime flag, never saved.
     static DEBUG_MOUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -337,13 +337,12 @@ thread_local! {
 /// Whether the button event being dispatched is a light gun's trigger and a
 /// GUI is stacked over the views (a menu, an option list, a message box).
 ///
-/// Owner's decision (2026-11-27), a documented deviation from Batocera:
-/// in a menu a gun's shot that hits no element confirms the selected row,
-/// as the accept button does. Batocera's gun clicks where it aims like a
-/// mouse: a menu's background, title and empty list space take the click
-/// without confirming, and a click outside the frame closes the menu. A
-/// real mouse, the views and the off-screen trigger (button 3) keep
-/// Batocera's behavior.
+/// Deviation from Batocera: in a menu a gun's shot that hits no element
+/// confirms the selected row, as the accept button does. Batocera's gun
+/// clicks where it aims like a mouse: a menu's background, title and empty
+/// list space take the click without confirming, and a click outside the
+/// frame closes the menu. A real mouse, the views and the off-screen
+/// trigger (button 3) keep Batocera's behavior.
 pub fn gun_menu_shot() -> bool {
     GUN_MENU_SHOT.with(std::cell::Cell::get)
 }
@@ -411,9 +410,8 @@ pub fn has_mouse_capture(id: ComponentId) -> bool {
 /// `Window::removeGui`'s `if (mMouseCapture == gui) mMouseCapture =
 /// nullptr`.
 ///
-/// Batocera bug fixed (review W2-10): a capture held by a component of
-/// the removed GUI (a list in a menu) was kept on a deleted component;
-/// it ends with its GUI.
+/// Batocera bug fixed: a capture held by a component of the removed GUI (a
+/// list in a menu) was kept on a deleted component; it ends with its GUI.
 pub fn on_gui_removed(id: ComponentId) {
     with(|s| {
         if s.capture

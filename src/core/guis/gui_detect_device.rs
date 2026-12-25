@@ -137,7 +137,7 @@ impl GuiDetectDevice {
         let msg2str = if first_run {
             tr("PRESS F4 TO QUIT AT ANY TIME.")
         } else {
-            // Batocera (I10): a hotkey cancels too
+            // Batocera: a hotkey cancels too
             tr("PRESS ESC OR A HOTKEY TO CANCEL.")
         };
         let msg2 = gui_component::make(TextComponent::with_text(
@@ -293,7 +293,7 @@ impl GuiComponent for GuiDetectDevice {
             return true;
         }
 
-        // Batocera (I10): outside the first run, a joystick's hotkey cancels
+        // Batocera: outside the first run, a joystick's hotkey cancels
         // too (Batocera's operator precedence also let it cancel the first
         // run, which has nothing to go back to: not kept)
         let escape = input.device == DEVICE_KEYBOARD
@@ -585,7 +585,7 @@ mod tests {
         }
         assert_eq!(window::get_gui_stack_size(), 1);
 
-        // the pad is held and detected as before, a gun button pressed
+        // the pad is held and detected as usual, a gun button pressed
         // meanwhile neither takes over nor cancels the hold
         let pad0 = input_manager::get_input_config_by_device(0).unwrap();
         window::input(&pad0, button(0, 3, 1));

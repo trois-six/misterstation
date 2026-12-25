@@ -27,8 +27,7 @@ impl Pace for Pacer {
     }
 }
 
-/// The previous rule (tried on the board), the reference the new one is
-/// compared with.
+/// A simpler rule, the reference the pacer is compared with.
 struct Legacy {
     n: u32,
     needs: [u32; 8],
@@ -221,7 +220,7 @@ fn artflix(rng: &mut Rng, dt: Duration) -> Duration {
     rng.ms(12.0, 17.0) + ms(3.0 * extra)
 }
 
-/// The same trace replayed against the pacer and the previous rule.
+/// The same trace replayed against the pacer and the simpler rule.
 fn both(mut trace: impl FnMut(&mut dyn FnMut(Step))) -> (Rate, Rate, Vec<u32>, Vec<u32>) {
     fn replay<P: Pace + Default>(trace: &mut impl FnMut(&mut dyn FnMut(Step))) -> (Rate, Vec<u32>) {
         let mut sim = Sim::<P>::new(PERIOD);
@@ -343,7 +342,7 @@ fn the_pace_follows_sustained_changes_quickly() {
 }
 
 /// A heavy tail does not hold the pace: frames that mostly fit in three
-/// refreshes, a few in four, come back to three (the previous rule needed
+/// refreshes, a few in four, come back to three (the simpler rule needs
 /// eight frames in a row with a 10 % margin).
 #[test]
 fn a_heavy_tail_does_not_hold_the_pace() {
@@ -402,7 +401,7 @@ fn idle_and_slow_frames_are_published_at_once() {
 /// the frame comes within the refreshes paced. Counting their few
 /// milliseconds each made 8-ms steps look like two refreshes' work, and
 /// the pace went up. A frame further from the last one (a list's step
-/// after a pause) is not paced, as before.
+/// after a pause) is not paced.
 #[test]
 fn frames_after_waits_for_a_refresh_are_timed_from_the_wait() {
     let frame = |t: Duration| u32::try_from(t.as_nanos() / PERIOD.as_nanos()).unwrap();
@@ -424,12 +423,12 @@ fn frames_after_waits_for_a_refresh_are_timed_from_the_wait() {
         p.published(frame(t), t);
     }
     assert_eq!(p.refreshes(), 1);
-    // a frame without such a wait is timed from the last table, as before
+    // a frame without such a wait is timed from the last table
     t += ms(20.0);
     let _ = p.plan(frame(t), t, Duration::ZERO);
     assert_eq!(p.take_measured().map(|(busy, _)| busy), Some(ms(20.0)));
     p.published(frame(t), t);
-    // six refreshes after the last frame: not paced, as before
+    // six refreshes after the last frame: not paced
     let last = t;
     for _ in 0..6 {
         t += ms(3.0);
@@ -552,7 +551,7 @@ fn trace_menu_animation_after_a_slow_frame_runs_at_sixty() {
 }
 
 /// An Artflix-like perpetual animation (12 to 17 ms a frame, more when
-/// paced): the previous rule locked it on two refreshes (or more) for
+/// paced): the simpler rule locks it on two refreshes (or more) for
 /// good; the pacer stays at, or comes back to, one refresh (60 fps), also
 /// after a slower opening burst (24 to 30 ms) raised the pace.
 #[test]
@@ -571,8 +570,8 @@ fn trace_perpetual_animation_is_not_locked_low() {
 }
 
 /// A list scrolling at 4 to 8 ms a frame with one frame in ten at 30 ms
-/// (a cover loaded): the previous rule paced it on two refreshes after two
-/// close slow frames; those are now late frames at 60 fps.
+/// (a cover loaded): the simpler rule paces it on two refreshes after two
+/// close slow frames; with the pacer those are late frames at 60 fps.
 #[test]
 fn trace_list_with_occasional_slow_frames_stays_at_sixty() {
     let (new, old, _, _) = both(|step| {
@@ -619,13 +618,12 @@ fn trace_half_slow_frames_stay_paced() {
 /// a frame (the core's 14 ms draw), and at each step (every 200 ms) two
 /// frames of 20 to 28 ms (the new system's texts and logos), or two or
 /// three, one step in five with a 60 to 90 ms frame instead. Three slow
-/// frames in a row no longer raise the pace, and once raised (the opening
+/// frames in a row do not raise the pace, and once raised (the opening
 /// burst, two steps close together), the step frames, as many a second at
-/// any pace but a larger share of the window at two refreshes, no longer
-/// hold it there (a try of one refresh, sooner than the others): with
-/// three-frame steps, the previous rule's 32.9 fps (e68ffb94, the same
-/// trace) is 42.8 (34.8 with the longer run alone); with two-frame steps,
-/// 54.8 and 55.5.
+/// any pace but a larger share of the window at two refreshes, do not hold
+/// it there (a try of one refresh, sooner than the others): 42.8 fps with
+/// three-frame steps (32.9 without this rule, 34.8 with the longer run
+/// alone), 54.8 and 55.5 with two-frame steps.
 #[test]
 fn trace_carbon_batocera_carousel_comes_back_to_one_refresh() {
     for threes in [false, true] {

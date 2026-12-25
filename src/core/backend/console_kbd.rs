@@ -26,7 +26,7 @@
 //! * on MiSTer the screen owner mutes the VT it draws over for as long as
 //!   it holds it (F12, a core or a command give it back), the panic hook
 //!   gives it back, and a marker file serves the next start after a
-//!   `SIGKILL` ([`recover`]): the owner's decision of 2026-11-21.
+//!   `SIGKILL` ([`recover`]).
 
 use std::ffi::CStr;
 use std::fs;

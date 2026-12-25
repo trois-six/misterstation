@@ -1919,10 +1919,9 @@ pub(crate) mod tests {
     }
 
     /// Frame elision: a paused video asks for no frame, and a start delay
-    /// only for the frames its snapshot changes in and the one ending it
-    /// (they used to ask for every frame). Returns the frames asked for
-    /// from 10,000 ms, 16 ms apart, rendering those only, until the video
-    /// starts, and the ticks it started at.
+    /// only for the frames its snapshot changes in and the one ending it.
+    /// Returns the frames asked for from 10,000 ms, 16 ms apart, rendering
+    /// those only, until the video starts, and the ticks it started at.
     fn delay_frames(c: &mut VideoComponent) -> (u32, u32) {
         use crate::core::frame_elision::{clear_request, is_requested};
         let mut frames = 0;
@@ -1969,7 +1968,8 @@ pub(crate) mod tests {
 
         // ES's delay of 1 s: the snapshot's fade-in (13 frames of 16 ms
         // over 200 ms), its fade-out over the last 200 ms (13), and the
-        // frame that starts the video, exactly when it used to start
+        // frame that starts the video, exactly when it starts without the
+        // elision
         c.set_start_delay(1000);
         set_test_ticks(Some(10_000));
         c.on_show();

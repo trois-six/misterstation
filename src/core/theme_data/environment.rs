@@ -23,11 +23,10 @@ pub enum DialectSetting {
     /// keeps ES's parse.
     #[default]
     Auto,
-    /// `auto` in MiSTer mode (owner's decision of 2026-11-14): also
-    /// `batocera` for a Batocera-only construct ES silently ignores
-    /// (Batocera-only views, features, root elements, variables, `$system`
-    /// paths...), so a "dual" theme written for Batocera behaves as on
-    /// Batocera. See [`on_mister`](Self::on_mister).
+    /// `auto` in MiSTer mode: also `batocera` for a Batocera-only construct
+    /// ES silently ignores (Batocera-only views, features, root elements,
+    /// variables, `$system` paths...), so a "dual" theme written for
+    /// Batocera behaves as on Batocera. See [`on_mister`](Self::on_mister).
     AutoAny,
     /// Every theme is parsed by the strict ES parser.
     RetroPie,
@@ -49,9 +48,9 @@ impl DialectSetting {
 
     /// The dialect on the installation: on a Batocera installation `auto`
     /// is `batocera`, every theme being parsed by Batocera's rules as
-    /// Batocera's ES does (owner's decision: Batocera's behavior there with
-    /// every theme, a RetroPie theme's `menu` view styling the menus);
-    /// elsewhere `auto` keeps ES's parse for every theme ES loads.
+    /// Batocera's ES does (Batocera's behavior there with every theme, a
+    /// RetroPie theme's `menu` view styling the menus); elsewhere `auto`
+    /// keeps ES's parse for every theme ES loads.
     pub fn on_installation(self, batocera_installation: bool) -> Self {
         if self == Self::Auto && batocera_installation {
             Self::Batocera
@@ -62,11 +61,11 @@ impl DialectSetting {
 
     /// The dialect in MiSTer mode (the MiSTer FPGA frontend): `auto`
     /// classifies a theme as a Batocera theme on any Batocera-only
-    /// construct, the ones ES ignores included (owner's decision of
-    /// 2026-11-14: MiSTer users install Batocera themes, and a Batocera
-    /// theme whose Batocera parts ES merely ignores must behave as on
-    /// Batocera, its `$system` sounds, menu and views included). Elsewhere
-    /// (ES replacement) `auto` keeps ES's parse for every theme ES loads.
+    /// construct, the ones ES ignores included (MiSTer users install
+    /// Batocera themes, and a Batocera theme whose Batocera parts ES merely
+    /// ignores must behave as on Batocera, its `$system` sounds, menu and
+    /// views included). Elsewhere (ES replacement) `auto` keeps ES's parse
+    /// for every theme ES loads.
     pub fn on_mister(self, mister: bool) -> Self {
         if self == Self::Auto && mister {
             Self::AutoAny
@@ -285,7 +284,7 @@ impl ThemeEnvironment {
         }
     }
 
-    /// `_()`: the UI catalog (feature T2) unless a translator is set.
+    /// `_()`: the UI catalog unless a translator is set.
     pub fn tr(&self, text: &str) -> String {
         match &self.translate {
             Some(t) => t(text),

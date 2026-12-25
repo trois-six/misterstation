@@ -1,5 +1,5 @@
-//! SubRip subtitles drawn by the FFmpeg player (new code), where libVLC
-//! draws them itself:
+//! SubRip subtitles drawn by the FFmpeg player (no ES equivalent), where
+//! libVLC draws them itself:
 //!
 //! * the screensaver's: ES hands the file `writeSubtitle` writes to
 //!   libVLC (`--sub-file`);

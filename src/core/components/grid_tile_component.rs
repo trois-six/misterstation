@@ -1142,8 +1142,8 @@ mod tests {
         assert_eq!(t.label().unwrap().get_size().x, 384.0);
         // Batocera bug fixed: without `singleLineScroll` the selected label
         // does not scroll (Batocera's `autoScroll` is left uninitialized:
-        // carbon's selected label scrolled on one line on a cabinet), it
-        // wraps like the others
+        // carbon's selected label may scroll on one line), it wraps like
+        // the others
         assert_eq!(
             t.label().unwrap().auto_scroll(),
             crate::core::components::text_component::AutoScroll::None

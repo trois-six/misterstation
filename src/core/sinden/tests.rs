@@ -490,7 +490,7 @@ fn the_driver_s_log_reaches_misterstation_s() {
 }
 
 // ---------------------------------------------------------------------------
-// A Sinden without its driver: disabled (the owner's decision of 2026-11-27)
+// A Sinden without its driver: disabled
 // ---------------------------------------------------------------------------
 
 /// Runs what other threads posted to the UI thread (the gun manager's

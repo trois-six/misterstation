@@ -1,4 +1,4 @@
-//! Right-to-left text (Batocera's `Font::processRTLText`, feature T3).
+//! Right-to-left text (Batocera's `Font::processRTLText`).
 //!
 //! With an Arabic or Hebrew UI language, each line of a text is shaped
 //! (Arabic letters take their isolated, initial, medial or final

@@ -259,7 +259,7 @@ impl GuiComponent for ButtonComponent {
         self.base.input_children(config, input)
     }
 
-    /// Batocera's `onMouseClick` (I8): pressed and released over it, the
+    /// Batocera's `onMouseClick`: pressed and released over it, the
     /// button is pushed.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         if button != 1 {
@@ -287,7 +287,7 @@ impl GuiComponent for ButtonComponent {
         self.r#box.render(&trans);
 
         let size = self.base.size();
-        // Batocera (I8): the button under the mouse is lighter, darker
+        // Batocera: the button under the mouse is lighter, darker
         // while pressed
         if self.base.mouse_over {
             let color = if self.base.mouse_pressed {
@@ -334,7 +334,7 @@ impl GuiComponent for ButtonComponent {
     }
 
     fn on_focus_gained(&mut self) {
-        // Batocera (T1): a button getting the focus is said, appended
+        // Batocera: a button getting the focus is said, appended
         if !self.focused && crate::core::text_to_speech::is_enabled() {
             crate::core::text_to_speech::say(&self.text, true);
         }

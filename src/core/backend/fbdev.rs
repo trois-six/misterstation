@@ -790,9 +790,8 @@ pub(crate) enum NextPage {
     /// Into `page`, which the core no longer reads (`waited`: for a blank
     /// first); the core shows it from the next table on.
     Flip { page: usize, waited: bool },
-    /// Into page 0 as with one page (the vertical blank waited for as
-    /// before): Main does not show the framebuffer, or the core applies no
-    /// table.
+    /// Into page 0 as with one page (the vertical blank waited for): Main
+    /// does not show the framebuffer, or the core applies no table.
     Single,
 }
 
@@ -1744,7 +1743,7 @@ mod device {
                 geometry.screen_height,
                 Box::new(surface),
             )),
-            // Batocera (I8): the mice and touch screens move a pointer in
+            // Batocera: the mice and touch screens move a pointer in
             // the window
             events: Box::new(EvdevEventSource::new(EvdevOptions {
                 pointer_area: Some((geometry.window_width, geometry.window_height)),

@@ -232,7 +232,8 @@ fn the_rule_starts_on_the_second_large_frame_and_stops_after_calm_ones() {
     for _ in 0..10 {
         assert_eq!(m.plan(20, screen, true, false), Plan::Full);
     }
-    // the first large frame is drawn as before; the second is half-size
+    // the first large frame is drawn at the full size; the second is
+    // half-size
     assert_eq!(m.plan(60, screen, true, false), Plan::Full);
     assert_eq!(m.plan(100, screen, true, false), Plan::Half);
     // a quarter of the screen keeps it (hysteresis)...
@@ -292,7 +293,7 @@ fn the_pause_between_two_steps_of_a_held_direction_keeps_the_motion() {
         }
     }
     // the steps' own frames still count: steps that move less than a
-    // quarter of the screen end it as before
+    // quarter of the screen end it as usual
     for _ in 1..CALM {
         assert_eq!(m.plan(10, screen, true, false), Plan::Half);
         assert_eq!(m.plan(0, screen, true, true), Plan::Half);
@@ -773,13 +774,12 @@ fn a_full_screen_animation_stays_half_size_while_it_runs() {
     }
 }
 
-/// The review's F1: with the power saver's `instant` mode, a storyboard
-/// holding the power saver while it runs and releasing it with the frame
-/// of its final state (drawn at half the size: the motion is active),
-/// the main loop would then wait for input until the screensaver is due,
-/// leaving the half-size frame on a still screen. The motion asks for its
-/// next frames: the calm frames come, then the 1080p repaint, and only
-/// then does the loop wait.
+/// With the power saver's `instant` mode, a storyboard holding the power
+/// saver while it runs and releasing it with the frame of its final state
+/// (drawn at half the size: the motion is active), the main loop would then
+/// wait for input until the screensaver is due, leaving the half-size frame
+/// on a still screen. The motion asks for its next frames: the calm frames
+/// come, then the 1080p repaint, and only then does the loop wait.
 #[test]
 fn a_motion_ending_in_the_power_saver_s_standby_still_gets_its_1080p_frame() {
     use crate::app::es_main::{MainLoopHooks, main_loop};
@@ -899,8 +899,8 @@ fn a_motion_ending_in_the_power_saver_s_standby_still_gets_its_1080p_frame() {
     );
 }
 
-/// The review's F3: the halved list of a long list (above the lists' kept
-/// capacity) is not reallocated from a half-size frame to the next.
+/// The halved list of a long list (above the lists' kept capacity) is not
+/// reallocated from a half-size frame to the next.
 #[test]
 fn the_halved_list_is_not_reallocated_per_frame() {
     let screen = Screen::new(true, true);
@@ -970,8 +970,7 @@ fn opaque_texture(seed: u32) -> TextureRef {
 /// copy of its texture (its mip level 1, built by the motion's second
 /// half-size frame, then read: a long motion, the test having no clock),
 /// with the nearest texel; the copy goes with the motion, and the frame
-/// that ends it is exact. (Before, the review's F4: no level built, the
-/// bilinear filter on the base level.)
+/// that ends it is exact.
 #[test]
 #[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 fn half_size_frames_sample_a_half_size_copy_for_the_motion() {
@@ -1321,13 +1320,13 @@ fn whole_half_frame(list: &DisplayList) -> Vec<u32> {
     half
 }
 
-/// The review's F7, against references of their own (not `halve`): a
-/// list with nearest textures (scaled and at their size), gradients, a
-/// rotated textured quad, solid triangles and translucent fills on even
-/// coordinates, drawn at half the size, is the list built by hand at half
-/// the size (each coordinate halved) drawn by a 960x540 backend; and
-/// where the images are drawn at their size on whole pixels, each
-/// half-size pixel is the 1080p frame's pixel (2x + 1, 2y + 1).
+/// Against references of their own (not `halve`): a list with nearest
+/// textures (scaled and at their size), gradients, a rotated textured quad,
+/// solid triangles and translucent fills on even coordinates, drawn at half
+/// the size, is the list built by hand at half the size (each coordinate
+/// halved) drawn by a 960x540 backend; and where the images are drawn at
+/// their size on whole pixels, each half-size pixel is the 1080p frame's
+/// pixel (2x + 1, 2y + 1).
 #[test]
 fn half_frames_match_a_list_halved_by_hand() {
     let mut x = 0x00C0_FFEEu32;
@@ -1482,9 +1481,9 @@ fn even(n: u32, m: u32) -> f32 {
     (2 * (n % m)) as f32
 }
 
-/// The review's F7: the video key's alpha in a half-size frame is the
-/// 1080p frame's at (2x + 1, 2y + 1), with the key and translucent layers
-/// over it on even coordinates.
+/// The video key's alpha in a half-size frame is the 1080p frame's at (2x +
+/// 1, 2y + 1), with the key and translucent layers over it on even
+/// coordinates.
 #[test]
 fn the_half_size_video_key_is_the_full_frame_s_at_the_sample_points() {
     let mut x = 0xBEEFu32;
@@ -1526,9 +1525,9 @@ fn the_half_size_video_key_is_the_full_frame_s_at_the_sample_points() {
     }
 }
 
-/// The review's F7: a half-size frame changing two areas far apart is
-/// repainted and presented as both (the surface copies only the
-/// rectangles it is given, as the framebuffer does).
+/// A half-size frame changing two areas far apart is repainted and
+/// presented as both (the surface copies only the rectangles it is given,
+/// as the framebuffer does).
 #[test]
 fn half_frames_present_every_changed_area() {
     let screen = Screen::new(true, true);
@@ -2456,7 +2455,7 @@ fn half_size_frames_leave_the_border_to_the_surface() {
     }
 }
 
-/// Batocera's UI shrunk inside the border (I13, the renderer's screen
+/// Batocera's UI shrunk inside the border (the renderer's screen
 /// margin): the slide is recorded inside the margin, the border around it
 /// on the whole screen. Nothing of the UI lies on the border; the
 /// half-size frame shown is the shrunk UI halved (the border left to the
@@ -2575,7 +2574,7 @@ fn full_size_frames_keep_the_border_and_a_changed_border_repaints() {
 }
 
 /// A surface that cannot show the border (or a border with an odd inside,
-/// or one that is not a frame) gets the whole screen halved, as before.
+/// or one that is not a frame) gets the whole screen halved.
 #[test]
 #[allow(clippy::cast_precision_loss)]
 fn without_a_surface_for_the_border_the_whole_screen_is_halved() {
@@ -3747,8 +3746,7 @@ fn bench_page_carbon_slide() {
 /// the half-size frames of the same slide without a margin or a border
 /// (halved both ways, or along the motion's axis), the surface told to
 /// scale them into the margin's inside with the border around it; the
-/// full-size frame that ends the motion is the frame inside the margin,
-/// as before.
+/// full-size frame that ends the motion is the frame inside the margin.
 #[test]
 #[allow(clippy::cast_precision_loss)]
 fn half_size_frames_inside_a_margin_are_the_frames_without_one() {
@@ -3808,7 +3806,7 @@ fn half_size_frames_inside_a_margin_are_the_frames_without_one() {
 
 /// Without a surface that shows the border, or with a margin that is not
 /// the border's inside, the half-size frames are drawn from the frame's
-/// list as before (the layout ignored).
+/// list (the layout ignored).
 #[test]
 #[allow(clippy::cast_precision_loss)]
 fn a_layout_the_surface_cannot_show_is_left_aside() {

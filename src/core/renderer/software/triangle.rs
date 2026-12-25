@@ -1151,7 +1151,7 @@ impl RowBounds {
     /// crossings ([`Crossing`]) where they are well conditioned: MiSTer's
     /// rasterizer's rows ([`raster_rows`]), which test the fewer pixels.
     /// (The CPU's `draw` keeps the padded bounds: with these its turned
-    /// images' bench took 20 % more instructions.)
+    /// images' bench takes 20 % more instructions.)
     #[inline]
     #[allow(
         clippy::cast_possible_truncation,

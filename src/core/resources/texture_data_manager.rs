@@ -409,7 +409,7 @@ impl Textures {
 /// ES bug fixed: the product wraps on 32-bit targets (the DE10-Nano) from
 /// 4096 MiB (`--max-vram 4096` gave 0 bytes: every texture evicted at
 /// once, 4100 gave 4 MiB); it saturates at the address space's size. A
-/// negative value is 0, as before.
+/// negative value is 0.
 pub(crate) fn max_vram_bytes(max_vram: i32) -> usize {
     usize::try_from(max_vram)
         .unwrap_or(0)

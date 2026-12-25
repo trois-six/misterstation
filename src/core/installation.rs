@@ -148,7 +148,7 @@ pub fn batocera_launch_command(
     };
     // getting the output when in a pipe is not easy (Batocera's comment):
     // the status goes through file descriptor 3.
-    // Batocera bug fixed (SEC-7): Batocera writes `((((<command>`, which
+    // Batocera bug fixed: Batocera writes `((((<command>`, which
     // bash reads as a possible arithmetic command (`((`), scanning to the
     // matching `)` without knowing comments or quotes: a comment's `))))`
     // made the text arithmetic, where a value's `$( )` ran, and a quote or

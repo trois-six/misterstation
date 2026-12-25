@@ -1593,7 +1593,7 @@ fn an_unknown_pad_takes_main_s_gamecontrollerdb_entry_in_mister_mode() {
     mister_map::set_test_env(None);
 }
 
-// Wave 6 (H): es_input.cfg parsed once ----------------------------------------
+// es_input.cfg parsed once ----------------------------------------
 
 #[test]
 fn es_input_cfg_is_parsed_once_for_every_device() {
@@ -1672,8 +1672,8 @@ fn a_large_es_input_cfg_is_not_kept() {
     let before = input_files::parses();
     init(source);
     assert_eq!(a_button(0), Some(7));
-    // parsed for each lookup, as before: the pad, then the keyboard and
-    // CEC (not in the file) exactly and approximately
+    // parsed for each lookup: the pad, then the keyboard and CEC (not in
+    // the file) exactly and approximately
     assert_eq!(input_files::parses() - before, 5);
     assert_eq!(input_files::kept(), 0);
     drop(deinit());

@@ -12,8 +12,8 @@
 //! the commands they draw until [`super::end_page_group`] form the
 //! frame's **camera group**, and the renderer records each of them twice:
 //!
-//! * in the frame, exactly as before (what ES draws, bit for bit: the
-//!   frame's list does not change);
+//! * in the frame, exactly as without a page (what ES draws, bit for bit:
+//!   the frame's list does not change);
 //! * in **page space**, as the same component would draw it with the
 //!   camera at rest on its screen: the translation of every matrix the
 //!   group sets moves by the camera's position in the page
@@ -32,7 +32,7 @@
 //! scrolling, a storyboard), the group is drawn in software over the page
 //! with the rest of the frame ([`PageFrame::frame_head`] tells which of
 //! the frame's commands the page holds); a frame whose group no longer
-//! starts with the page's commands is drawn in software, as before.
+//! starts with the page's commands is drawn in software.
 //!
 //! **Free when unused**: the views ask [`super::pages_wanted`] (a
 //! thread-local the backend sets, false without a page layer) before

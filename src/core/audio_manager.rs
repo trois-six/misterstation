@@ -694,7 +694,7 @@ pub fn set_music_volume(linear_volume: i32) {
 /// `setVideoPlaying`: a video with sound starts (`true`) or stops
 /// (`false`); the music is lowered meanwhile with `VideoLowersMusic` (and
 /// `VideoAudio`). Batocera keeps this function but no longer calls it;
-/// the port's video components do (features inventory AU5).
+/// the port's video components do.
 pub fn set_video_playing(state: bool) {
     // a video stopped while its thread ends (the music state already
     // destroyed): no music to lower or restore

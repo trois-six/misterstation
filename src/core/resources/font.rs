@@ -106,7 +106,7 @@ pub enum Alignment {
 }
 
 impl Alignment {
-    /// The alignment of a menu label (Batocera, T3): `Left`, `Right` with
+    /// The alignment of a menu label (Batocera): `Left`, `Right` with
     /// a right-to-left UI language.
     #[inline]
     pub fn start() -> Alignment {
@@ -427,11 +427,11 @@ thread_local! {
     static BATOCERA_THEME_FONTS: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Owner's decision (2026-11-15): Batocera-format themes use Batocera's
-/// fallback font chain, RetroPie themes ES's. Called with the UI theme's
-/// format whenever the themes are (re)loaded (the first system's theme,
-/// as the renderers' Batocera mode). On a Batocera installation the chain
-/// is Batocera's with every theme (Batocera's ES knows no other).
+/// Batocera-format themes use Batocera's fallback font chain, RetroPie
+/// themes ES's. Called with the UI theme's format whenever the themes are
+/// (re)loaded (the first system's theme, as the renderers' Batocera mode).
+/// On a Batocera installation the chain is Batocera's with every theme
+/// (Batocera's ES knows no other).
 ///
 /// The fonts got from then on use the new chain; a font already built keeps
 /// its own, glyphs and atlases (fonts are shared per path, size and chain),
@@ -1073,8 +1073,9 @@ impl FontInner {
         // The atlas grew for this glyph: its other glyphs are rendered into
         // it again, now that FreeType's glyph slot no longer holds what is
         // needed of this one (rendering them first, through the same face,
-        // overwrote the slot `g` reads: the bitmap of the last of them was
-        // uploaded in this glyph's place, an "a" drawn as a "7").
+        // would overwrite the slot `g` reads: the bitmap of the last of
+        // them would be uploaded in this glyph's place, an "a" drawn as a
+        // "7").
         if grew {
             let others: Vec<(u32, Glyph)> = self
                 .glyph_map
@@ -1507,7 +1508,7 @@ impl Font {
         line_spacing: f32,
         mark_extra: bool,
     ) -> TextCache {
-        // Batocera (T3): with a right-to-left UI language, each line is
+        // Batocera: with a right-to-left UI language, each line is
         // shaped and put in display order (nothing in other languages)
         let text: &str = &if locale::is_rtl() {
             rtl::visual(text)

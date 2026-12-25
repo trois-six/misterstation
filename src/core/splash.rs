@@ -430,8 +430,8 @@ mod tests {
         let _dir = set_theme_dir(None);
         assert!(!loading_screen_is_themed());
         assert_eq!(custom_splash_screen_image(), DEFAULT_SPLASH_IMAGE);
-        // Batocera shows its splash whatever the theme (the reloads of the
-        // cabinet showed ES's loading screen), with our picture
+        // Batocera shows its splash whatever the theme (at the reloads too,
+        // not ES's loading screen), with our picture
         crate::core::installation::set_batocera_for_test(true);
         assert!(loading_screen_is_themed());
         assert_eq!(custom_splash_screen_image(), DEFAULT_SPLASH_IMAGE);

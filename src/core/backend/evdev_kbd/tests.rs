@@ -139,8 +139,7 @@ const ALL_TABLES: u32 = 256 + 4 * 256;
 
 /// `SDL_EVDEV_kbd_init` and `_quit`: the mode saved, Unicode for the
 /// keymap's reads, the console muted (`K_OFF`), the saved mode back when
-/// the keyboard stops (the owner's decision of 2026-11-21: SDL is the
-/// model).
+/// the keyboard stops (SDL is the model).
 #[test]
 fn the_console_is_muted_after_the_keymap_is_read_in_unicode() {
     let console = FakeConsole::new();

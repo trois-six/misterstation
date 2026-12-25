@@ -404,7 +404,7 @@ fn kept_averages_draw_what_the_box_filter_draws_inside_a_border() {
     );
 }
 
-/// Batocera's UI shrunk inside the border (I13): the images are drawn
+/// Batocera's UI shrunk inside the border: the images are drawn
 /// scaled into the inside, never at the box filter's weight 128, so no
 /// averages are kept (the parity rule is never reached) and the frames are
 /// the box filter's, for borders of odd and even widths, on one thread and
@@ -444,8 +444,8 @@ fn still_images(n: u32) -> (Vec<TextureRef>, DisplayList) {
 }
 
 /// Nothing is kept until an image repeats; at most [`CAP_BYTES`]
-/// (the images past it are drawn as before, frame after frame, without
-/// taking the room of those kept); the averages unused for
+/// (the images past it are drawn from the texels, frame after frame,
+/// without taking the room of those kept); the averages unused for
 /// [`KEEP_FRAMES`] frames are freed.
 #[test]
 fn averages_are_kept_once_repeated_within_the_cap_and_freed() {

@@ -1,8 +1,8 @@
-//! Audio output of the FFmpeg player (new code). libVLC plays a video's
-//! sound on its own output, beside ES's `AudioManager`, and a sound server
-//! (PulseAudio, PipeWire) mixes the two. The FFmpeg player mixes them in
-//! the process, so that both are heard on hardware that takes one stream
-//! only:
+//! Audio output of the FFmpeg player (no ES equivalent). libVLC plays a
+//! video's sound on its own output, beside ES's `AudioManager`, and a sound
+//! server (PulseAudio, PipeWire) mixes the two. The FFmpeg player mixes
+//! them in the process, so that both are heard on hardware that takes one
+//! stream only:
 //!
 //! * with SDL (feature `sdl`): into `AudioManager`'s device
 //!   ([`crate::core::audio_manager::attach_source`]), at its rate (44.1

@@ -104,7 +104,7 @@ pub enum Event {
     /// `SDL_USER_CECBUTTONUP`, see [`Event::CecButtonDown`].
     #[cfg(any(feature = "cec", test))]
     CecButtonUp { code: i32 },
-    /// `SDL_MOUSEMOTION` (Batocera, I8): the pointer's position in window
+    /// `SDL_MOUSEMOTION` (Batocera): the pointer's position in window
     /// pixels; `touch` when SDL made it from a touch screen
     /// (`which == SDL_TOUCH_MOUSEID`).
     MouseMotion { x: i32, y: i32, touch: bool },

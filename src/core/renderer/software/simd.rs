@@ -1337,8 +1337,8 @@ mod tests {
 
     /// A `fill` that panics after pushing windows (caught by an unwind)
     /// does not leave the previous reach: the windows it pushed are not
-    /// read past a row that the previous ones fitted (the review's proof
-    /// of concept: texel 31 of a 16-texel row).
+    /// read past a row that the previous ones fitted (for instance texel 31
+    /// of a 16-texel row).
     #[test]
     #[should_panic(expected = "assertion failed")]
     fn a_fill_that_unwinds_leaves_no_reach() {

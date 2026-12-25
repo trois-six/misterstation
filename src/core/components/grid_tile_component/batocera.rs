@@ -11,11 +11,10 @@
 //! (their `activate` / `deactivate` / `scroll` storyboards follow the
 //! selection). Re-implemented from Batocera's behavior.
 //!
-//! The `gridtile` properties ES has keep ES's rendering (project
-//! decisions C18 to C20: the selected tile's default size and colors, the
-//! colors, padding and corner size scaling, no game name on default
-//! images): they are computed by the ES port and feed Batocera's layout
-//! (the padding pair as a rectangle).
+//! The `gridtile` properties ES has keep ES's rendering (the selected
+//! tile's default size and colors, the colors, padding and corner size
+//! scaling, no game name on default images): they are computed by the ES
+//! port and feed Batocera's layout (the padding pair as a rectangle).
 //!
 //! The grid's `showVideoAtDelay` gives each tile its game's video, played
 //! by the selected tile only after the delay (themed by a `gridtile` or
@@ -176,9 +175,8 @@ impl Default for TextProps {
             font_size: 0.0,
             // Batocera bug fixed: `GridTextProperties` leaves `autoScroll`
             // uninitialized, so a label without `singleLineScroll` scrolls
-            // on one line or wraps depending on memory (on a cabinet,
-            // carbon's selected label scrolled, the others wrapped): it
-            // does not scroll
+            // on one line or wraps depending on memory (carbon's selected
+            // label may scroll while the others wrap): it does not scroll
             auto_scroll: false,
         }
     }
@@ -1655,7 +1653,7 @@ fn apply_label(
 ) {
     let current = label.get_font();
     let font_size = if p.font_size > 0.0 {
-        // ES's font size rule (project decision C2): the screen height
+        // ES's font size rule: the screen height
         ((p.font_size * renderer::get_screen_height() as f32) as i32).max(1)
     } else {
         current

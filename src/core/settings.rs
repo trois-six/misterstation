@@ -97,10 +97,9 @@ pub enum AddedDefault {
     String(&'static str),
 }
 
-/// The keys MiSTerStation adds to ES's (Batocera's features), with
-/// Defaults of ES's own keys follow Batocera's (the owner's decision);
-/// the reference tests switch to ES's values ([`use_es_defaults`]) to
-/// compare the rest of the settings logic with ES.
+/// The defaults of ES's own keys follow Batocera's; the reference tests
+/// switch to ES's values ([`use_es_defaults`]) to compare the rest of the
+/// settings logic with ES.
 static ES_DEFAULTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn batocera_or_es<T>(batocera: T, es: T) -> T {
@@ -180,9 +179,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("DisabledManualScrapers", S("")),
         ("DrawClock", B(true)),
         ("DrawGunCrosshair", B(true)),
-        // MiSTerStation (the owner's decision of 2026-12-18): the engines
-        // left out of manual searches unless chosen (Libretro) that the user
-        // ticked in INCLUDED SCRAPERS (`scraper::in_manual_search`)
+        // MiSTerStation: the engines left out of manual searches unless
+        // chosen (Libretro) that the user ticked in INCLUDED SCRAPERS
+        // (`scraper::in_manual_search`)
         ("EnabledManualScrapers", S("")),
         ("ExitOnRebootRequired", B(false)),
         ("FavoritesFirst", B(false)),
@@ -200,8 +199,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("GameNameDisplay", S("")),
         ("GameOptionsAtNorth", B(false)),
         ("GameTransitionStyle", S("auto")),
-        // the owner's decision (not Batocera's): the light guns navigate
-        // the menus (`gun_manager::MENU_NAVIGATION`)
+        // not Batocera's: the light guns navigate the menus
+        // (`gun_manager::MENU_NAVIGATION`)
         ("GunMenuNavigation", B(true)),
         ("GunMoveTolerence", F(2.5)),
         // Batocera: the button opening the control center with HOTKEY (a
@@ -290,7 +289,6 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("PreloadMedias", B(false)),
         // Degauss: the artwork around the selected game read at rest
         // (`views::artwork_prefetch`); on by default, unlike Degauss's
-        // (owner's decision of 2026-12-24)
         ("PreloadNeighbourArtwork", B(true)),
         ("PreloadUI", B(false)),
         ("PublicWebAccess", B(false)),
@@ -417,10 +415,10 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
 /// keeps its quirk of not applying to strings).
 const ADDED_DONT_SAVE: &[&str] = &["AlternateSplashScreen", "ExitOnRebootRequired"];
 
-/// Keys earlier MiSTerStation versions had and no longer read: an
-/// `es_settings.cfg` holding one still loads (the key goes to the maps like
-/// any unknown key, and nothing reads it), and it is left out of the next
-/// save so it does not linger in the file.
+/// Keys MiSTerStation does not read any more: an `es_settings.cfg` holding
+/// one still loads (the key goes to the maps like any unknown key, and
+/// nothing reads it), and it is left out of the next save so it does not
+/// linger in the file.
 ///
 /// * `MiSTerSystemMenus`: turned the MiSTer system menus on (off by
 ///   default). They are always shown in MiSTer mode now: Batocera's
@@ -435,7 +433,7 @@ const ADDED_SAVED_AT_DEFAULT: &[&str] = &["AsyncImages"];
 
 /// The added keys whose default in [`ADDED_DEFAULTS`] (Batocera's) holds
 /// on a Batocera installation only, with their default elsewhere (RetroPie
-/// / ES files, MiSTer), the owner's decisions of 2026-11-11:
+/// / ES files, MiSTer):
 ///
 /// * `SortSystems` `""`: ES's system order (with ES's `SortAllSystems`
 ///   off, see [`Settings::set_defaults`]), where Batocera sorts by
@@ -488,8 +486,9 @@ const BATOCERA_DONT_SAVE: &[&str] = &[
 /// Batocera 43.1's defaults (`Settings::setDefaults`, a Linux build) of
 /// the keys MiSTerStation neither has nor adds, when they are not the
 /// type's zero value: a value read from Batocera's file is saved back
-/// unless it is this default (without it, `AllImagesAsync=false` read as a
-/// key without default holding `false`, and was dropped). Sorted by name.
+/// unless it is this default (without it, `AllImagesAsync=false` would read
+/// as a key without default holding `false`, and be dropped). Sorted by
+/// name.
 const BATOCERA_ONLY_DEFAULTS: &[(&str, AddedDefault)] = &[
     ("AllImagesAsync", AddedDefault::Bool(true)),
     ("INPUT P1", AddedDefault::String("DEFAULT")),
@@ -741,7 +740,7 @@ impl Settings {
         // Batocera's default on a Batocera installation (where it only
         // shows in the menu: with `SortSystems` empty Batocera's order
         // applies); ES's elsewhere, so that ES's system order is the
-        // default there (owner's decision, 2026-11-11)
+        // default there
         b.insert(
             s("SortAllSystems"),
             batocera_or_es(super::installation::is_batocera(), false),
@@ -2315,11 +2314,11 @@ mod tests {
 
     /// A file Batocera wrote is written back byte for byte in Batocera's
     /// form: every value that is not Batocera's default survives, whatever
-    /// its type (found on the cabinet: `CheckBiosesAtLaunch`,
-    /// `HiddenSystemsShowGames`, `VideoLowersMusic`, `audio.display_titles`
-    /// at `false` and `SortSystems` at `""` were dropped as if they were
-    /// unknown keys at their zero value, and flipped back to Batocera's
-    /// defaults at the next start).
+    /// its type (`CheckBiosesAtLaunch`, `HiddenSystemsShowGames`,
+    /// `VideoLowersMusic`, `audio.display_titles` at `false` and
+    /// `SortSystems` at `""` are not dropped as unknown keys at their zero
+    /// value, which would flip them back to Batocera's defaults at the
+    /// next start).
     #[test]
     fn a_batocera_file_survives_a_load_and_save() {
         let _home = file_system_util::test_home_lock();
@@ -2332,7 +2331,7 @@ mod tests {
         let line = |t: &str, n: &str, v: &str| format!("\t<{t} name=\"{n}\" value=\"{v}\" />\n");
         let file = [
             "<?xml version=\"1.0\"?>\n<config>\n".to_owned(),
-            // the cabinet's keys
+            // keys Batocera writes
             line("bool", "AllImagesAsync", "false"),
             line("bool", "CheckBiosesAtLaunch", "false"),
             line("bool", "HiddenSystemsShowGames", "false"),
@@ -2594,9 +2593,9 @@ mod tests {
         assert_eq!(s, before);
     }
 
-    /// The owner's decisions of 2026-11-11: Batocera's system sort and web
-    /// API on a Batocera installation, ES's system order and no web API
-    /// elsewhere; a saved value wins, a default is not written.
+    /// Batocera's system sort and web API on a Batocera installation, ES's
+    /// system order and no web API elsewhere; a saved value wins, a default
+    /// is not written.
     #[test]
     fn some_defaults_depend_on_the_installation() {
         let _lock = test_lock::lock();
@@ -2985,9 +2984,9 @@ mod tests {
         assert_eq!(KeyWords::of(b"").slot(), KeyWords::of(b"").slot());
     }
 
-    /// UPDATE GAMELISTS rewrote `es_settings.cfg` with the content it held
-    /// (the reload deletes the menus, whose save functions store the
-    /// values they showed, and turns `ParseGamelistOnly` off and back):
+    /// UPDATE GAMELISTS does not rewrite `es_settings.cfg` with the content
+    /// it holds (the reload deletes the menus, whose save functions store
+    /// the values they show, and turns `ParseGamelistOnly` off and back):
     /// as Batocera, the file is written only when its content changes.
     #[test]
     fn save_file_writes_only_a_changed_content() {
@@ -3032,8 +3031,8 @@ mod tests {
         );
     }
 
-    /// A key earlier versions saved (`MiSTerSystemMenus`) still loads, and
-    /// the next save leaves it out.
+    /// A key that is not read any more (`MiSTerSystemMenus`) still loads,
+    /// and the next save leaves it out.
     #[test]
     fn removed_keys_load_and_are_not_saved_again() {
         let home = crate::test_support::TempHome::new();

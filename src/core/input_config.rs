@@ -144,16 +144,16 @@ pub fn string_to_input_type(r#type: &str) -> InputType {
 }
 
 /// The setting swapping the confirm and cancel buttons (Batocera's
-/// "switch confirm & cancel buttons", I1).
+/// "switch confirm & cancel buttons").
 pub const INVERT_BUTTONS: &str = "InvertButtons";
 
 /// Batocera's `BUTTON_OK`: the input name of the confirm button, which
 /// every screen checks and shows in its help prompts.
 ///
-/// It follows the installation (owner's decision): ES's `"a"` (east) with
-/// RetroPie / ES files and on MiSTer; on a Batocera installation
-/// Batocera's (its non-`INVERTEDINPUTCONFIG` Linux build) `"b"` (south),
-/// the button Batocera's users and `es_input.cfg` confirm with. Either way
+/// It follows the installation: ES's `"a"` (east) with RetroPie / ES files
+/// and on MiSTer; on a Batocera installation Batocera's (its
+/// non-`INVERTEDINPUTCONFIG` Linux build) `"b"` (south), the button
+/// Batocera's users and `es_input.cfg` confirm with. Either way
 /// [`INVERT_BUTTONS`] swaps the two (Batocera's `AssignActionButtons`).
 ///
 /// Batocera recomputes `BUTTON_OK` / `BUTTON_BACK` when the setting
@@ -476,7 +476,7 @@ impl InputConfig {
         self.add_batocera_aliases();
     }
 
-    /// Batocera (I2): an `es_input.cfg` written by Batocera names some
+    /// Batocera: an `es_input.cfg` written by Batocera names some
     /// inputs differently (`l2`, `l3`, `joystick1up`, `hotkey`...).
     /// Each such input is also mapped under ES's name when the entry has
     /// no input of that name, so the pad works in ES's screens; Batocera's

@@ -1082,8 +1082,8 @@ mod tests {
         settings::set_bool("VideoAudio", true);
     }
 
-    /// A cleanup task that panics leaves the worker running (it used to
-    /// end it, and every later player was never released).
+    /// A cleanup task that panics leaves the worker running (else no later
+    /// player would be released).
     #[cfg(feature = "vlc")]
     #[test]
     fn the_cleanup_worker_survives_a_panicking_task() {
@@ -1099,7 +1099,7 @@ mod tests {
     /// The power saver resumed by the cleanup worker after a test dropped
     /// a player: the test lock waits for the worker before it is released,
     /// so the change is made while that test still owns the shared state
-    /// (it used to panic when no test held the lock, ending the worker).
+    /// (it would panic with no test holding the lock, ending the worker).
     #[cfg(feature = "vlc")]
     #[test]
     fn cleanup_tasks_end_before_the_test_lock_is_released() {

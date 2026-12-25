@@ -18,9 +18,8 @@
 //! anything else (lines, untextured or gradient triangles, other blend
 //! factors, a video key, more than [`MAX_QUADS`] quads or [`MAX_ROWS`]
 //! rows) or with a texture not resident yet is drawn by the
-//! CPU as before ([`Refusal`]): the rasterizer is a path of the same
-//! frames, never a different picture of the screen than the motion's rule
-//! allows.
+//! CPU ([`Refusal`]): the rasterizer is a path of the same frames, never a different picture of the
+//! screen than the motion's rule allows.
 //!
 //! **Its pixels**: the core's arithmetic is the software renderer's
 //! (mul255, the two-step 8-bit lerp, the blend); its texel coordinates

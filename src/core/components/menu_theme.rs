@@ -443,8 +443,7 @@ pub fn animate_menus() -> bool {
 /// and the game menu's side panel, the blinking text cursor, RESET in the
 /// text-edit popup, the wider slider on small outputs): with a `batocera`
 /// menu theme, and on a Batocera installation with every theme, as
-/// Batocera does (owner's decision). Elsewhere RetroPie themes keep ES's
-/// menus.
+/// Batocera does. Elsewhere RetroPie themes keep ES's menus.
 pub fn batocera_menu_behaviors() -> bool {
     menu_theme().themed || crate::core::installation::is_batocera()
 }

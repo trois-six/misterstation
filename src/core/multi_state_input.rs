@@ -2,9 +2,9 @@
 //! 500 ms hold).
 //!
 //! Not an ES file: re-implemented from the behavior of Batocera's
-//! `MultiStateInput` (feature A10 of the Batocera inventory). A view keeps
-//! one `MultiStateInput` per watched button, feeds it every input event
-//! (`is_short_pressed`) and its frame time (`is_long_pressed`):
+//! `MultiStateInput`. A view keeps one `MultiStateInput` per watched
+//! button, feeds it every input event (`is_short_pressed`) and its frame
+//! time (`is_long_pressed`):
 //!
 //! * pressing the button arms it and starts counting the hold time;
 //! * releasing it before [`HOLD_TIME`] is a short press

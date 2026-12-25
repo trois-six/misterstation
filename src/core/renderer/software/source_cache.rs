@@ -37,7 +37,7 @@
 //! frames gives its slot (and its buffers) to the next one; a new
 //! triangle only takes the room of those not drawn this frame or the one
 //! before (no thrashing when the images on screen need more than the cap:
-//! the extra ones are drawn as before). Everything is freed after
+//! the extra ones are drawn without it). Everything is freed after
 //! [`IDLE_FRAMES`] frames in a row without a use. Nothing is allocated
 //! before a triangle repeats.
 //!
@@ -46,7 +46,7 @@
 //! takes the slot's buffers out, fills or blends them, and gives them back.
 //! A band draws a triangle with its own box (the key differs per band), so
 //! the two threads never want the same slot; a slot found taken is drawn
-//! as before.
+//! without the cache.
 
 #![allow(
     clippy::cast_sign_loss,
@@ -206,7 +206,7 @@ pub(super) enum Take<H = Kept> {
     /// Drawn the frame before: compute the sources into these buffers,
     /// blend them, then give them back.
     Fill(Kept),
-    /// Draw the triangle as before.
+    /// Draw the triangle without the cache.
     Draw,
 }
 
@@ -215,8 +215,8 @@ pub(super) enum Take<H = Kept> {
 pub(super) enum Back {
     /// They hold the key's sources.
     Kept,
-    /// The triangle does not take the stepped loop: drawn as before from
-    /// now on (the slot remembers it, without sources).
+    /// The triangle does not take the stepped loop: drawn without the cache
+    /// from now on (the slot remembers it, without sources).
     Plain,
 }
 
@@ -508,7 +508,7 @@ impl SourceCache {
         (st.bytes, st.hits, st.fills)
     }
 
-    /// Tests: every triangle drawn as before.
+    /// Tests: every triangle drawn without the cache.
     #[cfg(test)]
     pub(super) fn switch_off(&mut self) {
         self.store

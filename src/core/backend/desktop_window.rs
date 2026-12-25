@@ -117,7 +117,7 @@ impl Shared {
         }
     }
 
-    /// The mouse (Batocera, I8): the window's pointer, buttons and wheel
+    /// The mouse (Batocera): the window's pointer, buttons and wheel
     /// as SDL's mouse events (the window has no mouse callbacks: its state
     /// is compared with the last one seen).
     fn harvest_mouse(&mut self) {

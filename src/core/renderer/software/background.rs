@@ -55,14 +55,14 @@
 //!   rung of the quality ladder): from the motion's first frame after it
 //!   started, until a frame before the motion could end (its own calm
 //!   rule, [`super::half::Motion::steady`]), so that the frame ending the
-//!   motion, at the full size, draws the image as before. That switch
-//!   repaints everything, which the motion counts as a large frame: the
-//!   image is not taken again before the next motion. A still image
+//!   motion, at the full size, draws the image as without the layer. That
+//!   switch repaints everything, which the motion counts as a large frame:
+//!   the image is not taken again before the next motion. A still image
 //!   outside a motion stays in the frame (ES's pixels, today's
 //!   bandwidth).
 //! * The surface says whether it can show it ([`Surface::show_background`]:
 //!   the menu core with two UI pages, no video, its picture uploaded);
-//!   the first frames draw it as before while the picture is prepared.
+//!   the first frames draw it in software while the picture is prepared.
 //! * **Two pictures** ([`upper_of`]): the picture drawn right
 //!   over the bottom image (a cross-fade's incoming picture, fading or
 //!   sliding in over the outgoing one), a single axis-aligned opaque quad
@@ -104,7 +104,7 @@ const CALM: u32 = 3;
 /// motion, or moving) before its upload is asked for: a picture that stays (a moving wallpaper, a tiled
 /// background sliding, one picture all along), not each system's picture
 /// of a held carousel (two to four frames each on the board: their
-/// uploads, 50 to 220 ms each, cost the frames more than they gave).
+/// uploads, 50 to 220 ms each, cost the frames more than they give).
 const STAY: u32 = 6;
 /// The most bottom images of a frame (`parts`, [`choose`]) looked at: two
 /// systems' backgrounds while Batocera's carousel slides, each perhaps

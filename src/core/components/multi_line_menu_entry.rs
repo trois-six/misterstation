@@ -1,5 +1,5 @@
 //! A menu row label with a description line under it (Batocera's
-//! `MultiLineMenuEntry`, features A4 and P9).
+//! `MultiLineMenuEntry`).
 //!
 //! The label is drawn in the menu text font on one line (cut with "..."),
 //! the description below it in the small font, in the text color at 75 %
@@ -488,8 +488,8 @@ mod tests {
 
     /// Batocera wraps a description at its width in whole pixels: a word
     /// ending in the last fraction of a pixel goes to the next line (the
-    /// keyboard variant's description next to "‹ AUCUN ›" on a cabinet:
-    /// "pour" touched the arrow).
+    /// keyboard variant's description next to "‹ AUCUN ›": "pour" would
+    /// touch the arrow).
     #[test]
     fn multi_line_description_wraps_at_whole_pixels() {
         let _lock = crate::core::test_lock::lock();

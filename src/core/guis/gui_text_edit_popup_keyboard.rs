@@ -1,8 +1,8 @@
 //! The on-screen keyboard: a text entry popup driven with a gamepad.
 //!
 //! Not an ES file: re-implemented from the behavior of Batocera's
-//! `GuiTextEditPopupKeyboard` (feature P6 of the Batocera inventory). It
-//! replaces ES's text entry popup everywhere: callers keep building a
+//! `GuiTextEditPopupKeyboard`. It replaces ES's text entry popup
+//! everywhere: callers keep building a
 //! [`GuiTextEditPopup`](super::gui_text_edit_popup::GuiTextEditPopup),
 //! which builds this keyboard (see its factory).
 //!

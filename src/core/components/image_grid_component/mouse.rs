@@ -1,4 +1,4 @@
-//! Batocera's mouse on an image grid (I8): `ImageGridComponent::hitTest`
+//! Batocera's mouse on an image grid: `ImageGridComponent::hitTest`
 //! (the tiles under the pointer), `onMouseClick` (a press on a tile
 //! selects it; a second click on the selected tile is OK,
 //! `sendMouseClick`; a press held 500 ms is the long click, the game

@@ -1,9 +1,8 @@
-//! The overlays Batocera's `Window` draws above the GUIs (P1-P5, M11):
-//! the clock (`mClock`), the controller activity bar
-//! (`mControllerActivity`), the network and battery indicator
-//! (`mBatteryIndicator`), the volume box (`mVolumeInfo`), the brightness
-//! box (`mBrightnessInfo`, upstream 7f5010e5), and the frame limit of
-//! Batocera's main loop.
+//! The overlays Batocera's `Window` draws above the GUIs: the clock
+//! (`mClock`), the controller activity bar (`mControllerActivity`), the
+//! network and battery indicator (`mBatteryIndicator`), the volume box
+//! (`mVolumeInfo`), the brightness box (`mBrightnessInfo`, upstream
+//! 7f5010e5), and the frame limit of Batocera's main loop.
 //!
 //! Not an ES file; re-implemented from Batocera's behavior. The window
 //! calls the hooks below ([`init`], [`on_theme_changed`], [`input`],
@@ -655,7 +654,7 @@ fn pad_levels_shown(o: &Overlays) -> bool {
 /// Opens (when `open`) or closes the `power_supply` reports to match what
 /// is shown: the device battery while one was found, the controllers'
 /// levels while one shown reports a level or charges (its level shows as
-/// soon as the charger is unplugged; review W2-9).
+/// soon as the charger is unplugged).
 fn follow_batteries(o: &mut Overlays, open: bool) {
     use crate::core::input_manager::sysfs::BATTERY_CHARGING;
     let device =
@@ -1610,7 +1609,7 @@ mod tests {
         assert_eq!(levels()[..2], [Some(55), Some(-1)]);
 
         // charging: no level shown, the reports kept (the charger
-        // unplugged is a report too, review W2-9)
+        // unplugged is a report too)
         let charging = crate::core::input_manager::sysfs::BATTERY_CHARGING;
         set_pads(3, vec![pad(7, charging), pad(8, -1)]);
         assert_eq!(report(), 1);

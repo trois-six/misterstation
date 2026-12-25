@@ -10,18 +10,18 @@
 //! default (US) keymap, as with SDL on the console (see
 //! `docs/porting/backend-native.md`).
 //!
-//! As SDL (`SDL_EVDEV_kbd_init`, the owner's decision of 2026-11-21: SDL
-//! is the model for the console keyboard), when the keyboard starts (the
-//! event source opens): the console's modifier and LED state, its accent
-//! table, its keyboard mode saved, the keyboard set to Unicode
-//! (`KDSKBMODE K_UNICODE`: in any other mode the kernel reports the keys
-//! of a keymap loaded in Unicode as holes), every table read (256
-//! `KDGKBENT` probes, then 256 entries per table that exists: about
-//! 1,300 calls with the kernel's default keymap, 512 bytes kept per
-//! table), then the console muted (`K_OFF`, [`super::console_kbd`]) so
-//! that the keys do not also type into it (a login prompt); the saved
-//! mode comes back when the keyboard stops. The keyboard LEDs follow
-//! Caps Lock and Num Lock (`KDSETLED`), as SDL sets them.
+//! As SDL (`SDL_EVDEV_kbd_init`: SDL is the model for the console
+//! keyboard), when the keyboard starts (the event source opens): the
+//! console's modifier and LED state, its accent table, its keyboard mode
+//! saved, the keyboard set to Unicode (`KDSKBMODE K_UNICODE`: in any other
+//! mode the kernel reports the keys of a keymap loaded in Unicode as
+//! holes), every table read (256 `KDGKBENT` probes, then 256 entries per
+//! table that exists: about 1,300 calls with the kernel's default keymap,
+//! 512 bytes kept per table), then the console muted (`K_OFF`,
+//! [`super::console_kbd`]) so that the keys do not also type into it (a
+//! login prompt); the saved mode comes back when the keyboard stops. The
+//! keyboard LEDs follow Caps Lock and Num Lock (`KDSETLED`), as SDL sets
+//! them.
 //!
 //! Differences from SDL:
 //!
@@ -33,7 +33,7 @@
 //!   table for its built-in US ones);
 //! * without a console (no controlling terminal, a pseudo-terminal), SDL
 //!   uses the kernel's default US tables built into it; this port uses
-//!   the equivalent `keycodes::us_text`, as before.
+//!   the equivalent `keycodes::us_text`.
 
 use std::io;
 use std::os::fd::OwnedFd;

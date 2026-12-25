@@ -484,7 +484,7 @@ pub enum SindenButton {
 
 /// The evdev codes of a Sinden in joystick mode with Sinden's default
 /// `JoystickModeButton*` keys (joystick button `N` is `0x11f + N`, checked
-/// on the board on 2026-11-23): buttons 1 to 10.
+/// on the board): buttons 1 to 10.
 pub const SINDEN_JOYSTICK_BUTTONS: [(u16, SindenButton); 10] = [
     (0x120, SindenButton::Trigger),
     (0x121, SindenButton::TriggerOffscreen),

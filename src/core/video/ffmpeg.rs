@@ -513,7 +513,7 @@ impl VideoFfmpegComponent {
             }
             // the renderer's texels go into the texture as they are, the
             // texture's previous ones back to the decoder for its next
-            // picture (a 467x368 picture's copy took 7 ms of the UI thread
+            // picture (a 467x368 picture's copy takes 7 ms of the UI thread
             // on the DE10-Nano); RGBA bytes, or a texture that cannot take
             // them, are copied
             let swapped = f.argb && renderer::swap_texture_argb(&c.texture, &mut f.data, f.opaque);
@@ -561,14 +561,14 @@ impl VideoPlayer for VideoFfmpegComponent {
     /// and at least every 250 ms): the frames that recorded and compared
     /// the same display list on every loop are skipped, the output stays
     /// the same. Anything else (a fade, subtitles, the end of the media,
-    /// a picture back in the texture...) asks for frames as before.
+    /// a picture back in the texture...) asks for frames as usual.
     ///
     /// Once a picture was published so, the decoder thread shows the next
     /// ones itself, each at its time ([`Session::set_direct`]): the UI's
     /// loop, held on several refreshes while something else on the screen
-    /// changes with slow frames, took one picture per loop and dropped the
-    /// others (Alekfull-ARTFLIX's system view showed 15 of its video's 30
-    /// pictures a second).
+    /// changes with slow frames, would take one picture per loop and drop
+    /// the others (Alekfull-ARTFLIX's system view would show 15 of its
+    /// video's 30 pictures a second).
     fn needs_frame(&mut self, v: &mut VideoBase) -> bool {
         let steady = v.is_playing
             && !self.paused
@@ -1459,8 +1459,8 @@ mod tests {
             let p = c.player().as_any().downcast_ref::<VideoFfmpegComponent>();
             p.and_then(|p| p.media.clone()).unwrap()
         };
-        // the decoder fills its queue, then sleeps until a command (it
-        // used to wake every 50 ms)
+        // the decoder fills its queue, then sleeps until a command (no
+        // periodic wake-up)
         let m = media(&c);
         let deadline = Instant::now() + crate::test_support::WAIT;
         let mut queued = usize::MAX;

@@ -1,4 +1,4 @@
-//! Frame pacing of the FFmpeg player (new code, no ES equivalent: libVLC
+//! Frame pacing of the FFmpeg player (no ES equivalent: libVLC
 //! paces its own output).
 //!
 //! The decoder thread queues converted frames tagged with their

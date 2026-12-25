@@ -1,11 +1,10 @@
 //! An image whose path may be an `http://` / `https://` URL.
 //!
 //! Not an ES file: re-implemented from the behavior of Batocera's
-//! `WebImageComponent` (feature A12 of the Batocera inventory), used for
-//! RetroAchievements badges, scraper thumbnails and theme previews. A local
-//! path is shown like an [`ImageComponent`]; a URL is downloaded the first
-//! time the image is drawn on screen, with a busy animation in its place,
-//! then shown.
+//! `WebImageComponent`, used for RetroAchievements badges, scraper
+//! thumbnails and theme previews. A local path is shown like an
+//! [`ImageComponent`]; a URL is downloaded the first time the image is
+//! drawn on screen, with a busy animation in its place, then shown.
 //!
 //! Lean redesign: Batocera keeps every downloaded image forever in
 //! `~/.emulationstation/tmp/<host>/<path>` by default. Here the download

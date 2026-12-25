@@ -14,7 +14,7 @@
 //!   / hat numbering, axis scaling, hat conversion, initial-state filtering
 //!   and hotplug (inotify on `/dev/input`, with SDL's 3 s polling fallback);
 //! * mice and touch screens behave like SDL's evdev mouse and its
-//!   touch-to-mouse emulation ([`pointer`]; Batocera's mouse input, I8),
+//!   touch-to-mouse emulation ([`pointer`]; Batocera's mouse input),
 //!   when the source is given a window to move a pointer in
 //!   ([`EvdevOptions::pointer_area`]).
 //!
@@ -1526,8 +1526,8 @@ impl EvdevEventSource {
     }
 
     /// What the device is read as besides a joystick: a keyboard (unless
-    /// a window system provides the keyboard) and a pointer. Batocera
-    /// (I8): SDL's evdev layer also reads the mice and touch screens,
+    /// a window system provides the keyboard) and a pointer. Batocera:
+    /// SDL's evdev layer also reads the mice and touch screens,
     /// joysticks included, only with a window to move the pointer in. Not
     /// the light guns: the gun manager reads them (crosshair, buttons
     /// clicking where they aim). A device that is neither (nor a

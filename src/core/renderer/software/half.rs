@@ -42,9 +42,9 @@
 //!   key is released (or the list stops at its end) the motion ends after
 //!   [`CALM`] calm frames: only the pauses inside a hold, at most one step
 //!   delay long, stay at half the size. A list scrolling (rows, a picture),
-//!   a still screen, the first frame of anything stay 1080p, bit for bit as
-//!   before. A full-screen animation that never stops stays at half the
-//!   size for as long as it runs (no time limit).
+//!   a still screen, the first frame of anything stay 1080p, bit for bit
+//!   the full-size drawing. A full-screen animation that never stops stays
+//!   at half the size for as long as it runs (no time limit).
 //! * **The 1080p frame always comes.** While the motion is active, every
 //!   frame asks the main loop for the next one (`power_saver::wake_in`,
 //!   `frame_elision::request`): a motion ending while the power saver
@@ -119,7 +119,7 @@ const CALM: u32 = 3;
 /// What a frame does, from [`Motion::plan`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Plan {
-    /// Drawn at the full size, as before.
+    /// Drawn at the full size.
     Full,
     /// A frame of the motion: drawn at the rung of the quality ladder
     /// ([`Ladder`]), at half the size (both ways or along one axis) and
@@ -266,7 +266,7 @@ impl Motion {
                 // a calm frame between two steps of a held direction: the
                 // pause is part of the motion (counted neither calm nor
                 // small; the steps' own frames still are, and a release
-                // ends it as before)
+                // ends it as usual)
             } else {
                 self.small += 1;
                 if dirty * STAY >= screen {
@@ -1078,7 +1078,7 @@ impl SoftwareBackend {
     /// clipped to it as a dirty rectangle's pixel loops clip them. A
     /// video playing in a view that moves elsewhere too (Hypermax-Plus-PixN's
     /// turned one and its animated pictures: 60 to 70 % of the half-size
-    /// frame) no longer has the core draw the whole screen, nor the CPU
+    /// frame) does not have the core draw the whole screen, nor the CPU
     /// compute the rows of every turned picture, for each of its pictures.
     fn raster_frame(&mut self, src: &HalfSource<'_>, changed: Option<&DirtyRects>) -> bool {
         let HalfSource {

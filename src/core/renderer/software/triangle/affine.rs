@@ -6,9 +6,9 @@
 //! the sum of the vertices' coordinates at every pixel.
 //!
 //! * **Coverage as the reference's.** Which pixels a triangle covers is
-//!   decided as before ([`super::RowBounds`] spans, the reference's own
-//!   `f32` inside test for the pixels near an edge): the same pixels are
-//!   drawn, edge ownership included.
+//!   decided as in the reference ([`super::RowBounds`] spans, the
+//!   reference's own `f32` inside test for the pixels near an edge): the
+//!   same pixels are drawn, edge ownership included.
 //! * **Texel coordinates in fixed point.** The coordinates are an affine
 //!   function of the pixel center, `u = k + gx * x + gy * y` (in the
 //!   sampled level's texels): each row starts from the exact value (`f64`)

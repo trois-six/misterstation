@@ -30,10 +30,10 @@
 //!   help.
 //! * **Exact still frames.** A frame without a group (the camera at rest,
 //!   the motion's last frame), a page not ready yet, a group whose content
-//!   changed: drawn in software as before (half-size while the screen
-//!   moves); turning the page on or off repaints the whole
-//!   screen (the alpha changes everywhere). Frames over a page are drawn
-//!   at the full size: they draw a tenth of the pixels.
+//!   changed: drawn in software (half-size while the screen moves); turning
+//!   the page on or off repaints the whole screen (the alpha changes
+//!   everywhere). Frames over a page are drawn at the full size: they draw
+//!   a tenth of the pixels.
 //! * **Only where the core can.** The surface
 //!   ([`super::Surface::page_layer`]: the menu core's two UI pages, no
 //!   video playing), no screen effect, no menu or screensaver over the view
@@ -151,10 +151,10 @@ const CHUNK_PIXELS: i32 = 8 * super::BAND_PIXELS;
 
 /// What a page's drawing costs, nanoseconds a pixel, until one was made
 /// ([`Pages::cost`]): a guess at the drawing with the conversion in the
-/// bands (40; a first measurement on the DE10-Nano gave 150 for
-/// carbon's 3840x1080 page with the conversion on one thread after the
-/// drawing). The first page made measures the drawing: a board where it
-/// costs more makes no other until the motion is long enough.
+/// bands (40; on the DE10-Nano it is 150 for carbon's 3840x1080 page with
+/// the conversion on one thread after the drawing). The first page made
+/// measures the drawing: a board where it costs more makes no other until
+/// the motion is long enough.
 const DRAW_NS: u64 = 40;
 /// The `/dev/mem` upload's nanoseconds a byte (98 MB/s), added to the
 /// drawing: 20 a pixel of an RGB565 page, 40 of an XRGB8888 one.

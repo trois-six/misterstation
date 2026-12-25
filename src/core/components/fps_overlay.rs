@@ -1,4 +1,4 @@
-//! Batocera's frame-rate box and frame limit (M11, M12).
+//! Batocera's frame-rate box and frame limit.
 //!
 //! * SHOW FRAMERATE (`DrawFramerate`, ES's own setting): Batocera's text
 //!   adds the texture memory known, cached in RAM and allowed, and the

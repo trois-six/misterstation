@@ -43,9 +43,9 @@ thread_local! {
     /// links) or not: one entry per folder named before a `..` in a
     /// texture path (a theme's system folders).
     static REAL_FOLDERS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
-    /// Not in ES (owner's decision of 2026-12-15): the textures the last
-    /// `reloadAll` (the return from a game) left for later, to queue on
-    /// the loader thread after the next frame ([`queue_reloads`]).
+    /// Not in ES: the textures the last `reloadAll` (the return from a
+    /// game) left for later, to queue on the loader thread after the next
+    /// frame ([`queue_reloads`]).
     static RELOADS: RefCell<Vec<TextureKey>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -146,13 +146,12 @@ pub enum DrawBound {
     Max(MaxSizeInfo),
 }
 
-/// Whether the textures created now load as Batocera's (owner's rule: a
-/// `batocera` theme, or a Batocera installation): a bitmap larger than the
-/// screen, or (`OptimizeVRAM`) than its requesters draw it, is rescaled
-/// when it loads with Batocera's box filter
-/// (`ImageIO::loadFromMemoryRGBA32`), on every renderer; RetroPie themes
-/// elsewhere keep ES's whole images (and `OptimizeVRAM`'s 2x steps on the
-/// software renderer).
+/// Whether the textures created now load as Batocera's (a `batocera` theme,
+/// or a Batocera installation): a bitmap larger than the screen, or
+/// (`OptimizeVRAM`) than its requesters draw it, is rescaled when it loads
+/// with Batocera's box filter (`ImageIO::loadFromMemoryRGBA32`), on every
+/// renderer; RetroPie themes elsewhere keep ES's whole images (and
+/// `OptimizeVRAM`'s 2x steps on the software renderer).
 pub fn batocera_loading() -> bool {
     crate::core::installation::is_batocera() || renderer::batocera_rendering()
 }
@@ -167,10 +166,10 @@ enum Load {
     /// Batocera's `AsyncImages`: nothing is read until the texture is
     /// first drawn ([`TextureResource::request_load`]).
     OnDraw,
-    /// Not in ES (owner's decision of 2026-12-14): nothing is read until
-    /// the image asks for it, at once ([`TextureResource::load_now`]) or
-    /// on the loader thread ([`TextureResource::load_in_background`]),
-    /// dynamic or not (see [`TextureResource::get_deferred`]).
+    /// Not in ES: nothing is read until the image asks for it, at once
+    /// ([`TextureResource::load_now`]) or on the loader thread
+    /// ([`TextureResource::load_in_background`]), dynamic or not (see
+    /// [`TextureResource::get_deferred`]).
     Deferred,
 }
 
@@ -194,10 +193,9 @@ pub struct TextureResource {
     /// A deferred texture taken out of the loader thread's queue by
     /// `unload` (a game launched): its image queues it again.
     unqueued: Cell<bool>,
-    /// Not in ES (owner's decision of 2026-12-15): a texture holding its
-    /// own data that `reload` (the return from a game) did not load: it
-    /// is loaded when it is first bound, or before by the loader thread
-    /// (see [`queue_reloads`]).
+    /// Not in ES: a texture holding its own data that `reload` (the return
+    /// from a game) did not load: it is loaded when it is first bound, or
+    /// before by the loader thread (see [`queue_reloads`]).
     reload_pending: Cell<bool>,
 }
 
@@ -456,10 +454,10 @@ impl TextureResource {
         Self::get_with(path, tile, false, true, Load::OnDraw, bound, false, share)
     }
 
-    /// Not in ES (owner's decision of 2026-12-14, the system view's
-    /// assets loaded visible first): [`TextureResource::get_shared`] for an
-    /// image that loads its file later, `dynamic` or not. A texture it
-    /// creates reads nothing until [`TextureResource::load_now`] or
+    /// Not in ES (the system view's assets loaded visible first):
+    /// [`TextureResource::get_shared`] for an image that loads its file
+    /// later, `dynamic` or not. A texture it creates reads nothing until
+    /// [`TextureResource::load_now`] or
     /// [`TextureResource::load_in_background`]; once loaded, its image
     /// ends the deferral ([`TextureResource::end_deferral`]) and it is
     /// the texture ES's request would have made. A texture found loaded
@@ -842,9 +840,9 @@ impl TextureResource {
         self.unqueued.take()
     }
 
-    /// Not in ES (owner's decision of 2026-12-15): a texture the return
-    /// from a game left for later ([`IReloadable::reload`]) is loaded at
-    /// once (blocking), unless the loader thread already did.
+    /// Not in ES: a texture the return from a game left for later
+    /// ([`IReloadable::reload`]) is loaded at once (blocking), unless the
+    /// loader thread already did.
     fn finish_reload(&self, data: &TextureData) {
         self.reload_pending.set(false);
         if data.load_status() == LoadStatus::Loading {
@@ -1134,20 +1132,20 @@ fn configure(data: &TextureData, bound: Option<DrawBound>, tile: bool) {
     }
 }
 
-/// Not in ES (owner's decision of 2026-12-15): whether the last
-/// `reloadAll` (the return from a game) left textures for later that are
-/// not queued yet ([`queue_reloads`]). One borrow, no allocation.
+/// Not in ES: whether the last `reloadAll` (the return from a game) left
+/// textures for later that are not queued yet ([`queue_reloads`]). One
+/// borrow, no allocation.
 #[must_use]
 pub fn reloads_waiting() -> bool {
     RELOADS.with(|r| !r.borrow().is_empty())
 }
 
-/// Not in ES (owner's decision of 2026-12-15, the return from a game drawn
-/// first): after the first frame since the return drew (and so loaded)
-/// the textures it shows, the others `reloadAll` left for later go to the
-/// loader thread's queue, the first left for later loaded last (the queue
-/// takes the newest request first); an owner may then put its own at the
-/// front ([`TextureResource::hurry_reload`]). The loader wakes the main
+/// Not in ES (the return from a game drawn first): after the first frame
+/// since the return drew (and so loaded) the textures it shows, the others
+/// `reloadAll` left for later go to the loader thread's queue, the first
+/// left for later loaded last (the queue takes the newest request first);
+/// an owner may then put its own at the front
+/// ([`TextureResource::hurry_reload`]). The loader wakes the main
 /// loop after each, and stops with the last: nothing runs afterwards.
 pub fn queue_reloads() {
     let keys = RELOADS.with(|r| std::mem::take(&mut *r.borrow_mut()));
@@ -1241,12 +1239,12 @@ impl IReloadable for TextureResource {
         // on demand. For manually loaded textures we have to reload them here
         // (not those an image still defers: it loads them)
         //
-        // Not in ES (owner's decision of 2026-12-15, the return from a game
-        // drawn first): a texture read from a file is not loaded here but
-        // when it is first bound (the view returned to draws its visible
-        // ones in its first frame, as ES's would), or before by the loader
-        // thread after that frame ([`queue_reloads`]). Its pixels are the
-        // same: its size and source size did not change.
+        // Not in ES (the return from a game drawn first): a texture read
+        // from a file is not loaded here but when it is first bound (the
+        // view returned to draws its visible ones in its first frame, as
+        // ES's would), or before by the loader thread after that frame
+        // ([`queue_reloads`]). Its pixels are the same: its size and source
+        // size did not change.
         if let Some(data) = &self.texture_data
             && !self.deferred.get()
             && data.load_status() == LoadStatus::Loading
@@ -1594,11 +1592,10 @@ mod tests {
         assert_eq!(texels(&data.texture().unwrap()), original);
     }
 
-    /// The return from a game (owner's decision of 2026-12-15): `reload`
-    /// leaves the textures holding their own data for later; one is
-    /// loaded when it is first bound, the others by the loader thread
-    /// once the first frame asks for it; the pixels are those loaded
-    /// before the game.
+    /// The return from a game: `reload` leaves the textures holding their
+    /// own data for later; one is loaded when it is first bound, the others
+    /// by the loader thread once the first frame asks for it; the pixels
+    /// are those loaded before the game.
     #[test]
     fn owned_textures_reload_when_bound_or_in_the_background() {
         let _lock = crate::core::test_lock::lock();

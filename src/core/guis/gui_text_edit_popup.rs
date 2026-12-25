@@ -8,9 +8,9 @@
 //! Batocera's RESET button between them: the callback gets an empty text.
 //!
 //! Callers build a [`GuiTextEditPopup`]: a factory that builds Batocera's
-//! on-screen keyboard ([`GuiTextEditPopupKeyboard`], feature P6) in its
-//! place while Batocera's `UseOSK` setting is on (its default), so every
-//! text entry gets it without changing its callers; test builds too.
+//! on-screen keyboard ([`GuiTextEditPopupKeyboard`]) in its place while
+//! Batocera's `UseOSK` setting is on (its default), so every text entry
+//! gets it without changing its callers; test builds too.
 //!
 //! A password entry ([`GuiTextEditPopup::with_password`], MiSTerStation)
 //! shows each character as a dot, the last typed one in clear for a

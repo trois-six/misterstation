@@ -1,4 +1,4 @@
-//! A scrollbar for menus (Batocera's `ScrollbarComponent`, feature P10).
+//! A scrollbar for menus (Batocera's `ScrollbarComponent`).
 //!
 //! A thin bar drawn along the right (or left, or outside) edge of a list,
 //! showing which part of the content is visible. It appears whenever the

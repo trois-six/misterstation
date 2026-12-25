@@ -1776,7 +1776,7 @@ mod tests {
         assert!(t.load());
         assert!(shared_raster(&t).is_none());
         assert_eq!(svg_cache::len(), 0);
-        // a missing resource fails as before and is not cached
+        // a missing resource fails and is not cached
         let t = TextureData::new(false);
         t.init_from_path(":/does_not_exist.svg");
         assert!(!t.load());

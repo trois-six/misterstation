@@ -42,7 +42,7 @@
 //! with empty bounds), so that what a backend drops from the head of the
 //! frame (the hidden commands, the bottom image a hardware layer shows)
 //! leaves both ([`super::DisplayList::drop_head`]). The full-size frames
-//! are the screen's list, drawn as before.
+//! are the screen's list, drawn the usual way.
 
 #![allow(
     clippy::cast_precision_loss,

@@ -5,7 +5,7 @@
 //! callback; `B` presses the "accelerator" button (the only button, or the
 //! first one labelled OK or NO).
 //!
-//! Batocera additions (P7), its behavior by default:
+//! Batocera additions, its behavior by default:
 //!
 //! * an icon left of the text (information, question, warning, error),
 //!   chosen by the caller or from the text and the buttons
@@ -93,7 +93,7 @@ impl GuiMsgBoxIcon {
             Self::Warning => ":/warning.svg",
             Self::Error => ":/alert.svg",
             Self::Automatic => {
-                // Batocera (T2): the button names are translated
+                // Batocera: the button names are translated
                 if text.contains('?') || is_button(name1, "YES") {
                     ":/question.svg"
                 } else if is_button(name1, "OK") {
@@ -370,7 +370,7 @@ impl GuiMsgBox {
         gui.base.add_child(gui.background.clone());
         gui.base.add_child(gui.grid.clone());
 
-        // Batocera (T1): the text, then the focused button. Batocera also
+        // Batocera: the text, then the focused button. Batocera also
         // says the text at the start of its constructor, which this one
         // interrupts.
         if crate::core::text_to_speech::is_enabled() {

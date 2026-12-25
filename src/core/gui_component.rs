@@ -491,7 +491,7 @@ pub trait GuiComponent: AsAny {
         self.base().is_processing
     }
 
-    // Batocera: the mouse and touch input (I8), see `core::mouse` ------------
+    // Batocera: the mouse and touch input, see `core::mouse` ------------
 
     /// `hitTest`: whether `(x, y)` (screen pixels; `-1, -1` for no point)
     /// is over this component or one of its children, each component

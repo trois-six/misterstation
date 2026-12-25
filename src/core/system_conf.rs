@@ -169,9 +169,9 @@ impl ConfFile {
     /// `SystemConf::set`: stores `value` as is (`""` and `auto` included:
     /// they remove the line when saved). Returns whether it changed.
     ///
-    /// Batocera bug fixed (SEC-7): the file has no escape, so a value
-    /// holding a line break (a game name in the startup game's command)
-    /// wrote lines of its own, any key read back at the next start; such a
+    /// Batocera bug fixed: the file has no escape, so a value holding a
+    /// line break (a game name in the startup game's command) wrote lines
+    /// of its own, any key read back at the next start; such a
     /// value, or a key holding one (a per-game key holds the game's file
     /// name), is refused (logged, nothing changed).
     pub fn set(&mut self, name: &str, value: &str) -> bool {
@@ -747,9 +747,9 @@ mod tests {
         );
     }
 
-    /// SEC-7 (Batocera bug fixed): a value with a line break wrote lines
-    /// of its own; a startup command naming a game `x<LF>global.bootgame.cmd=...`
-    /// came back at the next start as the injected command. Refused.
+    /// Batocera bug fixed: a value with a line break wrote lines of its own; a
+    /// startup command naming a game `x<LF>global.bootgame.cmd=...` came back at
+    /// the next start as the injected command. Refused.
     #[test]
     fn values_with_line_breaks_are_not_written() {
         let dir = tempfile::tempdir().unwrap();

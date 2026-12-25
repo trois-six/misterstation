@@ -1,5 +1,5 @@
-//! Light guns (Batocera's `GunManager`, I12, and the Sinden border of
-//! `Window::renderSindenBorders`, I13). Not part of RetroPie ES.
+//! Light guns (Batocera's `GunManager`, and the Sinden border of
+//! `Window::renderSindenBorders`). Not part of RetroPie ES.
 //!
 //! A light gun is an input device udev marks `ID_INPUT_GUN=1` (Batocera's
 //! udev rules; `ID_INPUT_GUN_NEED_BORDERS=1` for a Sinden, which finds the
@@ -22,8 +22,8 @@
 //!   1 to 10 take the same roles (trigger confirm, the off screen trigger,
 //!   pump and left side buttons back, front right Start, rear right
 //!   Select, the d-pad), sent by the gun manager on every platform;
-//! * `GunMenuNavigation` ([`MENU_NAVIGATION`], on by default, the owner's
-//!   decision) off: the guns neither move the pointer nor send inputs;
+//! * `GunMenuNavigation` ([`MENU_NAVIGATION`], on by default) off: the guns
+//!   neither move the pointer nor send inputs;
 //! * the guns are numbered by their sysfs path, the names of
 //!   `global.lightgun1` to `4` first ([`ORDER_KEYS`], [`renumber_guns`]);
 //! * a crosshair (`:/gun.png`) is drawn where it aims, tinted per gun when
@@ -56,8 +56,8 @@
 //! The window draws [`render_borders`] (before the help prompts) and
 //! [`render_overlays`] (last). A gun moving by more than `GunMoveTolerence`
 //! moves the mouse pointer (hovering, the pointer not shown), and its
-//! trigger clicks where it aims (`core::mouse`, I8); in a menu a shot that hits
-//! no element confirms the selected row (owner's decision, `mouse::gun_menu_shot`).
+//! trigger clicks where it aims (`core::mouse`); in a menu a shot that hits
+//! no element confirms the selected row (`mouse::gun_menu_shot`).
 
 use std::cell::RefCell;
 use std::os::fd::{AsFd, OwnedFd};
@@ -534,8 +534,8 @@ pub fn reload_settings() {
 
 /// The setting letting the light guns navigate the menus (on by default):
 /// off, a gun neither moves the pointer nor sends inputs, its crosshair
-/// still drawn (`DrawGunCrosshair`). Not Batocera's: the owner's decision
-/// (see the porting notes).
+/// still drawn (`DrawGunCrosshair`). Not Batocera's (see the porting
+/// notes).
 pub const MENU_NAVIGATION: &str = "GunMenuNavigation";
 
 /// Whether the guns navigate the menus ([`MENU_NAVIGATION`], as last read
@@ -1172,7 +1172,7 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
 /// buttons, and the mouse buttons for the trigger and the second button,
 /// clicking where the gun aims.
 pub fn send_inputs(old: &GunData, new: &GunData) {
-    // Batocera (I8): a gun moved by more than `GunMoveTolerence` percent
+    // Batocera: a gun moved by more than `GunMoveTolerence` percent
     // of the screen moves the mouse pointer (`processMouseMove(x, y,
     // true)`: what is under it is hovered, the pointer is not shown)
     let tolerance = settings::get_float("GunMoveTolerence") / 100.0;
