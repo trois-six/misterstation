@@ -4,7 +4,7 @@ title: Quickstart — Build and Run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:15:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T11:00:00Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -18,6 +18,10 @@ sources:
 
 > Part of the [MiSTerStation documentation](index.md).
 > See also: [Features](features.md) · [Development](development.md) · [MiSTer FPGA](MISTER.md)
+
+> **To use a release on a MiSTer**, nothing has to be built: see
+> [Installing MiSTerStation on a MiSTer](install-mister.md). This page is
+> for building it.
 
 > **Status:** every EmulationStation module is ported; validation on
 > real hardware and the review and performance pass remain, see the
@@ -67,7 +71,7 @@ up ROMs, `scripts/run-demo.sh` runs it on a temporary home with two
 systems, fake ROMs, a gamelist and the carbon theme (fetched by
 `scripts/build-es-reference.sh`), leaving `~/.emulationstation` alone.
 
-# Install on a MiSTer
+# Install a build on a MiSTer
 
 Copy the ARMv7 binary, `resources/` and `resources/mister/` to the MiSTer,
 or unpack the release tarball there (`just package-mister

@@ -112,8 +112,8 @@ The full list is in [Features](docs/features.md).
 
 - **PC**: `cargo run --release` opens a development window. Build with
   `--features gl` for SDL2 and OpenGL.
-- **MiSTer**: cross-compile the static ARMv7 binary, then install it with
-  `resources/mister/install.sh`.
+- **MiSTer**: copy a release and its installer to the SD card, then run
+  it from the Scripts menu: [step by step](docs/install-mister.md).
 - **Raspberry Pi** (64-bit Raspberry Pi OS, Batocera):
   `scripts/build-aarch64.sh` cross-compiles the aarch64 binary, with
   OpenGL ES 2.0 and video playback.

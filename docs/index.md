@@ -5,6 +5,7 @@ okf_version: "0.2"
 # Product
 
 * [Features](features.md) - The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
+* [Installing MiSTerStation on a MiSTer](install-mister.md) - Step by step, how to install a MiSTerStation release on a MiSTer from its SD card without SSH, a network or a compiler, then update it, start it with the MiSTer, stop it and remove it.
 * [Quickstart](quickstart.md) - How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 * [Roadmap](roadmap.md) - The order in which EmulationStation is ported to MiSTerStation, what each wave covers and its status.
 

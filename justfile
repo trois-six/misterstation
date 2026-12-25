@@ -258,6 +258,8 @@ release rbf="":
     just ffmpeg-source
     # the catalogue's tests ran in `just verify`
     scripts/mister-catalogue.sh dist
+    # the installer run from Main's Scripts menu (docs/install-mister.md)
+    cp resources/mister/install_misterstation.sh dist/
 
 _ffmpeg-armv7:
     [ -n "${FFMPEG_DIR:-}" ] || [ -f target/ffmpeg/{{armv7}}/lib/libavcodec.a ] || ZIG="$CARGO_ZIGBUILD_ZIG_PATH" scripts/build-ffmpeg-armv7.sh
