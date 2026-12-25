@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: Degauss's navigation features (personal folders, folder artwork and options, controller tester, nearby artwork, duplicate presses, startup prompt)"
-description: How MiSTerStation re-implements the navigation features of the Degauss MiSTer frontend from its documented behaviour (the artwork a folder takes from its single game, the per-folder FOLDER POSITION and GAME NAME DISPLAY, the personal folders and the edited order of the system view, the controller tester, the artwork of the neighbours prepared at rest, the 40 ms duplicate press filter and the three-second prompt before the startup game), with the settings, the costs, the deviations and the tests.
+title: "Navigation features: personal folders, folder options, controller tester, nearby artwork"
+description: "How the optional browsing features taken from the Degauss frontend work: personal folders on the home screen, options kept per folder, a controller tester, artwork loaded ahead, a filter for worn buttons and a prompt before the startup game."
 tags: [porting, degauss, input, settings, gamelist, collections, images, controllers]
 status: draft
 sources:
@@ -12,11 +12,10 @@ sources:
 
 # Scope
 
-The owner's decision of 2026-12-14 ("everything Degauss has"): the
-navigation features of Degauss[^degauss] MiSTerStation lacked,
-re-implemented from its README and release notes (its code is not used).
-None changes what ES or Batocera does by default: every one is off, or a
-screen the user opens.
+Navigation features of the Degauss frontend[^degauss], re-implemented from
+its README and release notes (its code is not used). All are off, or a
+screen the user opens, except PREPARE NEARBY ARTWORK, which is on: it
+changes when a picture is ready, not what is shown.
 
 | Feature | Setting (default) | Code |
 |---|---|---|
@@ -38,8 +37,9 @@ image of its own shows the picture of its games when there is only one:
 * or several games that all have the same picture.
 
 Two different pictures, no picture, or several games sharing one beside a
-game without any: the folder is shown as before. Hidden games and folders
-do not count; sub-folders do. The folder's own image always wins.
+game without any: the folder is shown as without the option. Hidden games
+and folders do not count; sub-folders do. The folder's own image always
+wins.
 
 The folder keeps its name, description and count, and inherits neither the
 video nor the marquee. Where Batocera's preview draws a grid of
@@ -50,8 +50,8 @@ It is answered from the loaded lists: the walk reads the games' metadata
 in memory and ends at the second picture. No file is looked up (a local
 image found only by `LocalArt` is not seen) and nothing is written: the
 lists ask `get_shown_image_path` and `get_shown_thumbnail_path`, while
-`get_image_path`, which DELETE GAME, the scrapers and the gamelist use, is
-unchanged. Off: one settings read per folder shown.
+`get_image_path`, which DELETE GAME, the scrapers and the gamelist use,
+still gives the folder's own image. Off: one settings read per folder shown.
 
 # Options of a folder
 
@@ -76,13 +76,12 @@ collections is not a tag. Regions are the words of the No-Intro, Redump
 and TOSEC names and the upper-case codes of GoodTools; a disc is `Disc`,
 `Disk`, `CD`, `Side`, `Tape` or `Part` with a number or a letter.
 
-A folder's picture is changed as before: the metadata editor's IMAGE on the
-folder.
+A folder's picture is changed in the metadata editor (IMAGE, on the folder).
 
 Cost: one configuration lookup for each when a list is made; no work per
 name with the full names.
 
-The cursor stack is now set before the list is filled when the cursor is
+The cursor stack is set before the list is filled when the cursor is
 moved into another folder (`ISimpleGameListView::enter`): the names, the
 `..` entry and the path shown are those of the folder entered.
 
@@ -171,22 +170,20 @@ the two next entries in the direction of the last move, the previous one
 and a third next one is decoded by the texture loader's thread, one image
 at a time, 250 ms apart.
 
-Compared first with what exists[^startup]: the start-up loader pool loads
-the systems, not the games' images; the deferred images only cover what
-the page shows; `preloadExtraNeighbours` is the system view's. Nothing
-prepared the next game's picture: with a RetroPie theme it is decoded on
-the main thread at the step, with a Batocera theme it appears once the
-loader has read it. So the option brings something, but costs reads and
-memory for games that may never be selected. It is on by default, unlike
-Degauss's: the owner's decision of 2026-12-24, after the measurement
-below.
+Without it, nothing prepares the next game's picture[^startup]: the
+start-up loader pool loads the systems, the deferred images cover only
+what the page shows, and `preloadExtraNeighbours` is the system view's.
+With a RetroPie theme the picture is then decoded on the main thread at
+the step; with a Batocera theme it appears once the loader has read it.
+The option is on by default, unlike Degauss's, because it costs little:
+no more CPU time or reads while browsing, and some memory (below).
 
 At most 16 textures are kept, and none is asked for once the textures take
 half of `MaxVRAM`. No thread or timer of its own; nothing while the list
 moves; what is ready stays ready while a button is held.
 
-Measured on the DE10-Nano (2026-12-23, 200 games with a 640x480 PNG of
-620 KB each, one step every 3 s, the page cache emptied first): the same
+Measured on the DE10-Nano (200 games with a 640x480 PNG of 620 KB each,
+one step every 3 s, the page cache emptied first): the same
 one file read per step on as off, decoded before the step instead of after
 it (about 0.2 s each); no more CPU time over 12 steps; three files more
 where the list stops, and about 10 MB more memory. Off, the picture shows
@@ -214,17 +211,6 @@ about to start, and launches it after three seconds from its game list
 (with its present core and options, not the command saved with it).
 CANCEL, or back, leaves the interface. A game no list holds is not
 launched, and the log says so.
-
-# Tests
-
-Unit tests in each file above: the artwork rules, the folder choices and
-the names, the file, the order, opening and returning, the editor, the
-tester's state and its exits, the preparation's pace and bounds, the filter
-by kernel time, the countdown.
-
-To check on the board: the filter with a worn pad, the tester with pads
-behind Main_MiSTer's grab, the return to a personal folder after a core,
-and what the preparation gains with converted artwork.
 
 [^degauss]: Degauss README v1.3.4
 [^degauss-releases]: Degauss release notes

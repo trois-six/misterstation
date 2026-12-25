@@ -222,13 +222,13 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
   counts the GPU's copy. The software renderer never calls
   `on_uploaded`: its texels are its texture. See the
   [resources notes](core-resources.md), "GPU memory".
-* Each backend instance has an id; a handle created by another backend
-  (the platform is recreated after a game) is ignored and the texture is
-  uploaded again (from its RAM copy: a released texture is rebuilt by its
-  owner before that; one that was not gets its texels from its restorer,
-  the file read or the glyphs rendered again, and is uploaded transparent
-  with an error logged without one). The stale name goes to the old backend's (orphaned)
-  queue and is never deleted in the new context.
+* Each backend instance has an id; a handle created by another backend (the
+  platform is recreated after a game) is ignored and the texture is uploaded
+  again (from its RAM copy: a released texture is rebuilt by its owner
+  before that; one that was not gets its texels from its restorer, the file
+  read or the glyphs rendered again, and is uploaded transparent with an
+  error logged without one). The stale name goes to the old backend's
+  (orphaned) queue and is never deleted in the new context.
 * The queue is drained at the start of each frame, and the bound-texture
   cache is reset then, since GL may recycle the names.
 
@@ -396,8 +396,9 @@ Behaviors kept on purpose:
 * Every frame the GL backend draws is a whole repaint, like ES's; frames
   that would draw what the window already shows are skipped (see
   "Unchanged frames" under the design decisions).
-* The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
-  are a separate backend, see [the legacy OpenGL notes](backend-gl-legacy.md).
+* The fixed-function renderers (`Renderer_GL14` and
+  `Renderer_GLES10`[^es-gles10]) are a separate backend, see [the legacy
+  OpenGL notes](backend-gl-legacy.md).
 
 # Checks against the software renderer
 

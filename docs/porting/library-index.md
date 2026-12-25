@@ -53,8 +53,9 @@ a cache computed on first use: not stored.
 ## Validity
 
 An index is valid when every input the scan read gives the same answer
-again. The inputs are not listed by hand: the readers record them while the index is built (`input_deps::record`), so any rule of the scan
-is covered as long as it reads through them.
+again. The inputs are not listed by hand: the readers record them while the
+index is built (`input_deps::record`), so any rule of the scan is covered as
+long as it reads through them.
 
 | input | recorded by | checked by |
 |---|---|---|
@@ -141,19 +142,19 @@ and builds no XML document; it still lists every folder the scan listed.
 
 ## Building
 
-Only a system whose reading parsed a gamelist gets an index: what the
-index saves is that parse (its folders are listed again to check the
-index), and an index file is one more file to read. Indexing every system
-was tried: with 94 systems, most of them without a gamelist, a cold start
-took 0.1 s more (94 more files read) and a warm one the same time. A system without a gamelist is not queued (its
-gamelist as ES looks for it: with game drives, a system whose only
-gamelist is on another storage's folder is not indexed), unless its
-reading read game files' content: multi-game zips or arcade MRAs (see
-[Degauss's library features](degauss-library-features.md)), which note
-it once per scan (`note_content_read`: a `DEP_CONTENT` input during a
-build, always valid, the system queued otherwise); such content is read
-again when the system is scanned again (a listed folder changed, a
-setting it read changed, UPDATE GAMELISTS), Degauss's rebuild rule.
+Only a system whose reading parsed a gamelist gets an index: what the index
+saves is that parse (its folders are listed again to check the index), and
+an index file is one more file to read. Indexing every system was tried:
+with 94 systems, most of them without a gamelist, a cold start took 0.1 s
+more (94 more files read) and a warm one the same time. A system without a
+gamelist is not queued (its gamelist as ES looks for it: with game drives, a
+system whose only gamelist is on another storage's folder is not indexed),
+unless its reading read game files' content: multi-game zips or arcade MRAs
+(see [Degauss's library features](degauss-library-features.md)), which note
+it once per scan (`note_content_read`: a `DEP_CONTENT` input during a build,
+always valid, the system queued otherwise); such content is read again when
+the system is scanned again (a listed folder changed, a setting it read
+changed, UPDATE GAMELISTS), Degauss's rebuild rule.
 
 A system is queued for a build when:
 
@@ -164,14 +165,14 @@ A system is queued for a build when:
   recovery entry written or its folder removed, a game deleted.
 
 The builder starts from the main loop, once 30 frames in a row (half a
-second at 60 Hz) left the display unchanged, not drawn or drawn without
-a change (`ui_idle`: one atomic load per frame while there is no work;
-a theme's clock or indicator redrawn now and then without a change does
-not count as activity), or when the power saver's standby begins
-(`ui_rests`: the loop then waits for events and draws nothing): never
-during the start's last steps, a transition, a scroll or the return from
-a game. Starting at the end of the loading was tried: it delayed a first
-start's usable system view by 0.2-0.4 s (the second core and the card shared with the system
+second at 60 Hz) left the display unchanged, not drawn or drawn without a
+change (`ui_idle`: one atomic load per frame while there is no work; a
+theme's clock or indicator redrawn now and then without a change does not
+count as activity), or when the power saver's standby begins (`ui_rests`:
+the loop then waits for events and draws nothing): never during the start's
+last steps, a transition, a scroll or the return from a game. Starting at
+the end of the loading was tried: it delayed a first start's usable system
+view by 0.2-0.4 s (the second core and the card shared with the system
 view's loading).
 
 One thread (`library-index`, `nice` 19, which also gives it the lowest

@@ -41,10 +41,9 @@ sources:
 | `src/core/backend/gl_legacy/effects.rs` | same | Batocera's screen effects and the frame read-back for the menu background (not in ES, see "Theme shaders") |
 | `src/core/backend/sdl.rs` (`create`, `RendererKind::OpenGlLegacy` arm) | same | `Renderer::createWindow` with this renderer's `setupWindow` / `getWindowFlags` |
 
-The window, input and shared geometry helpers are those of the SDL
-backend, see the [SDL / OpenGL notes](backend-sdl-gl.md); the
-display-list model is described in the
-[architecture overview](../ARCHITECTURE.md).
+The window, input and shared geometry helpers are those of the SDL backend,
+see the [SDL / OpenGL notes](backend-sdl-gl.md); the display-list model is
+described in the [architecture overview](../ARCHITECTURE.md).
 
 # Renderer selection
 
@@ -114,12 +113,11 @@ current. A missing one fails backend creation with
 
 ## Textures
 
-* Filters: ES's; with Batocera's rendering (`batocera` themes), draws
-  marked `smooth` use `GL_LINEAR` both ways, switched with two
-  `glTexParameterf` calls only when a texture changes kind (never with
-  ES's rendering); see the
-  [theme rendering notes](batocera-theme-rendering.md),
-  "Batocera's rendering".
+* Filters: ES's; with Batocera's rendering (`batocera` themes), draws marked
+  `smooth` use `GL_LINEAR` both ways, switched with two `glTexParameterf`
+  calls only when a texture changes kind (never with ES's rendering); see
+  the [theme rendering notes](batocera-theme-rendering.md), "Batocera's
+  rendering".
 * RGBA texels are `0xAARRGGBB` words in RAM:
   * desktop GL 1.4: `GL_BGRA` + `GL_UNSIGNED_INT_8_8_8_8_REV` (core since
     GL 1.2), uploaded as-is, internal format `GL_RGBA`;

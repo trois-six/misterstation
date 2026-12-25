@@ -143,34 +143,34 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 
 ## Installing and updating the databases
 
-* **On MiSTer**: UPDATES > OPTIONAL DATABASES > **GAME ARTWORK
-  DATABASES** (also SCRAPER > MISTER ARTWORK > INSTALL OR UPDATE THE
-  DATABASES): one row per system in BOXES, SCREENSHOTS and TITLE SCREENS,
-  INSTALLED (with the boxes' style: 2D BOXES, 3D BOXES, BOX + SCREENSHOT)
-  or NOT INSTALLED. A on a missing box pack asks for the style (the
-  cursor on the one Update_All would give the pack: its saved style for
-  it, `chipster6502_artwork_db_styles` in
+* **On MiSTer**: UPDATES > OPTIONAL DATABASES > **GAME ARTWORK DATABASES**
+  (also SCRAPER > MISTER ARTWORK > INSTALL OR UPDATE THE DATABASES): one row
+  per system in BOXES, SCREENSHOTS and TITLE SCREENS, INSTALLED (with the
+  boxes' style: 2D BOXES, 3D BOXES, BOX + SCREENSHOT) or NOT INSTALLED. A on
+  a missing box pack asks for the style (the cursor on the one Update_All
+  would give the pack: its saved style for it,
+  `chipster6502_artwork_db_styles` in
   `Scripts/.config/update_all/update_all.json`, else its default style,
   `chipster6502_artwork_default_style`, else 2D BOXES, as its
-  `Config.artwork_style_for`; the store is read each time the screen
-  opens, on the menus' worker), then, as
-  every optional database, confirms and adds the section Update_All
-  writes[^update-all] (`[chipster6502/artworkdb-<system>]`,
-  `-screenshots`, `-titles`, `db_url` `.../artworkdb-<group>/db/<system>_<style>.json.zip`)
-  where Update_All keeps them, its own drop-in file
-  `downloader_chipster6502_artworkdb.ini` next to `downloader.ini`; A on
-  an installed one removes it (its files stay), from that file and from
-  `downloader.ini`, and turns off Update_All's *Select All* of its kind
-  when on, which would add it back. A pack enabled in Update_All shows
-  INSTALLED here and can be removed, one added here shows enabled in
-  Update_All, and neither tool duplicates the other's (see
-  [Update_All's own files](mister-system-update.md#update_alls-own-files)).
-  A section found in `downloader.ini` itself works too: Update_All moves it
-  to its file at its next save, and a removal here clears it from both.
-  START UPDATE then installs the pictures with the updater's progress, and
-  later updates keep them current; without a network the update fails at
-  once, as every update ([updater](mister-system-update.md)[^update]).
-  Changing a style is a removal then an addition.
+  `Config.artwork_style_for`; the store is read each time the screen opens,
+  on the menus' worker), then, as every optional database, confirms and adds
+  the section Update_All writes[^update-all]
+  (`[chipster6502/artworkdb-<system>]`, `-screenshots`, `-titles`, `db_url`
+  `.../artworkdb-<group>/db/<system>_<style>.json.zip`) where Update_All
+  keeps them, its own drop-in file `downloader_chipster6502_artworkdb.ini`
+  next to `downloader.ini`; A on an installed one removes it (its files
+  stay), from that file and from `downloader.ini`, and turns off
+  Update_All's *Select All* of its kind when on, which would add it back. A
+  pack enabled in Update_All shows INSTALLED here and can be removed, one
+  added here shows enabled in Update_All, and neither tool duplicates the
+  other's (see [Update_All's own
+  files](mister-system-update.md#update_alls-own-files)). A section found in
+  `downloader.ini` itself works too: Update_All moves it to its file at its
+  next save, and a removal here clears it from both. START UPDATE then
+  installs the pictures with the updater's progress, and later updates keep
+  them current; without a network the update fails at once, as every update
+  ([updater](mister-system-update.md)[^update]). Changing a style is a
+  removal then an addition.
 * **Without a network** (any installation): the `docs` folder copied to
   the SD card or a USB drive (from a computer that ran Update_All or
   cloned the media branches), or anywhere DATABASE FOLDER names. Nothing
@@ -183,17 +183,18 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 
 # Libretro
 
-* **Manual searches**: Libretro is asked only when it is the selected engine (SCRAPE FROM) or ticked in
-  SCRAPER > INCLUDED SCRAPERS, as its first search of a system downloads
-  that system's database; MiSTer Artwork, which reads the card, is
-  included by default like Batocera's engines
+* **Manual searches**: Libretro is asked only when it is the selected engine
+  (SCRAPE FROM) or ticked in SCRAPER > INCLUDED SCRAPERS, as its first
+  search of a system downloads that system's database; MiSTer Artwork, which
+  reads the card, is included by default like Batocera's engines
   (`scraper::in_manual_search`, `MANUAL_OPT_IN`). The tick shown is that
-  rule's result; Batocera's `DisabledManualScrapers` keeps its meaning
-  (the engines unticked: an engine named there is never asked); a value
-  that does not name Libretro leaves it out unless it is selected. A tick changed on Libretro is saved: ticked, in `EnabledManualScrapers`
-  (a MiSTerStation setting, empty by default); unticked, in
-  `DisabledManualScrapers` (then left out even when selected). Left as
-  shown, nothing is saved for it, so it keeps following SCRAPE FROM.
+  rule's result; Batocera's `DisabledManualScrapers` keeps its meaning (the
+  engines unticked: an engine named there is never asked); a value that does
+  not name Libretro leaves it out unless it is selected. A tick changed on
+  Libretro is saved: ticked, in `EnabledManualScrapers` (a MiSTerStation
+  setting, empty by default); unticked, in `DisabledManualScrapers` (then
+  left out even when selected). Left as shown, nothing is saved for it, so
+  it keeps following SCRAPE FROM.
 * SCRAPE FROM **Libretro**, no account. A system's database is
   downloaded the first time a scrape (manual or SCRAPE NOW) needs it, to
   `~/.emulationstation/scrapers/libretro/<Database>.rdb`, checked (read
@@ -299,10 +300,9 @@ closes).
   match whose hash disagrees for confirmation; MiSTerStation trusts the
   name first and uses the CRC only when the name fails (see above).
 * Degauss keeps every backup; MiSTerStation keeps three.
-* Libretro is left out of manual searches unless it is the selected
-  engine or ticked, so that a manual
-  search never downloads a database on its own; Degauss has no
-  multi-engine manual search.
+* Libretro is left out of manual searches unless it is the selected engine
+  or ticked, so that a manual search never downloads a database on its own;
+  Degauss has no multi-engine manual search.
 * Degauss's per-system "Artwork Pack Match" overrides do not exist (the
   manual search does that), nor do its pack health warnings and its
   "prepared" caches (nothing is prepared: the tables are read when a

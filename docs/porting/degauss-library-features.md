@@ -14,10 +14,10 @@ sources:
 
 # Scope
 
-Two features of the Degauss frontend's library[^degauss], re-implemented from its
-README and its ZIP notes[^degauss-zip] (its code is not used), on top of
-the 1:1 ES scan (`populateFolder`[^es-system]) and the MiSTer launcher.
-Neither changes what ES or Batocera does by default.
+Two features of the Degauss frontend's library[^degauss], re-implemented
+from its README and its ZIP notes[^degauss-zip] (its code is not used), on
+top of the 1:1 ES scan (`populateFolder`[^es-system]) and the MiSTer
+launcher. Neither changes what ES or Batocera does by default.
 
 | Feature | Setting (default) | Row | Code |
 |---|---|---|---|
@@ -62,10 +62,10 @@ of the menu; a change reloads the game lists when the menu closes (the
   holding the archive and the archive included) are left out with their
   games.
 * Each member left out is logged
-  (`MiSTer: zip <archive>: member <name>: <reason>`, the name escaped),
-  and each archive left out (`MiSTer: zip <archive>: skipped: <reason>`),
-  once per scan of the system (not at a reading from the library index,
-  nor at a launch).
+  (`MiSTer: zip <archive>: member <name>: <reason>`, the name escaped), and
+  each archive left out (`MiSTer: zip <archive>: skipped: <reason>`), once
+  per scan of the system (not at a reading from the library index, nor at a
+  launch).
 * A zip holding one game lists that game in the zip's folder, by its
   path in the zip (`Game.zip/inner.sms`, `Game.zip/In/inner.sms`: the
   same launch target as the zip's), its name the member's
@@ -152,12 +152,12 @@ recovered after a crash replaces the game's own entry when the switch was
 turned on in between.
 
 Nothing rewrites `gamelist.xml` to move an entry: the user's file changes
-only through ES's and Batocera's normal saves. The gamelist tools keep
-both kinds of entries: UPDATE GAMELISTS' packing keeps an entry whose
-path goes through a zip that exists (no `stat` finds a member), and CLEAN GAMELISTS keeps the entry of a zip listed
-as its game and those of a zip's games while the zip is listed whole.
-The launch target, so Main's saves and save states (named after the
-member), are the same either way.
+only through ES's and Batocera's normal saves. The gamelist tools keep both
+kinds of entries: UPDATE GAMELISTS' packing keeps an entry whose path goes
+through a zip that exists (no `stat` finds a member), and CLEAN GAMELISTS
+keeps the entry of a zip listed as its game and those of a zip's games while
+the zip is listed whole. The launch target, so Main's saves and save states
+(named after the member), are the same either way.
 
 Costs: free while off (the zip lookups in the gamelist reading, CLEAN
 GAMELISTS and the custom collections run only when a zip's path is not in
