@@ -145,6 +145,15 @@ fn set_media(md: &mut MetaDataList, config: &Config, r: &Record, has: impl Fn(u8
             r.media_file(m)
         ))
     };
+    // a game the gamelist describes already (`ParseGamelistOnly`): what it
+    // names may be another file of the cache, or gone with the game
+    let cache = config::server_cache_dir(&config.url);
+    for m in &media::ALL {
+        let current = md.get(m.field);
+        if !current.is_empty() && (current.starts_with(&cache) || !Path::new(current).exists()) {
+            md.set_str(m.field, "");
+        }
+    }
     for (i, m) in media::ALL.iter().enumerate().filter(|(_, m)| !m.image_only) {
         if md.get(m.field).is_empty()
             && let Some(path) = path(i)
@@ -235,6 +244,11 @@ pub fn inject(system: &SystemDataRef) -> bool {
         }
         game.set_remote(true);
         let mut md = game.metadata.borrow_mut();
+        // read from a playlist or sheet that is not here (`ParseGamelistOnly`):
+        // once downloaded, its discs would be games of their own
+        if !md.get("multidisk").is_empty() {
+            md.set_str("multidisk", "");
+        }
         set_texts(&mut md, &r);
         set_media(&mut md, &l.config, &r, |k| l.media.contains(&(k, r.rom_id)));
         if l.favorites.contains(&format!("{name}/{}", r.file)) {
@@ -708,6 +722,79 @@ mod tests {
         assert!(delete_local(&riven));
         assert!(!Path::new(riven.get_path()).exists());
         assert!(Path::new(&mine).exists());
+        SystemData::delete_systems();
+    }
+
+    /// Upstream's 9e8b4269: a playlist that is not on the card was read, and
+    /// its empty list of discs kept.
+    #[test]
+    fn a_multi_disc_game_that_is_not_here_keeps_nothing_of_its_playlist() {
+        let server = FakeServer::start(|_| Answer::ok(b"game".to_vec()));
+        let url = server.url.clone();
+        let home = world(&url);
+        crate::core::settings::set_bool("RemoveMultiDiskContent", true);
+        system_conf::set("romm.sync.cover", "1");
+        let cover = |id: u32| snapshot::Media {
+            url: format!("/assets/romm/resources/roms/{id}/c.png"),
+            ..snapshot::Media::default()
+        };
+        let part = |n: u32| Part {
+            id: n,
+            size: 4,
+            path: format!("G (Disc {n}).chd"),
+            ..Part::default()
+        };
+        write(
+            &url,
+            "psx",
+            &[Record {
+                kind: Kind::Playlist,
+                folder: "G".into(),
+                parts: vec![part(1), part(2)],
+                discs: vec!["G (Disc 1).chd".into(), "G (Disc 2).chd".into()],
+                size: 8,
+                media: vec![cover(9)],
+                ..game("G.m3u", 9)
+            }],
+        );
+        let cache = config::server_cache_dir(&url);
+        std::fs::create_dir_all(format!("{cache}/covers")).unwrap();
+        std::fs::write(format!("{cache}/covers/9.png"), b"png").unwrap();
+        // the gamelist describes the game, deleted since, and is trusted
+        crate::core::settings::set_bool("ParseGamelistOnly", true);
+        home.write(
+            "roms/psx/gamelist.xml",
+            format!(
+                "<gameList><game><path>./G.m3u</path><name>G</name>\
+                 <image>{cache}/covers/8.png</image>\
+                 <marquee>./images/gone.png</marquee></game></gameList>"
+            )
+            .as_bytes(),
+        );
+        for trusted in [true, false] {
+            crate::core::settings::set_bool("ParseGamelistOnly", trusted);
+            SystemData::load_config(false);
+            assert_eq!(listed("psx"), [("G.m3u".to_owned(), true)]);
+            let g = games("psx").remove(0);
+            let md = g.metadata.borrow();
+            assert_eq!(md.get("multidisk"), "", "{trusted}");
+            assert!(md.get("image").ends_with("covers/9.png"), "{trusted}");
+            assert_eq!(md.get("marquee"), "", "{trusted}");
+            assert!(!md.was_changed());
+        }
+
+        // downloaded, then loaded again: still one game
+        let g = games("psx").remove(0);
+        let known = super::super::queue::run(
+            &Key::of(&g),
+            &std::sync::atomic::AtomicBool::new(false),
+            &mut |_, _| {},
+        )
+        .unwrap();
+        on_downloaded(&g, &known);
+        drop(g);
+        SystemData::load_config(false);
+        assert_eq!(listed("psx"), [("G.m3u".to_owned(), false)]);
         SystemData::delete_systems();
     }
 }
