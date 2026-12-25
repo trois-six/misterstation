@@ -2,7 +2,7 @@
 //! (`loadFile`, `parseTheme`, filters, subsets, includes, custom views,
 //! elements, properties), re-implemented from Batocera's behavior on the
 //! port's data model, with Batocera's bugs fixed where
-//! `docs/porting/batocera-theme-format.md` says so.
+//! `docs/porting/batocera-theme.md` says so.
 //!
 //! Everything here runs at theme load time only. A `retropie` theme never
 //! reaches this module.
