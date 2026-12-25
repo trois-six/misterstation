@@ -4,7 +4,7 @@
 //! `docs/porting/library-index.md`.
 //!
 //! * **A cache only.** Without an index, or with one that does not match
-//!   the files, a system is scanned and its gamelist read as before: the
+//!   the files, a system is scanned and its gamelist read as in ES: the
 //!   scan stays the reference. A valid index gives the tree the scan would
 //!   give, metadata and changed flags included, the log lines it would
 //!   write and its effects on the process-wide caches.

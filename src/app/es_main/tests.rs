@@ -138,7 +138,7 @@ fn geometry_options_set_the_settings() {
     assert_eq!(settings::get_int("ScreenOffsetY"), -20);
     assert_eq!(settings::get_int("ScreenRotate"), 3);
     assert_eq!(settings::get_int("MonitorID"), 1);
-    // Batocera (L18): the games' ` -monitor 1`
+    // Batocera: the games' ` -monitor 1`
     assert_eq!(crate::app::file_data::launch_monitor(), 1);
     crate::app::file_data::set_launch_monitor(-1);
     assert!(settings::get_bool("Windowed"));
@@ -816,7 +816,7 @@ fn launch_platform_recreates_the_display() {
 }
 
 /// With a screen owner, the display backend leaves the console to it
-/// (MiSTer's two pages); without one, it takes it as before.
+/// (MiSTer's two pages); without one, it takes it itself.
 #[test]
 fn a_screen_owner_manages_the_console() {
     crate::app::mister::fb_pages::set_test_console_managed(Some(false));

@@ -120,8 +120,8 @@ pub fn is_enabled() -> bool {
     system_conf::get_bool(ENABLED, false)
 }
 
-/// Whether a paired device synchronizes at start (the owner's decision:
-/// the one use of the network at start, which can be turned off).
+/// Whether a paired device synchronizes at start (the one use of the
+/// network at start, which can be turned off).
 pub fn syncs_at_start() -> bool {
     system_conf::get_bool(SYNC_AT_START, true)
 }
@@ -157,7 +157,7 @@ impl Config {
             follow: Follow {
                 favorites: system_conf::get_bool(FAVORITES, false),
                 play_time: system_conf::get_bool(PLAY_SESSIONS, false),
-                // Batocera only (owner's decision)
+                // Batocera only
                 saves: installation::is_batocera() && system_conf::get_bool(SYNC_SAVES, false),
             },
             hidden_systems: read_set(HIDDEN_SYSTEMS),

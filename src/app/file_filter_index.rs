@@ -5,10 +5,10 @@
 //! * ES's dimensions (players, publisher / developer, rating, favorite,
 //!   hidden, kidgame) indexed as in ES, at load; players also match by
 //!   range (a `1-4` game shows under `2`);
-//! * the genre dimension on Batocera's normalized genres (owner's
-//!   decision): its keys are genre ids (`crate::app::genres`), a game
-//!   under each of its recognized genres and their parent genres; a game
-//!   whose genre names no known genre has no key;
+//! * the genre dimension on Batocera's normalized genres: its keys are
+//!   genre ids (`crate::app::genres`), a game under each of its recognized
+//!   genres and their parent genres; a game whose genre names no known
+//!   genre has no key;
 //! * Batocera's dimensions (family, tag, year, language, region, already
 //!   played, achievements, vertical, light gun, wheel, trackball, spinner,
 //!   having / missing media) and the genres, indexed lazily: nothing is

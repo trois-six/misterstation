@@ -87,7 +87,7 @@ fn arguments_of_each_mode() {
         "emulatorlauncher -netplaymode spectator -netplayport 55435 -netplayip \
          host-2.lan -netplaysession YWJjZGVmZ2hpams= -netplaypass \"p a s s\""
     );
-    // SEC-13: a room announcing anything else adds no argument at all
+    // A room announcing anything else adds no argument at all
     o.ip = "1.2.3.4;reboot".to_owned();
     assert_eq!(argument(&o), "");
 }
@@ -169,7 +169,7 @@ fn launch_rules() {
         resolve_launch_options(&game(&snes), client.clone()).net_play_mode,
         NetPlayMode::Disabled
     );
-    // nor for a room announcing what no emulator can be given (SEC-13)
+    // nor for a room announcing what no emulator can be given
     assert_eq!(
         resolve_launch_options(
             &game(&nes),
@@ -403,7 +403,7 @@ fn retroarch_arguments_of_each_mode() {
     system_conf::set("global.netplay.nickname", "");
 }
 
-/// SEC-13: the lobby is fetched over plain HTTP, so its rooms choose the
+/// The lobby is fetched over plain HTTP, so its rooms choose the
 /// address, port and relay session a launch would hand the emulator.
 #[test]
 fn hostile_rooms_are_refused() {
@@ -491,8 +491,8 @@ fn hostile_rooms_are_refused() {
     }));
 }
 
-/// SEC-13: a hostile room reaching a launch adds no argument, and the
-/// hosting port of the settings is a port or nothing.
+/// A hostile room reaching a launch adds no argument, and the hosting port
+/// of the settings is a port or nothing.
 #[test]
 fn hostile_values_add_no_argument() {
     let _lock = crate::core::test_lock::lock();
@@ -610,7 +610,7 @@ fn plain_es_mode_launches() {
              --port 55435 --nick \"MISTERSTATION Player\""
         )
     );
-    // SEC-13: a hostile room is refused, the game launches without netplay
+    // A hostile room is refused, the game launches without netplay
     // (and without `%NETPLAY%` added to its command)
     let hostile = join("10.0.0.5 --appendconfig /tmp/x");
     assert_eq!(

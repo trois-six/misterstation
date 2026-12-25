@@ -1,4 +1,4 @@
-//! Batocera's emulators and cores of a system (E1, system model side):
+//! Batocera's emulators and cores of a system (system model side):
 //! `<emulators><emulator name command incompatible_extensions><cores>
 //! <core default netplay command incompatible_extensions>name</core>...`
 //! in `es_systems.cfg`, parsed with the file and resolved against the

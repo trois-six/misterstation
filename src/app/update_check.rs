@@ -1,16 +1,15 @@
-//! The automatic check for updates (feature Y12, not an ES file):
-//! Batocera's `CheckUpdatesComponent` (`NetworkThread.cpp`), run by its
+//! The automatic check for updates (not an ES file): Batocera's
+//! `CheckUpdatesComponent` (`NetworkThread.cpp`), run by its
 //! `WatchersManager`, re-implemented from its behavior, on every
 //! installation MiSTerStation runs on.
 //!
-//! The owner's decision of 2026-11-29: **on by default** (Batocera's
-//! `updates.enabled`, `1` in Batocera's `batocera.conf`), turned off in
-//! the update menu (CHECK FOR UPDATES on a Batocera installation, CHECK
-//! FOR UPDATES AUTOMATICALLY in MiSTer's UPDATES); it **only checks**, and
-//! shows Batocera's notice, `\u{F019}  UPDATE AVAILABLE: <what>`, once an
-//! update is found (then, as Batocera, it checks no more until the next
-//! start). The one exception to the air-gap rule's "no network access on
-//! its own".
+//! **On by default** (Batocera's `updates.enabled`, `1` in Batocera's
+//! `batocera.conf`), turned off in the update menu (CHECK FOR UPDATES on a
+//! Batocera installation, CHECK FOR UPDATES AUTOMATICALLY in MiSTer's
+//! UPDATES); it **only checks**, and shows Batocera's notice,
+//! `\u{F019}  UPDATE AVAILABLE: <what>`, once an update is found (then, as
+//! Batocera, it checks no more until the next start). The one exception to the
+//! air-gap rule's "no network access on its own".
 //!
 //! # Schedule
 //!

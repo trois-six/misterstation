@@ -1,4 +1,4 @@
-//! Batocera's system metadata (D23): `SystemMetadata` (`<manufacturer>`,
+//! Batocera's system metadata: `SystemMetadata` (`<manufacturer>`,
 //! `<release>`, `<hardware>` of `es_systems.cfg`), and the defaults of
 //! systems whose `es_systems.cfg` has none (every ES file) from
 //! `resources/systems.tsv`, a data file authored for MiSTerStation (MIT,

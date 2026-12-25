@@ -263,7 +263,7 @@ pub fn parse_args(
                 let monitor = atoi(&argv[i + 1]);
                 i += 1; // skip the argument value
                 settings::set_int("MonitorID", monitor);
-                // Batocera: games launched with ` -system ` get it (L18)
+                // Batocera: games launched with ` -system ` get it
                 crate::app::file_data::set_launch_monitor(monitor);
             }
             "--resolution" => {
@@ -1099,7 +1099,7 @@ impl PlatformState {
                     SCREEN_RESIZED.with(|r| r.set(true));
                 }
                 self.screen_size = size;
-                // Batocera (I8): where the pointer is on the screen
+                // Batocera: where the pointer is on the screen
                 crate::core::mouse::set_geometry(p.geometry);
                 renderer::init(p.geometry, p.backend);
                 Some(p.events)
@@ -1366,7 +1366,7 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Batocera: startup game (E10)
+// Batocera: startup game
 
 /// What [`launch_startup_game`] runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1467,7 +1467,7 @@ fn launch_startup_game(cmd: &CmdLine) {
             // the controllers are known only if the input layer already
             // lists them (see `file_data::controllers`)
             // (Batocera's text, with backslashes added where it would not
-            // hold, or the launch refused: SEC-7)
+            // hold, or the launch refused)
             let command = if command.contains(file_data::CONTROLLERS_PLACEHOLDER) {
                 let pads = controllers::configure_emulators("/tmp");
                 let expansion = file_data::expand_startup_command(&command, &pads);
@@ -1586,7 +1586,7 @@ pub fn install_theme_environment() {
     let mut env =
         ThemeEnvironment::from_settings(&theme_arch(), width, height, output_width, output_height);
     // MiSTer mode: `auto` also detects the Batocera themes whose Batocera
-    // parts ES ignores (owner's decision of 2026-11-14)
+    // parts ES ignores
     env.dialect = env.dialect.on_mister(mister::framebuffer::is_mister());
     theme_data::set_environment(env);
 }
@@ -2371,8 +2371,8 @@ pub fn main() -> i32 {
 
 /// MiSTer mode: the first Sinden light gun plugged in offers the Sinden
 /// cores database (a function pointer the gun scan calls), and its
-/// driver's program, when missing, is downloaded once per plug (the owner's
-/// decision of 2026-11-27) before the Sinden is disabled.
+/// driver's program, when missing, is downloaded once per plug before the
+/// Sinden is disabled.
 fn set_mister_sinden_hooks() {
     #[cfg(feature = "mister-system")]
     if crate::app::mister::system::enabled() {
@@ -2469,7 +2469,7 @@ pub fn run(argv: &[String]) -> i32 {
     crate::app::guis::gui_menu::apply_log_level();
     // MiSTerStation's name and version where ES logs its own
     log::info!("MiSTerStation - v{MISTERSTATION_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
-    // Batocera (T2): the UI language's catalog, nothing in English
+    // Batocera: the UI language's catalog, nothing in English
     crate::core::locale::set_language(&startup_language(|name| std::env::var(name).ok()));
 
     //always close the log on exit
@@ -2503,11 +2503,11 @@ pub fn run(argv: &[String]) -> i32 {
     // controller tables and of the achievements (looked up when first
     // asked, once per game)
     crate::app::file_filter_index::set_game_trait_provider(Some(file_data::FileData::game_trait));
-    // Batocera's game menu (G-1): a long A (X with GameOptionsAtNorth) in
+    // Batocera's game menu: a long A (X with GameOptionsAtNorth) in
     // the game lists
     register_game_options();
-    // Batocera's save states (K3, K4) and media viewers (J1-J6): the
-    // game lists' services, two pointers until a game list uses them
+    // Batocera's save states and media viewers: the game lists' services,
+    // two pointers until a game list uses them
     register_save_states_and_viewers();
     set_mister_sinden_hooks();
     // window.pushGui(ViewController::get()): the window holds the
@@ -2559,7 +2559,7 @@ pub fn run(argv: &[String]) -> i32 {
         boot_tasks::start();
     }
 
-    // Batocera's `start` event (X1), before the systems load
+    // Batocera's `start` event, before the systems load
     crate::core::scripting::fire_event("start", &[]);
 
     // Batocera's theme dialect reads the board, the screen and the settings
@@ -2608,7 +2608,7 @@ pub fn run(argv: &[String]) -> i32 {
         input_manager::init(events);
     }
 
-    // Batocera (T1): the screen reader, when `TTS` is on (one settings
+    // Batocera: the screen reader, when `TTS` is on (one settings
     // read otherwise)
     if settings::get_bool("TTS") && !text_to_speech::enable(true, false) {
         log::warn!("TTS: the screen reader is on but cannot start");
@@ -2649,7 +2649,7 @@ pub fn run(argv: &[String]) -> i32 {
     // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
     // STARTUP is on
     crate::app::retro_achievements::index_at_startup();
-    // Batocera's automatic check for updates (Y12): a timer for the first
+    // Batocera's automatic check for updates: a timer for the first
     // check while it is on, nothing otherwise
     crate::app::update_check::start();
     // RomM: one silent look at the library once a server is paired,

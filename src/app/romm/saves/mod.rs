@@ -1,7 +1,6 @@
-//! SYNC SAVES (Batocera's `RommSaves`), on a Batocera installation only
-//! (owner's decision): the save and the save states of a game of the
-//! server follow the user between devices, through RomM's channels and
-//! snapshots.
+//! SYNC SAVES (Batocera's `RommSaves`), on a Batocera installation only:
+//! the save and the save states of a game of the server follow the user
+//! between devices, through RomM's channels and snapshots.
 //!
 //! A ledger remembers which snapshot the files here come from. Before a
 //! launch the server's current snapshot is compared with it ([`decide`]);

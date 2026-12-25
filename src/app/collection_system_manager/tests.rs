@@ -1441,7 +1441,7 @@ fn getlines_like_std_getline() {
     assert_eq!(getlines(b"\n"), [""]);
 }
 
-// ---- Batocera's collections (C1-C4, C6, C8, C9, C11) ----------------------
+// ---- Batocera's collections ----------------------
 
 fn set_deps(f: impl FnOnce(&mut deps::TestDeps)) {
     deps::TEST.with(|t| f(&mut t.borrow_mut()));
@@ -2333,7 +2333,7 @@ fn theme_collections_info() {
     )
     .unwrap();
     settings::set_string("ThemeSet", "mytheme");
-    // C10: the declared collections can be created from the theme
+    // The declared collections can be created from the theme
     assert_eq!(
         get_unused_systems_from_theme(),
         ["racing", "shooters", "unused"]

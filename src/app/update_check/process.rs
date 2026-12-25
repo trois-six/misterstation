@@ -3,14 +3,14 @@
 //!
 //! A check makes many small allocations: the MiSTer check parses
 //! Downloader's store (about 5 MB of heap at its peak on armv7), the
-//! release check TLS and JSON. On the check's thread they came from the
-//! program's allocator, and the DE10-Nano's (musl's mallocng) kept 7 to
-//! 8 MB of them resident for good once the check had ended, while the
-//! live heap had grown by 0.3 MB: groups of the allocator the check had
-//! freed, partly taken again by the UI's later allocations, so never
-//! given back (measured on the board on 2026-12-05, every theme: carbon
-//! 28.7 MB of RSS before the check, 36.4 MB after;
-//! `docs/porting/mister-system-update.md`, "Memory").
+//! release check TLS and JSON. On a thread of the program they would come
+//! from its allocator, and the DE10-Nano's (musl's mallocng) keeps 7 to 8
+//! MB of them resident for good once the check has ended, while the live
+//! heap has grown by 0.3 MB: groups of the allocator the check has freed,
+//! partly taken again by the UI's later allocations, so never given back
+//! (measured that way on the board with every theme: carbon 28.7 MB of RSS
+//! before the check, 36.4 MB after; `docs/porting/mister-system-update.md`,
+//! "Memory").
 //!
 //! So the check thread runs the plan's check in a child,
 //! `/proc/self/exe --update-check <plan> <log level>` (the running
@@ -22,7 +22,7 @@
 //! the outcome. The thread reads them and waits for the child; [`kill`]
 //! ends it at exit (and the child dies with the thread that started it,
 //! `PR_SET_PDEATHSIG`). A child that cannot be started: the check runs on
-//! the thread, as before.
+//! the thread.
 //!
 //! Same outcomes, report, log lines and schedule as a check on the
 //! thread; the process costs an `exec` of the binary already in the page

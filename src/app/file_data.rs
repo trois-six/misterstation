@@ -709,7 +709,7 @@ impl FileData {
 
     /// `getThumbnailPath()`.
     ///
-    /// Batocera, with `LocalArt` (D12): `images/<name>-thumb.png|.jpg`
+    /// Batocera, with `LocalArt`: `images/<name>-thumb.png|.jpg`
     /// first (cached in the metadata), then the image,
     /// `images/<name>-image` and `images/<name>`.
     pub fn get_thumbnail_path(&self) -> String {
@@ -751,7 +751,7 @@ impl FileData {
         String::new()
     }
 
-    /// Batocera's `findLocalArt(type, exts)` (D12): with `LocalArt`, the
+    /// Batocera's `findLocalArt(type, exts)`: with `LocalArt`, the
     /// first existing `<start path>/images/<display name>-<kind><ext>`
     /// (`<display name><ext>` for an empty kind), also looking in
     /// `<start path>/videos/` for `<display name>-video<ext>` and
@@ -794,7 +794,7 @@ impl FileData {
         }
     }
 
-    /// `getShowFilenames()` of the file's system (V5): `ShowFilenames`, or
+    /// `getShowFilenames()` of the file's system: `ShowFilenames`, or
     /// its `<system>.ShowFilenames` override.
     fn show_filenames(&self) -> bool {
         self.system
@@ -807,7 +807,7 @@ impl FileData {
     /// ` [SYSTEM]` when `CollectionShowSystemInfo`; it is computed again
     /// after [`refresh_metadata`](Self::refresh_metadata).
     ///
-    /// Batocera (V5): with `ShowFilenames` (or `<system>.ShowFilenames`)
+    /// Batocera: with `ShowFilenames` (or `<system>.ShowFilenames`)
     /// on, a game or sub-folder shows its file name
     /// ([`get_display_name`](Self::get_display_name)); a collection entry
     /// follows its source's system.
@@ -960,7 +960,7 @@ impl FileData {
 
     /// `getVideoPath()`.
     ///
-    /// Batocera, with `LocalArt` (D12): also `videos/<name>-video.mp4` and
+    /// Batocera, with `LocalArt`: also `videos/<name>-video.mp4` and
     /// `videos/<name>.mp4`; a found path is cached in the metadata.
     pub fn get_video_path(&self) -> String {
         let mut video = self.metadata.borrow().get("video").to_owned();
@@ -976,7 +976,7 @@ impl FileData {
 
     /// `getMarqueePath()`.
     ///
-    /// Batocera (D12): a local marquee is cached in the metadata.
+    /// Batocera: a local marquee is cached in the metadata.
     pub fn get_marquee_path(&self) -> String {
         let mut marquee = self.metadata.borrow().get("marquee").to_owned();
 
@@ -994,7 +994,7 @@ impl FileData {
     /// ES quirk: unlike the other paths, the local image is looked up even
     /// when `LocalArt` is off.
     ///
-    /// Batocera (D12): a `.png` game (or a PNG `.p8` cart of `pico8`) is
+    /// Batocera: a `.png` game (or a PNG `.p8` cart of `pico8`) is
     /// its own image; with `LocalArt`, `images/<name>.png|.jpg` is tried
     /// too and a found local image is cached in the metadata.
     pub fn get_image_path(&self) -> String {
@@ -1104,12 +1104,11 @@ impl FileData {
     /// system being viewed let through.
     ///
     /// Batocera's additions ([`DisplayOptions`]): hidden games left out
-    /// unless `ShowHiddenFiles` (F13); games with one of the system's
-    /// hidden extensions left out (D24, `<system>.HiddenExt`); the folder
-    /// view mode (V6: `never`
-    /// lists the games of every sub-folder, sorted like the system,
-    /// `having multiple games` shows the game of a one-game folder in its
-    /// place); favorites (F4) and folders (F5) on top. The order of
+    /// unless `ShowHiddenFiles`; games with one of the system's hidden
+    /// extensions left out (`<system>.HiddenExt`); the folder view mode
+    /// (`never` lists the games of every sub-folder, sorted like the
+    /// system, `having multiple games` shows the game of a one-game folder
+    /// in its place); favorites and folders on top. The order of
     /// [`get_children`](Self::get_children) (what `sort` produced) is not
     /// changed.
     ///
@@ -1311,9 +1310,9 @@ impl FileData {
     ///
     /// Batocera: with `displayed_only`, the files the game lists do not
     /// show are left out too ([`DisplayedFilesContext`]): hidden games
-    /// (F13) and, for games, the system's hidden extensions (D24). ES
-    /// counted hidden games ("N GAMES AVAILABLE", the "all games"
-    /// collection) that its lists, following Batocera, no longer show.
+    /// and, for games, the system's hidden extensions. ES counted hidden
+    /// games ("N GAMES AVAILABLE", the "all games" collection) that the
+    /// lists, following Batocera, do not show.
     pub fn get_files_recursive(&self, type_mask: u32, displayed_only: bool) -> Vec<FileDataRef> {
         let mut out = Vec::new();
         let system = self.get_system();
@@ -1556,7 +1555,7 @@ impl FileData {
             .unwrap_or_default()
     }
 
-    // Batocera: emulators, cores and game options (E1, D9) ---------------
+    // Batocera: emulators, cores and game options ---------------
 
     /// The file a collection entry stands for (`getSourceFileData()`).
     fn source(&self) -> &FileData {
@@ -1566,7 +1565,7 @@ impl FileData {
         }
     }
 
-    // Batocera: arcade and controller traits (D33, D34) ----------------------
+    // Batocera: arcade and controller traits ----------------------
 
     /// The game's arcade and controller flags: `VERTICAL` for a vertical
     /// set of an arcade system (Batocera's `isVerticalArcadeGame`), and
@@ -1732,7 +1731,7 @@ impl FileData {
     }
 
     /// `isExtensionCompatible()`: false when the game's extension is in the
-    /// `incompatible_extensions` of its emulator or core (E3).
+    /// `incompatible_extensions` of its emulator or core.
     pub fn is_extension_compatible(&self) -> bool {
         let system = self.source().get_system();
         if system.get_emulators().is_empty() {
@@ -1752,8 +1751,8 @@ impl FileData {
         self.env_data.mister.is_some() && mister::framebuffer::is_mister()
     }
 
-    /// The game's choices for its MGL on a MiSTer: its core (E1/D9) and
-    /// its `mister.` options (E6). No RetroArch option in MiSTer mode.
+    /// The game's choices for its MGL on a MiSTer: its core and its
+    /// `mister.` options. No RetroArch option in MiSTer mode.
     fn mister_choice(&self) -> mister::launcher::GameChoice {
         mister::launcher::GameChoice {
             core: self.get_core(true),
@@ -1849,7 +1848,7 @@ impl FileData {
     /// `game-start` event arguments).
     ///
     /// Batocera's `getlaunchCommand`: the command of the game's emulator
-    /// and core (E1), and the placeholders listed in [`expand_command`].
+    /// and core, and the placeholders listed in [`expand_command`].
     pub fn launch_command(&self) -> LaunchCommand {
         self.launch_command_in(true, LAUNCH_TEMP_DIR)
     }
@@ -1870,7 +1869,7 @@ impl FileData {
 
         let source = self.source();
         let system = source.get_system();
-        // Batocera's save states (K3): a state of another emulator or core
+        // Batocera's save states: a state of another emulator or core
         // launches with that one's command
         let states =
             include_controllers.then(|| crate::app::save_states::LaunchPlaceholders::new(source));
@@ -1881,7 +1880,7 @@ impl FileData {
                 self.core_in(&*system, true),
             )
         });
-        // Batocera installation and plain ES mode: the netplay launch (R3),
+        // Batocera installation and plain ES mode: the netplay launch,
         // joining with the host's core
         let (mut template, net_play, retroarch) = netplay::launch_template(
             &system,
@@ -1893,7 +1892,7 @@ impl FileData {
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         // ES's text for each value, with ES's backslashes added where it
-        // would not hold (SEC-7, `expand_command`)
+        // would not hold (`expand_command`)
         let lookup = |key: &str| {
             Some(match key {
                 "ROM" => PlaceholderValue::escaped_path(self.get_path()).path(),
@@ -1922,19 +1921,19 @@ impl FileData {
                 // the startup game's: filled in at boot
                 "CONTROLLERSCONFIG" => PlaceholderValue::kept(key),
                 // Batocera installation and plain ES mode: the netplay
-                // arguments (R3), RetroArch's for a RetroArch command in
+                // arguments, RetroArch's for a RetroArch command in
                 // plain ES mode; empty elsewhere
                 "NETPLAY" => {
                     PlaceholderValue::pieces(netplay::argument_pieces(&net_play, retroarch))
                 }
-                // Batocera's save states (K3, E7): its `emulatorlauncher`
+                // Batocera's save states: its `emulatorlauncher`
                 // arguments as placeholders
                 "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {
                     Some(states) => states.value(key)?,
                     None => PlaceholderValue::raw(String::new()),
                 },
-                // the options engine's (E6): `%OPTION:<key>%`,
-                // `%RETROARCHCONFIG%` (SEC-7: only a key without blanks is
+                // the options engine's: `%OPTION:<key>%`,
+                // `%RETROARCHCONFIG%` (only a key without blanks is
                 // one, `%OPTION: "$(...) %%ROM%` is template text)
                 _ if key == "RETROARCHCONFIG" || is_option_key(key) => {
                     let value =
@@ -1985,9 +1984,9 @@ impl FileData {
     ///
     /// Batocera: the command is built before the UI is released (it reads
     /// the controllers); the statistics change only when the game exited
-    /// with code 0 (E9), the play time is added for sessions of 10 seconds
-    /// or more (D10); exit codes 200 to 300 show an error popup (E8).
-    /// Returns whether the game exited with code 0.
+    /// with code 0, the play time is added for sessions of 10 seconds or
+    /// more; exit codes 200 to 300 show an error popup. Returns whether the
+    /// game exited with code 0.
     pub fn launch_game(self: &Rc<Self>) -> bool {
         log::info!("Attempting to launch game...");
 
@@ -2021,7 +2020,7 @@ impl FileData {
         // it is off)
         let saves = crate::app::guis::gui_romm_saves::Playing::new(self);
 
-        // Batocera (T1): the screen reader is silenced (`say(" ")`)
+        // Batocera: the screen reader is silenced (`say(" ")`)
         crate::core::text_to_speech::stop();
         crate::core::audio_manager::prepare_game_launch();
         crate::core::audio_manager::deinit();
@@ -2124,7 +2123,7 @@ impl FileData {
         );
     }
 
-    /// Batocera's play time (D10): a session of `elapsed` seconds is added
+    /// Batocera's play time: a session of `elapsed` seconds is added
     /// to `gametime` when it lasted 10 seconds or more (a shorter one is
     /// probably a loading problem).
     pub(crate) fn add_game_time(&self, elapsed: time_util::TimeT) {
@@ -2136,14 +2135,14 @@ impl FileData {
         md.set("gametime", game_time.to_string());
     }
 
-    /// The launch splash of the game (E13): its image and name, shown by
+    /// The launch splash of the game: its image and name, shown by
     /// the window while the launch effect plays (`ViewController::launch`
     /// calls it before the effect).
     pub fn show_launch_splash(&self) {
         window::set_custom_splash_screen(&self.get_image_path(), &self.get_name());
     }
 
-    // Batocera: startup game (E10) -------------------------------------------
+    // Batocera: startup game -------------------------------------------
 
     /// Whether this game is launched at startup.
     pub fn is_startup_game(&self) -> bool {
@@ -2158,7 +2157,7 @@ impl FileData {
     pub fn set_startup_game(&self, on: bool) {
         if on {
             let command = self.startup_command();
-            // SEC-7: a line break in the path or the command would write
+            // A line break in the path or the command would write
             // lines of their own into `batocera.conf` (another command run
             // at the next start). An empty command (a system without one,
             // or a template refused by `expand_command`, already logged)
@@ -2213,13 +2212,13 @@ impl FileData {
         }
     }
 
-    // Batocera: languages and regions (D8) -----------------------------------
+    // Batocera: languages and regions -----------------------------------
 
     /// `detectLanguageAndRegion(overWrite)`: the `lang` and `region`
     /// metadata of a game from the tags of its file name, unless one is
     /// already set (or with `overwrite`). Lean: the values stay in memory,
     /// the gamelist is not marked changed (Batocera rewrote every
-    /// gamelist); a caller persisting them (REDETECT, D21) marks it.
+    /// gamelist); a caller persisting them (REDETECT) marks it.
     pub fn detect_language_and_region(&self, overwrite: bool) {
         if self.r#type != FileType::Game || self.get_system().is_collection() {
             return;
@@ -2246,7 +2245,7 @@ impl FileData {
         }
     }
 
-    /// REDETECT ALL GAMES' LANG/REGION for one game (D21): the detection,
+    /// REDETECT ALL GAMES' LANG/REGION for one game: the detection,
     /// overwriting, kept for the gamelist (the metadata is marked changed;
     /// `gamelist::redetect_languages_and_regions` clears the mark again on
     /// the games whose values did not change).
@@ -2259,7 +2258,7 @@ impl FileData {
         self.metadata.borrow_mut().set_dirty();
     }
 
-    // Batocera: game files (G-3) ---------------------------------------------
+    // Batocera: game files ---------------------------------------------
 
     /// `hasContentFiles()`: a `.m3u`, `.cue`, `.ccd` or `.gdi` game of a
     /// system that lists other extensions too (its members are games of
@@ -2290,7 +2289,7 @@ impl FileData {
     }
 
     /// Batocera's `deleteGameFiles()` for the game itself: removes the game
-    /// file and the files it is made of (G-3), or the whole folder of a
+    /// file and the files it is made of, or the whole folder of a
     /// directory game. The media are left to the caller, which keeps ES's
     /// check for media shared with another game.
     pub fn delete_game_files(&self) {
@@ -2426,8 +2425,8 @@ thread_local! {
     static LAUNCH_MONITOR: Cell<i32> = const { Cell::new(-1) };
 }
 
-/// `--monitor N`: games whose command holds ` -system ` get ` -monitor N`
-/// (L18). ES's own `MonitorID` (default 0) keeps placing the window.
+/// `--monitor N`: games whose command holds ` -system ` get ` -monitor N`.
+/// ES's own `MonitorID` (default 0) keeps placing the window.
 pub fn set_launch_monitor(monitor: i32) {
     LAUNCH_MONITOR.with(|m| m.set(monitor));
 }
@@ -2454,7 +2453,7 @@ fn log_expansion(path: &str, template: &str, expansion: &Expansion) {
     }
 }
 
-/// Whether a template holds one of the save-state placeholders (E7): its
+/// Whether a template holds one of the save-state placeholders: its
 /// arguments then go where the template puts them, not at the end.
 fn has_state_placeholder(template: &str) -> bool {
     ["%STATE_SLOT%", "%STATE_FILE%", "%AUTOSAVE%", "%STATE_ARGS%"]
@@ -2464,10 +2463,10 @@ fn has_state_placeholder(template: &str) -> bool {
 
 /// What Batocera's `getlaunchCommand` appends to the expanded `command`,
 /// as template text: ` -monitor N` when a monitor was given (`monitor` >=
-/// 0) and the command holds ` -system ` (L18), then, with `states` (a
-/// Batocera installation), ` %STATE_ARGS%` when the launch has save-state
-/// arguments (K6, `SaveState::setupSaveState`), so that the state file
-/// gets the same escaping as the placeholder (SEC-7).
+/// 0) and the command holds ` -system `, then, with `states` (a Batocera
+/// installation), ` %STATE_ARGS%` when the launch has save-state arguments
+/// (`SaveState::setupSaveState`), so that the state file gets the same
+/// escaping as the placeholder.
 fn appended_arguments(
     command: &str,
     monitor: i32,
@@ -2484,9 +2483,9 @@ fn appended_arguments(
     suffix
 }
 
-/// The system configuration key of the startup game's path (E10).
+/// The system configuration key of the startup game's path.
 pub const STARTUP_GAME_PATH_KEY: &str = "global.bootgame.path";
-/// The system configuration key of the startup game's command (E10).
+/// The system configuration key of the startup game's command.
 pub const STARTUP_GAME_CMD_KEY: &str = "global.bootgame.cmd";
 /// A startup command that is a MiSTer `load_core` target, not a shell
 /// command: `mister:<MGL or MRA path>`.
@@ -2511,8 +2510,7 @@ pub use command_text::{
 /// (`%STATE_ARGS%` with slot 1, `%STATE_FILE%`), the value of an option
 /// (`%OPTION%`, `%OPTION:<key>%`) and the netplay host;
 /// `%CONTROLLERSCONFIG%` kept as a startup game's stored command keeps it.
-/// The mapping of the SEC-7 review grid's test
-/// (`the_review_harness_grid_runs_nothing`).
+/// The same mapping as the test `the_launch_grid_runs_nothing`.
 #[cfg(fuzzing)]
 #[doc(hidden)]
 pub fn fuzz_expand_launch_command(template: &str, value: &str) -> Expansion {
@@ -2736,7 +2734,7 @@ fn exit_code_of(status: i32) -> i32 {
     }
 }
 
-/// `getMessageFromExitCode(exitCode)` (E8): the error popup's text. 250
+/// `getMessageFromExitCode(exitCode)`: the error popup's text. 250
 /// and 299 show `<temp_dir>/launch_error.log` (written by the launcher
 /// script, removed once read) when it has text.
 fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
@@ -2797,7 +2795,7 @@ fn launch_mister_core(
     }
 }
 
-// Batocera: emulators and cores of a system (E1) ---------------------------
+// Batocera: emulators and cores of a system ---------------------------
 
 /// What a game's emulator and core choice needs of its system (the system
 /// model of `system_data.rs`; a trait so that the resolution is tested
@@ -2852,7 +2850,7 @@ pub fn is_extension_compatible_in(
 }
 
 /// The players' controllers handed to emulators by `%CONTROLLERSCONFIG%`
-/// (E12, Batocera's `InputManager::configureEmulators`).
+/// (Batocera's `InputManager::configureEmulators`).
 ///
 /// The configured joysticks come from a provider the input layer
 /// registers ([`set_provider`]); without one there are none and the
@@ -2962,7 +2960,7 @@ pub mod controllers {
     /// Batocera's text: each followed by a space, the name between double
     /// quotes as is.
     ///
-    /// Batocera bug fixed (SEC-7): the name (the USB product string or the
+    /// Batocera bug fixed: the name (the USB product string or the
     /// Bluetooth device name) went into the double quotes as is, so `$( )`,
     /// `` ` `` or a `"` in it ran commands. The text stays Batocera's, with
     /// backslashes added where it would not hold, or the launch is refused
@@ -3159,7 +3157,7 @@ fn sort_files(
     *files = sorted;
 }
 
-/// Batocera's folder view modes (`FolderViewMode`, V6).
+/// Batocera's folder view modes (`FolderViewMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderViewMode {
     /// `always`: folders as ES shows them.
@@ -3206,7 +3204,7 @@ pub struct DisplayOptions {
     /// `getShowFavoritesFirst()`: `FavoritesFirst` or
     /// `<system>.FavoritesFirst`, never for `favorites` and `recent`.
     pub favorites_first: bool,
-    /// `<system>.HiddenExt` (D24, lower-cased, without the dot): games with
+    /// `<system>.HiddenExt` (lower-cased, without the dot): games with
     /// one of these extensions are left out; none for collections and
     /// non-game systems (`SystemData::get_hidden_extensions`).
     pub hidden_extensions: Vec<String>,
@@ -3238,7 +3236,7 @@ impl DisplayOptions {
 }
 
 /// Whether the extension of `file`'s name (lower-cased, without the dot)
-/// is one of `hidden` (`<system>.HiddenExt`, D24).
+/// is one of `hidden` (`<system>.HiddenExt`).
 fn has_hidden_extension(file: &FileData, hidden: &[String]) -> bool {
     let ext = path_extension(&file.path);
     let ext = ext.strip_prefix('.').unwrap_or(&ext).to_lowercase();

@@ -1,11 +1,10 @@
 //! The web API's rows of OTHER SETTINGS > TOOLS (Batocera's ENABLE PUBLIC
-//! WEB API ACCESS, feature M25), added through
-//! `menu_stubs::web_api_rows`. Not an ES file.
+//! WEB API ACCESS), added through `menu_stubs::web_api_rows`. Not an ES
+//! file.
 //!
 //! Batocera has the public access switch only (its server always runs)
-//! and asks for a reboot when it changes. Here, after the owner's
-//! decisions: ENABLE WEB API (`WebApi`: on on a Batocera installation,
-//! as Batocera's always runs, off elsewhere), ENABLE PUBLIC WEB API ACCESS
+//! and asks for a reboot when it changes. Here: ENABLE WEB API (`WebApi`: on on a Batocera
+//! installation, as Batocera's always runs, off elsewhere), ENABLE PUBLIC WEB API ACCESS
 //! (Batocera's `PublicWebAccess`), WEB API TOKEN (`WebApiToken`, made up
 //! when public access is turned on without one, or with one shorter than
 //! [`MIN_TOKEN_LEN`](super::MIN_TOKEN_LEN), and shown once; a secret:

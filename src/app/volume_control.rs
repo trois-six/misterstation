@@ -9,7 +9,7 @@
 //! the `AudioDevice` setting, index 0, of the card named by `AudioCard`,
 //! through [`crate::core::audio::alsa_ctl`] (kernel control ioctls,
 //! alsa-lib's simple-mixer semantics, including its value cache). When
-//! that element is missing, Batocera's fallback (AU10) takes the first
+//! that element is missing, Batocera's fallback takes the first
 //! active element with a playback volume, in alsa-lib's order. The
 //! Windows branch is not ported; elsewhere there is no mixer and the volume
 //! reads 0, like ES on a mixer that failed to open.
@@ -33,7 +33,7 @@
 //! initialized and then tracked from what is sent; only changes are sent
 //! (each command pops Main's volume OSD).
 //!
-//! Batocera (P5): its volume box shows changes made outside the frontend
+//! Batocera: its volume box shows changes made outside the frontend
 //! (other programs, Main_MiSTer's volume keys), which it notices by reading
 //! the mixer every 40 ms, `snd_mixer_handle_events` first. Here
 //! [`get_volume`] handles the mixer's pending events the same way, and
@@ -206,7 +206,7 @@ pub fn get_volume() -> i32 {
 
 /// `setVolume`: 0-100 (clamped).
 ///
-/// Batocera (P5): a change of the volume read back is reported to the
+/// Batocera: a change of the volume read back is reported to the
 /// window's volume box, which Batocera notices by reading the mixer every
 /// 40 ms; here the two reads (alsa-lib's cached values, or the MiSTer
 /// state kept in memory) happen only when the volume is set.
@@ -223,7 +223,7 @@ pub fn set_volume(volume: i32) {
     }
 }
 
-/// Batocera (P5): watches the volume changes made outside MiSTerStation
+/// Batocera: watches the volume changes made outside MiSTerStation
 /// while `on` (the window's volume box is on) and reports them to the box
 /// (see the module docs). The watch follows [`init`] / [`deinit`]. Creates
 /// the control (opening the mixer) when needed.
@@ -437,7 +437,7 @@ impl VolumeControl {
                                 self.mixer_handle = Some(mixer);
                             }
                             None => {
-                                // Batocera (AU10): the first active element
+                                // Batocera: the first active element
                                 // with a playback volume
                                 info!(
                                     "VolumeControl::init() - Unable to find mixer {} -> Search for alternative mixer",

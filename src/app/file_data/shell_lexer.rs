@@ -1,4 +1,4 @@
-//! The reading of a `<command>` template (new code, SEC-7): where each
+//! The reading of a `<command>` template (no ES equivalent): where each
 //! placeholder stands for the shell, level by level, and which constructs
 //! around it read its value as more than an argument.
 //!
@@ -3039,10 +3039,9 @@ mod tests {
         }
     }
 
-    /// SEC-7 (eighth review, 2): the evaluating constructs restrict only the
-    /// placeholders standing inside them (or reaching them through a variable
-    /// the template assigned from one); a construct elsewhere in the template
-    /// changes nothing.
+    /// The evaluating constructs restrict only the placeholders standing
+    /// inside them (or reaching them through a variable the template assigned
+    /// from one); a construct elsewhere in the template changes nothing.
     #[test]
     fn constructs_restrict_only_the_placeholders_inside_them() {
         let restricted = |t: &str| -> Vec<bool> {
@@ -3102,9 +3101,9 @@ mod tests {
         }
     }
 
-    /// SEC-7 (ninth review): shell options taking an argument before `-c`
-    /// (`-o NAME`, `-O NAME`, `+o NAME`, `--rcfile FILE`, `--init-file FILE`)
-    /// do not hide the shell's script.
+    /// Shell options taking an argument before `-c` (`-o NAME`, `-O NAME`,
+    /// `+o NAME`, `--rcfile FILE`, `--init-file FILE`) do not hide the
+    /// shell's script.
     #[test]
     fn options_with_an_argument_before_the_script() {
         let levels = |t: &str| -> Vec<Vec<(Context, bool)>> {
@@ -3131,9 +3130,9 @@ mod tests {
         assert!(!restricted[0].restrictions.is_empty());
     }
 
-    /// SEC-7 (ninth review): a script a shell reads deeper than the reading
-    /// follows refuses its placeholders (fails closed), never leaves them
-    /// unread; a quoted word nobody shown reads is not concerned.
+    /// A script a shell reads deeper than the reading follows refuses its
+    /// placeholders (fails closed), never leaves them unread; a quoted word
+    /// nobody shown reads is not concerned.
     #[test]
     fn scripts_deeper_than_the_reading_refuse_their_placeholders() {
         let refused = |t: &str| {
@@ -3164,9 +3163,8 @@ mod tests {
         assert_eq!(refused(&template), [false], "{template}");
     }
 
-    /// SEC-7 (ninth review): bash's `${X@P}` (prompt expansion, which runs
-    /// `$( )`) and the other `@` operators of a variable assigned from a
-    /// placeholder evaluate it.
+    /// Bash's `${X@P}` (prompt expansion, which runs `$( )`) and the other
+    /// `@` operators of a variable assigned from a placeholder evaluate it.
     #[test]
     fn at_operators_evaluate() {
         for template in [
@@ -3174,7 +3172,7 @@ mod tests {
             "X=%N%; emu ${X@E}",
             "for X in %N%; do emu \"${X@P}\"; done",
             "read -r X <<< %N%; emu \"${X@A}\"",
-            // (tenth review, 4: an array's element)
+            // (an array's element)
             "X=%N%; emu \"${X[0]@P}\"",
             "X=%N%; emu \"${X[@]@P}\"",
             "X=%N%; emu ${X[*]@E}",
@@ -3191,9 +3189,9 @@ mod tests {
         }
     }
 
-    /// SEC-7 (tenth review, 2): a runner running another runner, each
-    /// with its own options (those taking an argument, its operands), does
-    /// not hide the inner shell, nor the program a value names.
+    /// A runner running another runner, each with its own options (those
+    /// taking an argument, its operands), does not hide the inner shell,
+    /// nor the program a value names.
     #[test]
     fn runner_chains_show_the_inner_shell() {
         let levels = |t: &str| -> Vec<Vec<(Context, bool)>> {
@@ -3236,7 +3234,7 @@ mod tests {
             "${SHELL:-sh} -c \"emu %P%\"",
             "nice $SHELL -c \"emu %P%\"",
             "/usr/bin/time -f %e nice sh -c \"emu %P%\"",
-            // (round 11: `env`'s clusters, busybox's applets, more runners)
+            // (`env`'s clusters, busybox's applets, more runners)
             "env -iS 'sh -c' \"emu %P%\"",
             "env -vS'sh -c' \"emu %P%\"",
             "env -uS sh -c \"emu %P%\"",
@@ -3280,10 +3278,9 @@ mod tests {
         assert!(!restricted("watch -x emu %P%"));
     }
 
-    /// SEC-7 (tenth review, 1): a placeholder in a substitution whose output
-    /// a shell the template names reads again as a script: harmless only (that
-    /// reading is not followed); a substitution whose output is an argument
-    /// is not concerned.
+    /// A placeholder in a substitution whose output a shell the template names
+    /// reads again as a script: harmless only (that reading is not followed);
+    /// a substitution whose output is an argument is not concerned.
     #[test]
     fn substitutions_read_again_take_harmless_values() {
         let restricted = |t: &str| -> Vec<bool> {
@@ -3316,10 +3313,9 @@ mod tests {
         }
     }
 
-    /// SEC-7 (tenth review, 1, owner's compatibility point): `dirname`'s
-    /// output is the value's directory alone, so only that part is held to
-    /// harmless characters where a shell reads it again (`sh -c "cd
-    /// $(dirname %ROM%) && ..."` keeps ES's text for names with
+    /// `dirname`'s output is the value's directory alone, so only that part
+    /// is held to harmless characters where a shell reads it again (`sh -c
+    /// "cd $(dirname %ROM%) && ..."` keeps ES's text for names with
     /// parentheses); any other use keeps the generic rule.
     #[test]
     fn dirname_output_holds_only_the_directory() {
@@ -3367,8 +3363,8 @@ mod tests {
             kinds("sh -c \"argl $(dirname %P% %P%)\""),
             [vec!["directory"], vec!["harmless"]]
         );
-        // (round 11: a template defining a function or an alias, or
-        // changing how a name is found: `dirname` may not be the program)
+        // (a template defining a function or an alias, or changing how a
+        // name is found: `dirname` may not be the program)
         for template in [
             "dirname() { echo \"$1\"; }; sh -c \"argl $(dirname %P%)\"",
             "dirname () { echo \"$1\"; }\nsh -c \"argl $(dirname %P%)\"",
@@ -3407,10 +3403,10 @@ mod tests {
         );
     }
 
-    /// SEC-7 (tenth review, 6): `eval`'s arguments and `trap`'s action are
-    /// scripts the reading follows (ES's backslashes proven there, as for
-    /// `sh -c`), and `declare` / `typeset` / `local` / `export` / `readonly`
-    /// read only their names (or evaluate with `-i`, `-n`, `-a`, `-A`).
+    /// `eval`'s arguments and `trap`'s action are scripts the reading
+    /// follows (ES's backslashes proven there, as for `sh -c`), and
+    /// `declare` / `typeset` / `local` / `export` / `readonly` read only
+    /// their names (or evaluate with `-i`, `-n`, `-a`, `-A`).
     #[test]
     fn eval_trap_and_declarations_are_followed() {
         let restricted = |t: &str| -> Vec<bool> {

@@ -1,4 +1,4 @@
-//! Batocera's `SaveStateConfigFile` (K1): where each emulator and core
+//! Batocera's `SaveStateConfigFile`: where each emulator and core
 //! keeps its save states and how their files are named, read from
 //! `es_savestates.cfg`. Re-implemented from Batocera's behavior; not part
 //! of RetroPie ES.
@@ -26,10 +26,9 @@
 //! Gate-file: without `es_savestates.cfg` there are no save states.
 //! Batocera then falls back to a built-in RetroArch layout
 //! ([`SaveStateConfig::retroarch`], `racommands`); MiSTerStation does so
-//! **on a Batocera installation only** (the owner's decision of
-//! 2026-11-21; never on a MiSTer nor in plain ES mode, decision K1), so
-//! elsewhere a missing file costs one failed `stat` per folder, once per
-//! run. Batocera 43.1 installs its own `es_savestates.cfg` in
+//! **on a Batocera installation only** (never on a MiSTer nor in plain ES
+//! mode), so elsewhere a missing file costs one failed `stat` per folder,
+//! once per run. Batocera 43.1 installs its own `es_savestates.cfg` in
 //! `/usr/share/emulationstation`, so the built-in layout only serves a
 //! Batocera installation whose file is missing, as in Batocera. The file
 //! is parsed once, on the first question; the configurations of a system

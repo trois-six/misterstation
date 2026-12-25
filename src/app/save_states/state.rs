@@ -8,7 +8,7 @@
 //! its built-in RetroArch layout (`racommands`) copies the chosen state
 //! over RetroArch's auto state, backs files up and compares MD5s after
 //! the game ([`RetroArchFiles`]). MiSTerStation never changes an ES
-//! command (E7): the same values are offered as `<command>` placeholders
+//! command: the same values are offered as `<command>` placeholders
 //! ([`LaunchArgs`]). The built-in layout, and so the copies, exist on a
 //! Batocera installation only (`config::get_save_state_configs`).
 use std::rc::Rc;
@@ -193,7 +193,7 @@ impl LaunchArgs {
     /// The same arguments, piece by piece: Batocera's text, the path
     /// between double quotes as is.
     ///
-    /// Batocera bug fixed (SEC-7): the path is put between double quotes as
+    /// Batocera bug fixed: the path is put between double quotes as
     /// is, so a state named `x$(reboot).state1` (from the ROM's name) ran
     /// `reboot`. The text stays Batocera's, with backslashes added where it
     /// would not hold, or the launch is refused
@@ -326,7 +326,7 @@ impl SaveState {
     /// (Batocera's pseudo states never have the layout, so nothing
     /// observable changes).
     ///
-    /// Batocera bugs fixed, so that no save is ever lost (SEC-14):
+    /// Batocera bugs fixed, so that no save is ever lost:
     ///
     /// * a game interrupted (a crash, a power cut, the box switched off)
     ///   left the backup behind and the auto state holding the copy of
@@ -383,10 +383,10 @@ impl SaveState {
     }
 
     /// The backups a game interrupted left behind, put back before this
-    /// launch of the RetroArch layout touches them (SEC-14): the auto
-    /// state and its screenshot of the launch that did not come back hold
-    /// the copy its state made, which the end of a game throws away
-    /// anyway, and their `.bak` the user's own files.
+    /// launch of the RetroArch layout touches them: the auto state and its
+    /// screenshot of the launch that did not come back hold the copy its
+    /// state made, which the end of a game throws away anyway, and their
+    /// `.bak` the user's own files.
     pub fn restore_interrupted(&self) {
         if !self.racommands() || self.file_name.is_empty() {
             return;
@@ -402,7 +402,7 @@ impl SaveState {
 }
 
 /// `<path>` renamed `<path>.bak`, when it exists. A `.bak` of a game
-/// interrupted is put back first (SEC-14): the rename never removes the
+/// interrupted is put back first: the rename never removes the
 /// user's own file.
 fn back_up(path: &str) {
     restore_backup(path);
@@ -429,7 +429,7 @@ fn restore_backup(path: &str) -> bool {
     true
 }
 
-/// A copy of `src` over `dst` that can lose neither (SEC-14): the bytes
+/// A copy of `src` over `dst` that can lose neither: the bytes
 /// go to a temporary file next to `dst`, are flushed to the device, then
 /// renamed over `dst` in one step, so `dst` holds either its own bytes or
 /// all of the new ones. Whether it was copied; errors are logged.
@@ -485,11 +485,11 @@ impl RetroArchFiles {
     /// removed when the game did not change it (same MD5), then the auto
     /// state and its screenshot replaced by their `.bak`.
     ///
-    /// Batocera bug fixed (SEC-14): Batocera removed the file and then
-    /// renamed the backup over it, so an interrupted rename left neither;
-    /// the backup is renamed over the file in one step ([`restore_backup`]),
-    /// and the file (the copy this launch made) is removed only when there
-    /// is no backup to put back, as Batocera does.
+    /// Batocera bug fixed: Batocera removed the file and then renamed the
+    /// backup over it, so an interrupted rename left neither; the backup is
+    /// renamed over the file in one step ([`restore_backup`]), and the file
+    /// (the copy this launch made) is removed only when there is no backup
+    /// to put back, as Batocera does.
     pub fn on_game_ended(&self) {
         if !self.new_slot_checksum.is_empty() && super::config::file_exists(&self.new_slot_file) {
             // Check if the file in the slot has changed. If it's the same,

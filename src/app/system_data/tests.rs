@@ -1005,7 +1005,7 @@ fn launch_command_expansion_and_statistics() {
     assert_eq!(
         lc.command,
         format!(
-            // (a bare %BASENAME%: its shell syntax escaped, SEC-7)
+            // (a bare %BASENAME%: its shell syntax escaped)
             "emu -L ~/core.so {escaped} --name My Game \\(USA\\) \\[\\!\\] --raw \"{}/My Game (USA) [!].nes\" {escaped}",
             env.root
         )
@@ -1175,10 +1175,10 @@ fn loaded_state() -> Vec<String> {
     out
 }
 
-/// Batocera's pool (owner's decision of 2026-12-14): however many workers
-/// load the systems, the systems come in file order with the same games
-/// and metadata, and the log reads the same, system after system (the
-/// lines without their time), the arcade databases read once included.
+/// Batocera's pool: however many workers load the systems, the systems come
+/// in file order with the same games and metadata, and the log reads the
+/// same, system after system (the lines without their time), the arcade
+/// databases read once included.
 #[test]
 fn parallel_loading_matches_one_worker() {
     let env = setup();
@@ -2114,9 +2114,8 @@ fn hidden_and_empty_systems() {
 
 /// A gamelist Batocera wrote, loaded on a Batocera installation: not
 /// written back at exit while nothing changes, and a rewritten entry keeps
-/// its values that are ES's defaults but not Batocera's (the cabinet's
-/// x68000 gamelist was rewritten at every exit, losing `<rating>0</rating>`
-/// and `<players>1</players>`).
+/// its values that are ES's defaults but not Batocera's
+/// (`<rating>0</rating>`, `<players>1</players>`).
 #[test]
 fn a_batocera_gamelist_is_written_only_when_changed() {
     let env = setup();
@@ -2164,9 +2163,8 @@ fn a_batocera_gamelist_is_written_only_when_changed() {
 
 /// The disks of a multi-disk game, dropped while the system is populated,
 /// leave the filter index alone (it is counted later, as Batocera creates
-/// it when first read): the cabinet's x68000 logged "Couldn't find entry
-/// in index!" four times per disk at start-up. The counts are those of the
-/// games kept.
+/// it when first read): no "Couldn't find entry in index!" is logged for
+/// them at start-up. The counts are those of the games kept.
 #[test]
 fn multi_disk_removal_does_not_touch_the_index() {
     let env = setup();
@@ -2237,9 +2235,9 @@ fn multi_disc_content_is_hidden() {
 
     // a gamelist holding Batocera's cache: the cache is used as is (a
     // forged one hides lone.bin, the sheet is not read) and nothing
-    // changes, so the gamelist is not written back at exit (found on the
-    // cabinet: a time stamp added to the cache rewrote every sheet game of
-    // Batocera's gamelists at each exit)
+    // changes, so the gamelist is not written back at exit (a time stamp
+    // added to the cache would rewrite every sheet game of Batocera's
+    // gamelists at each exit)
     let gamelist = |multidisk: &str| {
         // (written through the module, so the exists() cache knows it)
         file_system_util::write_file_atomic(
@@ -2263,8 +2261,7 @@ fn multi_disc_content_is_hidden() {
     assert_eq!(cue.metadata.borrow().get("multidisk"), r#"["./lone.bin"]"#);
     assert!(!cue.metadata.borrow().was_changed());
 
-    // the time-stamped cache of earlier versions is rebuilt once in
-    // Batocera's format
+    // a time-stamped cache is rebuilt once in Batocera's format
     gamelist(r#"["mtime:1547847204","./lone.bin"]"#);
     let sys = SystemData::load_system(&node("psx", &env.root, exts)).unwrap();
     let cue = sys.get_root_folder().get_children_by_filename()["g.cue"].clone();
@@ -2459,7 +2456,7 @@ fn the_filter_property_leaves_the_statistics_alone() {
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     // Batocera's `filter`: the active filter's label, empty without one;
     // the statistics are not computed (the theme variables read it while
-    // a collection is still empty: its statistics were cached at 0)
+    // a collection is still empty: its statistics would be cached at 0)
     assert_eq!(
         sys.get_property("filter"),
         Some(BoundValue::Str(String::new()))
@@ -2570,7 +2567,7 @@ fn per_system_setting_overrides() {
     system_conf::set("nes.ShowFlags", "");
     settings::set_string("ShowFlags", "");
 
-    // D24: hidden extensions
+    // Hidden extensions
     assert!(sys.get_hidden_extensions().is_empty());
     settings::set_string("nes.HiddenExt", "ZIP;;7z");
     assert_eq!(sys.get_hidden_extensions(), ["zip", "7z"]);
@@ -2979,7 +2976,7 @@ fn game_drives_union_precedence_and_gamelists() {
 /// A fresh RetroPie-style home (no `es_settings.cfg`) lists the systems in
 /// `es_systems.cfg`'s order, as ES does on its first start: Batocera's
 /// default sort (`SortSystems` `manufacturer`) and `SortAllSystems` apply
-/// on a Batocera installation only (owner's decision of 2026-11-11).
+/// on a Batocera installation only.
 #[test]
 fn a_fresh_home_lists_the_systems_in_es_order() {
     let env = setup();
@@ -3044,7 +3041,7 @@ fn a_fresh_home_lists_the_systems_in_es_order() {
 
 /// The loading screen's steps: ES's ("Favorites", integer division), and
 /// on a Batocera installation Batocera's `loadConfig` ("Collections", the
-/// systems over `systemCount + 2`), which the cabinet's reloads lacked.
+/// systems over `systemCount + 2`), at the reloads too.
 #[test]
 fn loading_screen_steps_follow_the_installation() {
     let _lock = crate::core::test_lock::lock();

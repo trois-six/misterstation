@@ -201,8 +201,8 @@ fn index_files() -> Vec<String> {
     names
 }
 
-/// The owner's decision of 2026-12-14: the index gives what the scan
-/// gives, with one worker (ES's on two cores, sequential) or several.
+/// The index gives what the scan gives, with one worker (ES's on two cores,
+/// sequential) or several.
 #[test]
 fn the_index_gives_what_the_scan_gives() {
     let env = setup();

@@ -1092,7 +1092,7 @@ impl MetaDataList {
     }
 
     /// [`import_scraped_metadata`](Self::import_scraped_metadata) with
-    /// explicit rules (S27, S28).
+    /// explicit rules.
     ///
     /// Every key of this list (ES's, then Batocera's) takes the source's
     /// value, except:
@@ -1753,7 +1753,7 @@ mod tests {
         assert!(md.rewrites_attribute("id"));
         assert!(!md.rewrites_attribute("source"));
 
-        // an ES-only entry gets no side list and the same output as before
+        // an ES-only entry gets no side list and ES's output
         let xml = "<game><name>B</name><genre>x</genre></game>";
         let mut doc = XmlDocument::new();
         assert!(doc.load_string(xml).ok());
@@ -1791,8 +1791,7 @@ mod tests {
 
     /// On a Batocera installation a value that is ES's default but not
     /// Batocera's is kept when the entry is rewritten, as Batocera keeps it
-    /// (found on the cabinet: `<rating>0</rating>` and `<players>1</players>`
-    /// of Batocera's gamelists dropped when their entries were rewritten).
+    /// (`<rating>0</rating>` and `<players>1</players>` in its gamelists).
     #[test]
     fn batocera_keeps_es_defaults_that_are_not_its_own() {
         let xml = "<game><name>G</name><rating>0</rating><developer>unknown</developer>\

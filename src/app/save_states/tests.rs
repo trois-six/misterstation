@@ -892,7 +892,7 @@ fn batocera_installations_append_the_state_arguments() {
         format!("emulatorlauncher -system snes -state_slot 2 -rom {rom}")
     );
 
-    // not a Batocera installation: ES's command (E7)
+    // not a Batocera installation: ES's command
     crate::core::installation::set_batocera_for_test(false);
     let (system, _) = emulator_system_with(
         &env,
@@ -926,7 +926,7 @@ fn a_state_file_appended_is_escaped_as_the_placeholder() {
         .unwrap();
     launch_from(&m, (*slot1).clone());
     take_launched_for_tests();
-    // Batocera's `"<path>"`, its `$` given a backslash (SEC-7)
+    // Batocera's `"<path>"`, its `$` given a backslash
     assert_eq!(
         m.launch_command().command,
         format!(
@@ -961,7 +961,7 @@ fn a_monitor_given_comes_before_the_state_arguments() {
     // no --monitor (Batocera's -1): nothing
     assert_eq!(mario.launch_command().command, base);
 
-    // --monitor 1: ` -monitor 1` on every installation (L18)
+    // --monitor 1: ` -monitor 1` on every installation
     crate::app::file_data::set_launch_monitor(1);
     assert_eq!(mario.launch_command().command, format!("{base} -monitor 1"));
     // Batocera's order: the monitor, then the save-state arguments
@@ -1162,9 +1162,8 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
     unload_systems();
 }
 
-/// SEC-14: a game interrupted (a crash, a power cut) left its backups
-/// behind; the next launch put them back instead of losing the user's
-/// own auto state.
+/// A game interrupted (a crash, a power cut) left its backups behind; the
+/// next launch put them back instead of losing the user's own auto state.
 #[test]
 fn batocera_retroarch_layout_puts_back_what_an_interrupted_game_left() {
     let env = setup();
@@ -1236,7 +1235,7 @@ fn batocera_retroarch_layout_puts_back_what_an_interrupted_game_left() {
     unload_systems();
 }
 
-/// SEC-14: a copy that cannot be made loses neither file, and the auto
+/// A copy that cannot be made loses neither file, and the auto
 /// state a launch created (there was none before) is removed after the
 /// game, as Batocera does.
 #[test]

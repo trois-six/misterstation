@@ -518,9 +518,8 @@ fn children_of(pid: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Quality review L8: `/emukill` ends the game's shell and what it
-/// started, not the frontend's other processes (the hasher's `7zr`,
-/// scripts).
+/// `/emukill` ends the game's shell and what it started, not the frontend's
+/// other processes (the hasher's `7zr`, scripts).
 #[test]
 fn emukill_ends_the_game_alone() {
     let _lock = crate::core::test_lock::lock();
@@ -689,11 +688,10 @@ fn destructive_requests_when_allowed() {
     );
 }
 
-/// A Batocera installation (owner's decision of 2026-11-11): Batocera's
-/// own services (`S31emulationstation suspend`, `batocera-shutdown`,
-/// `batocera-switch-screen-checker`, `batocera-pacman-batoexec`...) get
-/// every route from this machine, as from Batocera's ES; the network
-/// still needs the opt-in.
+/// A Batocera installation: Batocera's own services (`S31emulationstation
+/// suspend`, `batocera-shutdown`, `batocera-switch-screen-checker`,
+/// `batocera-pacman-batoexec`...) get every route from this machine, as
+/// from Batocera's ES; the network still needs the opt-in.
 #[test]
 fn every_route_for_local_clients_on_a_batocera_installation() {
     let local = ApiConfig {

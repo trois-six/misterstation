@@ -37,21 +37,19 @@
 //! GET  /{path}                       a file of resources/services (the web page)
 //! ```
 //!
-//! Access (owner's decisions): requests from this machine are served;
-//! from the network only with public access on, and with the token
-//! (`Authorization: Bearer <token>`, a `token=<token>` query parameter,
-//! which also sets a cookie for the web page, kept 30 days with
-//! `stay=1`, or that cookie), of at
+//! Access: requests from this machine are served; from the network only
+//! with public access on, and with the token (`Authorization: Bearer
+//! <token>`, a `token=<token>` query parameter, which also sets a cookie
+//! for the web page, kept 30 days with `stay=1`, or that cookie), of at
 //! least 12 characters; a request without the right one holds the server
 //! for [`WRONG_TOKEN_DELAY`] (no fast guessing). Clients on this machine
-//! are trusted, as in Batocera (a documented limit). Batocera
-//! serves every request from this machine and, with `PublicWebAccess`,
-//! from anywhere, without a token. Browser requests from another site
-//! (`Origin` not this server) and local requests naming another host
-//! (DNS rebinding) are refused. The destructive routes need
-//! `WebApiDestructive`, except for clients of this machine on a Batocera
-//! installation (owner's decision of 2026-11-11): Batocera's own services
-//! (`S31emulationstation suspend`, `batocera-shutdown`,
+//! are trusted, as in Batocera (a documented limit). Batocera serves every
+//! request from this machine and, with `PublicWebAccess`, from anywhere,
+//! without a token. Browser requests from another site (`Origin` not this
+//! server) and local requests naming another host (DNS rebinding) are
+//! refused. The destructive routes need `WebApiDestructive`, except for
+//! clients of this machine on a Batocera installation: Batocera's own
+//! services (`S31emulationstation suspend`, `batocera-shutdown`,
 //! `batocera-switch-screen-checker`, `batocera-pacman-batoexec`...) call
 //! them there, as with Batocera's ES.
 //!
@@ -1011,9 +1009,9 @@ fn batocera_emu_kill() -> bool {
 /// Sends `SIGTERM` to `root` (the shell of the game command) and every
 /// process descending from it (what the game started).
 ///
-/// Quality review L8: every descendant of the frontend was signalled, the
-/// hasher's `7zr`, installer and update scripts included; only the game's
-/// processes are now.
+/// Only the game's processes are signalled, not every descendant of the
+/// frontend: the hasher's `7zr`, the installer and the update scripts go
+/// on.
 fn kill_process_tree(root: i32) {
     let Ok(dir) = std::fs::read_dir("/proc") else {
         return;

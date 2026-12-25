@@ -8,9 +8,9 @@
 //!   Files are streamed through a 64 KiB buffer, never read whole; the
 //!   CRC32 covers the first 64 MiB (RetroArch's netplay CRC limit).
 //! * [`screen_scraper_rom_query`]: the `&md5=...&crc=...&romtaille=...`
-//!   part of a ScreenScraper game search (S30, G-6): the cached MD5 for
-//!   ROMs over 1 MiB, otherwise the MD5 of the ROM (of the first file of
-//!   an `.m3u` playlist) up to 128 MiB.
+//!   part of a ScreenScraper game search: the cached MD5 for ROMs over 1
+//!   MiB, otherwise the MD5 of the ROM (of the first file of an `.m3u`
+//!   playlist) up to 128 MiB.
 //! * [`start`]: a background run hashing a list of games (Batocera's
 //!   `ThreadedHasher`), with a progress card, caching each hash in the
 //!   game's metadata (`crc32`, `md5`, `cheevosHash`) and in the gamelist

@@ -1,4 +1,4 @@
-//! Batocera's multi-disc content (G-5): the files a `.cue`, `.ccd`, `.gdi`
+//! Batocera's multi-disc content: the files a `.cue`, `.ccd`, `.gdi`
 //! or `.m3u` sheet refers to (`FileData::hasContentFiles` /
 //! `getContentFiles`), and `SystemData::removeMultiDiskContent`, which
 //! hides those files (and the folders left empty) from the game list.
@@ -264,9 +264,8 @@ pub fn from_json(json: &str) -> Option<Vec<String>> {
     chars.next().is_none().then_some(items)
 }
 
-/// The prefix of the time stamp MiSTerStation's earlier versions put
-/// first in the cache (`"mtime:<seconds>"`): such a cache is rebuilt once
-/// in Batocera's format.
+/// The prefix of a time stamp first in the cache (`"mtime:<seconds>"`):
+/// such a cache is rebuilt once in Batocera's format.
 const OLD_STAMP_PREFIX: &str = "mtime:";
 
 /// The content files of a sheet game, from its `multidisk` cache when it

@@ -707,8 +707,8 @@ fn a_live_listing_still_running_is_interrupted() {
 
 // ---- hotkeys and keyboard-to-pads --------------------------------------------
 
-/// `batocera-joysticks-hotkeys`'s output on a Batocera 43.1 cabinet (no
-/// user file).
+/// `batocera-joysticks-hotkeys`'s output on a Batocera 43.1 installation
+/// (no user file).
 const JOYSTICKS_HOTKEYS: &[&str] = &[
     "<hotkeys>",
     r#"  <hotkey button="start" action="exit" default="exit" />"#,
@@ -785,7 +785,7 @@ fn joysticks_hotkeys_are_read_and_written() {
     assert!(get_joysticks_hotkeys().is_empty());
 }
 
-/// `batocera-hotkeys --values`'s output (first lines) on the cabinet.
+/// `batocera-hotkeys --values`'s output (first lines) on Batocera 43.1.
 const HOTKEYS_VALUES: &[&str] = &[
     "<mapping>",
     r#"<key code="KEY_FRONT" evcode="key:front" name="bezels" />"#,
@@ -836,7 +836,7 @@ fn global_hotkeys_are_read_and_written() {
         }
     );
     assert_eq!(hotkeys[1].action, "");
-    // the cabinet: no device with hotkeys
+    // Batocera 43.1's output: no device with hotkeys
     set_output("batocera-hotkeys", &["<hotkeys>", "</hotkeys>"], 0);
     assert!(get_global_hotkeys().is_empty());
 
@@ -1104,7 +1104,7 @@ fn keyboardtopads_are_read() {
     assert_eq!(devices[1].type_, "hotkeys");
     assert!(devices[1].keys.is_empty());
 
-    // the cabinet: no encoder
+    // Batocera 43.1's output: no encoder
     set_output(
         "keyboardToPads --search",
         &["<keyboardtopads>", "</keyboardtopads>"],

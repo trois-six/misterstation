@@ -3072,7 +3072,7 @@ mod tests {
         );
     }
 
-    /// The cabinet's c64 gamelist lists `Sheepoid DX.prg` twice, the play
+    /// A c64 gamelist may list `Sheepoid DX.prg` twice, the play
     /// count in the first entry only (`Leaderboard.crt`: its genre): ES
     /// kept the last entry, Batocera merges the second into the first.
     #[test]

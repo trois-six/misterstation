@@ -1,4 +1,4 @@
-//! Batocera's mouse on a text list (I8): `TextListComponent::hitTest`
+//! Batocera's mouse on a text list: `TextListComponent::hitTest`
 //! (the row under the pointer is the hover row), `onMouseClick` (a press
 //! selects the row without scrolling; a second click on the selected row
 //! is OK, `sendMouseClick`; a press held 500 ms is the long click, the

@@ -1,4 +1,4 @@
-//! Batocera's save states (K1-K5), re-implemented from its behavior; not
+//! Batocera's save states, re-implemented from its behavior; not
 //! part of RetroPie ES.
 //!
 //! * [`config`]: the layouts (`es_savestates.cfg`; Main_MiSTer's own on a
@@ -19,7 +19,7 @@
 //!   layouts of `es_savestates.cfg` (no file, no save states; on a
 //!   Batocera installation, Batocera's built-in RetroArch layout and its
 //!   file copies around the game, [`prepare_launch`]). A launch
-//!   from a state reaches the command through placeholders (E7: ES
+//!   from a state reaches the command through placeholders (ES
 //!   commands are never changed): `%STATE_SLOT%`, `%STATE_FILE%`,
 //!   `%AUTOSAVE%` and `%STATE_ARGS%` (Batocera's `emulatorlauncher`
 //!   arguments).
@@ -567,7 +567,7 @@ fn setup_context(source: &FileData, state: &SaveState, repo: &SaveStateRepositor
 /// and for every other layout, nothing is read or written.
 ///
 /// Every launch of that layout first puts back the backups a game
-/// interrupted left behind (`SaveState::restore_interrupted`, SEC-14),
+/// interrupted left behind (`SaveState::restore_interrupted`),
 /// the game's auto state telling where they are when this launch loads
 /// no state of its own (the states are already in memory: no folder is
 /// listed for that).
@@ -602,7 +602,7 @@ pub fn prepare_launch(game: &FileDataRef) {
     });
 }
 
-/// The save-state placeholders of a game's `<command>` (E7), computed on
+/// The save-state placeholders of a game's `<command>`, computed on
 /// the first one met (the folders are listed then) and kept for the
 /// others.
 ///
@@ -759,7 +759,7 @@ impl hooks::SaveStates for Service {
         }
     }
 
-    /// K4: SHOW SAVESTATE MANAGER (`savestates`): always (`1`), or when
+    /// SHOW SAVESTATE MANAGER (`savestates`): always (`1`), or when
     /// the game has states (`2`).
     fn launch(&self, game: &FileDataRef) -> bool {
         let mode = game.get_current_game_setting("savestates");

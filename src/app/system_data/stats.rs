@@ -1,4 +1,4 @@
-//! Batocera's per-system statistics (D31): `GameCountInfo`, computed in
+//! Batocera's per-system statistics: `GameCountInfo`, computed in
 //! one pass over the displayed games the first time something asks (a
 //! theme binding, the system view's game count) and kept until
 //! `updateDisplayedGameCount` invalidates it.

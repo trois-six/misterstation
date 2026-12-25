@@ -1,4 +1,4 @@
-//! The text of a game's launch command (new code, SEC-7): ES's text
+//! The text of a game's launch command (no ES equivalent): ES's text
 //! everywhere, repaired with ES's own backslashes where it would run code
 //! or break the launch, the game refused where no backslash can carry the
 //! value.
@@ -930,7 +930,7 @@ fn place_text(pieces: &[Piece], place: &Place) -> Result<(String, bool), Refusal
 /// ES bug fixed: ES replaced its placeholders one after the other, so a
 /// path holding `%BASENAME%` was expanded again.
 ///
-/// ES bug fixed (SEC-7): ES wrote each value's text into the command, so a
+/// ES bug fixed: ES wrote each value's text into the command, so a
 /// ROM's, a game's or a pad's name with a character ES did not escape for
 /// where the template put it ran its shell syntax (or broke the launch).
 /// The command is ES's text, with ES's backslashes added where that text
@@ -1146,9 +1146,9 @@ mod tests {
         assert_eq!(e.command, "emu \"Player's Edge\"");
     }
 
-    /// SEC-7 (tenth review, 7): an option's value the template's quotes
-    /// hold gets only the backslashes a reading there needs (the program
-    /// gets the value), not every special character's.
+    /// An option's value the template's quotes hold gets only the
+    /// backslashes a reading there needs (the program gets the value), not
+    /// every special character's.
     #[test]
     fn option_values_get_only_the_backslashes_needed() {
         let option = || PlaceholderValue::option("x$(T) y");

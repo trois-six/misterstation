@@ -137,10 +137,9 @@ impl SystemData {
         }
         match found.games.as_slice() {
             [] => !valid_extension,
-            // the owner's decision of 2026-12-22 (Degauss): the game of a
-            // zip holding one is listed in the zip's folder, by its path in
-            // the zip, in a system listing zips too (its gamelist entry:
-            // see `lone_zip_members`)
+            // as Degauss does, the game of a zip holding one is listed in
+            // the zip's folder, by its path in the zip, in a system listing
+            // zips too (its gamelist entry: see `lone_zip_members`)
             [member] => {
                 self.add_zip_game(folder, &format!("{path}/{member}"), symlink);
                 true

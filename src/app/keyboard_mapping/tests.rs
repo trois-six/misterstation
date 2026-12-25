@@ -23,7 +23,7 @@ fn json(text: &str) -> Value {
     doc.root().clone()
 }
 
-/// The owner's `any.keys` (hotkeys of player 1 extended to the others):
+/// A user's `any.keys` (hotkeys of player 1 extended to the others):
 /// list triggers, keys the editor does not know.
 const ANY_KEYS: &str = r#"{
   "actions_player2": [
@@ -50,7 +50,7 @@ const ANY_KEYS: &str = r#"{
   ]
 }"#;
 
-/// A ROM's `.keys` file like the owner's apple2 one.
+/// A ROM's `.keys` file, as an apple2 game has.
 const ROM_KEYS: &str = r#"{
   "actions_player1": [
     { "trigger": "y", "type": "key", "target": "KEY_ENTER", "description": "Return" },

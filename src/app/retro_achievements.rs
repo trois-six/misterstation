@@ -4,15 +4,15 @@
 //!
 //! * Account: the user's RetroAchievements user name and password
 //!   (validated by a login, which gives the token RetroArch uses), and the
-//!   user's own web API key for the profile and achievement lists (the
-//!   owner's decision: no project credentials; Batocera compiles its own
-//!   key in). Stored as system-level keys (`global.retroachievements*`).
+//!   user's own web API key for the profile and achievement lists (no
+//!   project credentials; Batocera compiles its own key in). Stored as
+//!   system-level keys (`global.retroachievements*`).
 //! * Web API ([`get_user_summary`], [`get_game_info_and_user_progress`],
 //!   [`get_game_list`], [`login`]): blocking requests through
 //!   `core::http_req`, made on the shared background worker under the busy
 //!   popup ([`GuiLoading`]); results kept in memory for the session
 //!   ([`cache`]), never on disk.
-//! * Matching (H5): [`start_indexing`] downloads the hashes of the games
+//! * Matching: [`start_indexing`] downloads the hashes of the games
 //!   with achievements of each console it needs (`API_GetGameList`),
 //!   hashes the ROMs (`hasher::CHEEVOS`, on the hasher's threads) and sets
 //!   each game's `cheevosHash` and `cheevosId`.
@@ -263,7 +263,7 @@ fn json_string(val: &Value, name: &str) -> String {
     }
 }
 
-// Game info and user progress (H4) ---------------------------------------------
+// Game info and user progress ---------------------------------------------
 
 /// `Achievement`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -433,7 +433,7 @@ pub fn get_game_info_and_user_progress(
     }
 }
 
-// User summary (H3) -----------------------------------------------------------
+// User summary -----------------------------------------------------------
 
 /// `Award`: a game's progress.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -634,7 +634,7 @@ pub fn to_retro_achievement_info(summary: &UserSummary) -> RetroAchievementInfo 
     info
 }
 
-// Login and token (H1, H2) -----------------------------------------------------
+// Login and token -----------------------------------------------------
 
 /// The message of a login without account.
 pub const ACCOUNT_REQUIRED: &str =
@@ -672,7 +672,7 @@ thread_local! {
     static TOKEN_CHECKED: RefCell<Option<Instant>> = const { RefCell::new(None) };
 }
 
-/// H2, lean: Batocera renews the token every 120 minutes on a timer
+/// Lean: Batocera renews the token every 120 minutes on a timer
 /// thread; here a screen that makes a request anyway asks for the renewal
 /// (no timer): the stored password when the token was not checked in the
 /// last 120 minutes of this session. The login runs with the screen's
@@ -850,7 +850,7 @@ pub fn set_mister_unlock_for_test(support: MisterDetection) {
 }
 
 /// The Main_MiSTer able to unlock achievements, as this session's
-/// detection found it (decision: display only unless a Main_MiSTer with
+/// detection found it (display only, unless a Main_MiSTer with
 /// RetroAchievements support is detected). `None` before the detection
 /// ([`detect_mister_unlock`]) and without one: the screens are then
 /// viewers only.
@@ -1332,7 +1332,7 @@ pub fn local_games() -> HashMap<String, FileDataRef> {
     games
 }
 
-// Indexing (H5) ---------------------------------------------------------------
+// Indexing ---------------------------------------------------------------
 
 /// The hashes of the games with achievements of a console: upper-case
 /// hash → game id.
@@ -1678,9 +1678,8 @@ pub fn find_all_games() {
 
 /// INDEX NEW GAMES AT STARTUP (`CheevosCheckIndexesAtStart`, and on a
 /// Batocera installation with netplay on `NetPlayCheckIndexesAtStart`,
-/// both off by default): the games not indexed yet, silently. For the
-/// integrator to call once the systems are loaded (Batocera:
-/// `SystemData::loadConfig`).
+/// both off by default): the games not indexed yet, silently. To call once
+/// the systems are loaded (Batocera: `SystemData::loadConfig`).
 pub fn index_at_startup() {
     let cheevos = settings::get_bool("CheevosCheckIndexesAtStart") && is_enabled();
     let netplay = crate::app::file_data::netplay::is_enabled()

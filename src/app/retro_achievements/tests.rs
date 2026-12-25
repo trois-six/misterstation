@@ -641,7 +641,7 @@ fn set(key: &'static str, value: &str) -> (&'static str, Option<String>) {
 
 /// The edited lines of Main_MiSTer's configuration; the other lines,
 /// comments, order and line ends kept; one line per edited key; keys
-/// matched trimmed and in any case (review W2-7).
+/// matched trimmed and in any case.
 #[test]
 fn main_mister_configuration_text() {
     assert_eq!(

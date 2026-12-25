@@ -2,7 +2,7 @@
 //! a system can declare in `es_systems.cfg` (`<platform>`), used by the
 //! scrapers and for MAME name translation.
 //!
-//! Batocera's extended platform list (D32) is added without changing ES's:
+//! Batocera's extended platform list is added without changing ES's:
 //! ES's ids keep their numbers (`PlatformCount` is still ES's count) and
 //! the platforms only Batocera knows are numbered after it; ES's names
 //! keep their ids and their exact, case-sensitive match

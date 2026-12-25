@@ -67,8 +67,8 @@ pub const DEFAULT_RANDOM_COLLECTIONS_GAMES: i32 = 0;
 const DOUBLE_PRESS_DETECTION_DURATION: u32 = 1500;
 
 /// `enum CollectionSystemType`, with Batocera's automatic collections
-/// (C1, C2) and its per-genre (C3, `10000 + genre id` in Batocera) and
-/// per-arcade-board (C4, `1000 + board id`) collections.
+/// and its per-genre (`10000 + genre id` in Batocera) and per-arcade-board
+/// (`1000 + board id`) collections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CollectionSystemType {
     AutoAllGames,
@@ -230,8 +230,8 @@ struct State {
     /// `themeFolderExists` call.
     systems_from_theme: Option<Option<Vec<String>>>,
     /// Batocera's `CollectionSystemData::filteredIndex`, kept beside the
-    /// map: the filter of each dynamic collection (C5,
-    /// `<collections>/<name>.xcc`), by name. A custom collection without
+    /// map: the filter of each dynamic collection
+    /// (`<collections>/<name>.xcc`), by name. A custom collection without
     /// an entry is an editable one.
     filtered_indexes: BTreeMap<String, Rc<RefCell<CollectionFilter>>>,
 }
@@ -389,10 +389,9 @@ mod views {
     }
 }
 
-/// What Batocera's collections need from modules written in parallel
-/// (wave 1: reference data, systems). A seam like [`views`]: the
-/// non-test bodies are stubs to be wired to those modules (each says to
-/// what), the tests install a double ([`deps::TestDeps`]).
+/// What Batocera's collections need from the reference data and system
+/// modules. A seam like [`views`]: the non-test bodies call those modules,
+/// the tests install a double ([`deps::TestDeps`]).
 ///
 /// Every function is called only while populating a collection that uses
 /// it, so nothing here runs (or loads) for disabled collections.
@@ -469,8 +468,7 @@ pub(crate) mod deps {
     }
 
     /// The top-level genres, without their parents (`Genres::getGameGenres()`
-    /// filtered on `parentId == 0`). Wire to `crate::app::genres` (D6):
-    /// loads the genre table (lazy-once).
+    /// filtered on `parentId == 0`). Loads the genre table (lazy-once).
     #[cfg(not(test))]
     pub fn top_level_genres() -> Vec<GenreInfo> {
         crate::app::genres::get_game_genres()
@@ -493,8 +491,7 @@ pub(crate) mod deps {
     }
 
     /// `Genres::genreExists(&game->getMetadata(), id)`: whether one of the
-    /// game's genre ids, or the parent of one of them, is `id`. Wire to
-    /// `crate::app::genres` (D6).
+    /// game's genre ids, or the parent of one of them, is `id`.
     #[cfg(not(test))]
     pub fn game_has_genre(game: &FileData, id: i32) -> bool {
         // the ids are derived from the free-text genre without writing
@@ -512,7 +509,7 @@ pub(crate) mod deps {
     }
 
     /// `FileData::isVerticalArcadeGame()`: an arcade system's game whose
-    /// set is vertical (D33; looked up once per game).
+    /// set is vertical (looked up once per game).
     #[cfg(not(test))]
     pub fn is_vertical_arcade_game(game: &FileData) -> bool {
         game.is_vertical_arcade_game()
@@ -522,7 +519,7 @@ pub(crate) mod deps {
         has_flag(game, "vertical")
     }
 
-    /// `FileData::isLightGunGame()` (D34; looked up once per game).
+    /// `FileData::isLightGunGame()` (looked up once per game).
     #[cfg(not(test))]
     pub fn is_lightgun_game(game: &FileData) -> bool {
         game.is_lightgun_game()
@@ -562,7 +559,7 @@ pub(crate) mod deps {
         has_flag(game, "spinner")
     }
 
-    /// `SystemData::isCheevosSupported()` (H6): the system's own check.
+    /// `SystemData::isCheevosSupported()`: the system's own check.
     #[cfg(not(test))]
     pub fn is_cheevos_supported(system: &SystemData) -> bool {
         system.is_cheevos_supported()
@@ -578,8 +575,7 @@ pub(crate) mod deps {
     }
 
     /// `PlatformIds::ArcadeSystems`: (board id, short name, long name),
-    /// e.g. `(6, "cps1", "CPS-1")`. Wire to `crate::app::platform_id`
-    /// (D32).
+    /// e.g. `(6, "cps1", "CPS-1")`.
     #[cfg(not(test))]
     pub fn arcade_systems() -> Vec<(u16, &'static str, &'static str)> {
         crate::app::platform_id::ARCADE_SYSTEMS.to_vec()
@@ -589,9 +585,8 @@ pub(crate) mod deps {
         TEST.with(|t| t.borrow().arcade_systems.clone())
     }
 
-    /// `getSystemMetadata()` of a game system (D23: `<manufacturer>`,
-    /// `<hardware>`, `<release>` of `es_systems.cfg`). Wire to
-    /// `crate::app::system_data`.
+    /// `getSystemMetadata()` of a game system (`<manufacturer>`,
+    /// `<hardware>`, `<release>` of `es_systems.cfg`).
     #[cfg(not(test))]
     pub fn system_metadata(system: &SystemData) -> SystemMetadata {
         let m = system.get_system_metadata_or_default();
@@ -613,7 +608,7 @@ pub(crate) mod deps {
     }
 
     /// `SystemData::IsManufacturerSupported`: whether a loaded system has
-    /// a manufacturer (D23). Wire to `crate::app::system_data`.
+    /// a manufacturer.
     #[cfg(not(test))]
     pub fn is_manufacturer_supported() -> bool {
         crate::app::system_data::is_manufacturer_supported()
@@ -627,8 +622,8 @@ pub(crate) mod deps {
 /// ES's `mWindow->setInfoPopup(new GuiInfoPopup(mWindow, message,
 /// duration, fadein, fadeout))`, shown as Batocera's notification
 /// (`displayNotificationMessage(message, duration)`: a toast, stacked
-/// with the others) for the same `duration` (owner's decision: Batocera's
-/// notifications instead of ES's popup for the collection edit messages).
+/// with the others) for the same `duration` (Batocera's notifications
+/// instead of ES's popup for the collection edit messages).
 fn notify(message: &str, duration: i32) {
     window::display_notification_message(message, duration);
 }
@@ -657,7 +652,7 @@ pub fn init() {
         (CollectionSystemType::AutoFavorites,       "favorites",     n_("favorites"),         "name, ascending",          "auto-favorites",       false),
         (CollectionSystemType::AutoRandom,          RANDOM_COLL_ID,  n_("random"),            "name, ascending",          "auto-random",          false),
         (CollectionSystemType::CustomCollection,    CUSTOM_COLL_ID,  n_("collections"),       "name, ascending",          "custom-collections",   true),
-        // Batocera's automatic collections (C1, C2)
+        // Batocera's automatic collections
         (CollectionSystemType::AutoAt2Players,      "2players",      n_("2 players"),         "name, ascending",          "auto-at2players",      false),
         (CollectionSystemType::AutoAt4Players,      "4players",      n_("4 players"),         "name, ascending",          "auto-at4players",      false),
         (CollectionSystemType::AutoNeverPlayed,     "neverplayed",   n_("never played"),      "name, ascending",          "auto-neverplayed",     false),
@@ -761,7 +756,7 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
         return false;
     };
 
-    // Batocera bug fixed: a dynamic collection (C5) whose game was deleted
+    // Batocera bug fixed: a dynamic collection whose game was deleted
     // or edited got a `custom-<name>.cfg` written next to its `.xcc`,
     // turning it into an editable collection at the next start; it is its
     // filter and has no list of games to write
@@ -773,7 +768,7 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
         let abs_collection_fn = get_custom_collection_config_path(name);
         // ES iterates getChildrenByFilename(), an unordered_map; the same
         // keys are written here in the order of the children list
-        // Batocera writes the paths relative to the storage root (C6); ES
+        // Batocera writes the paths relative to the storage root; ES
         // cannot read those, so its absolute paths are kept unless
         // PortableCollections is on
         let relative_to = settings::get_bool_or("PortableCollections", false)
@@ -870,7 +865,7 @@ pub fn load_enabled_list_from_settings() {
 
 /// `updateSystemsList()`: updates enabled system list in System View.
 ///
-/// With `SortSystems` set (Batocera's SORT SYSTEMS, C11; its default is
+/// With `SortSystems` set (Batocera's SORT SYSTEMS; its default is
 /// `manufacturer`), the systems are sorted by full name, or by the
 /// systems' metadata when the systems have some, and the "retropie" /
 /// "retrobat" system goes last. With `SortSystems` empty, ES's order and
@@ -1002,7 +997,7 @@ fn push_custom_collections_bundle(already_pushed: bool) -> bool {
     true
 }
 
-/// Batocera's system sorts by metadata (`SortSystems`, C11).
+/// Batocera's system sorts by metadata (`SortSystems`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SystemSort {
     /// `manufacturer`: collections last, then manufacturer, release year,
@@ -2079,7 +2074,7 @@ fn genre_short_name(name_en: &str) -> String {
     short_name
 }
 
-/// Adds the per-genre (C3) and per-arcade-board (C4) declarations, once.
+/// Adds the per-genre and per-arcade-board declarations, once.
 ///
 /// Batocera declares them in its constructor, which loads the genre table
 /// at every start; here they are added when a name that is not declared
@@ -2263,7 +2258,7 @@ pub fn update_collection_folder_metadata(sys: &SystemDataRef) {
 }
 
 /// `initCustomCollectionSystems()`: the editable collections
-/// (`custom-<name>.cfg`) and Batocera's dynamic ones (`<name>.xcc`, C5).
+/// (`custom-<name>.cfg`) and Batocera's dynamic ones (`<name>.xcc`).
 fn init_custom_collection_systems() {
     let systems = get_collections_from_config_folder();
     for (name, dynamic) in &systems {
@@ -2297,7 +2292,7 @@ pub fn add_new_custom_collection(name: &str, needs_save: bool) -> SystemDataRef 
     create_new_collection_entry(name, decl, flags)
 }
 
-/// `addNewCustomCollection(name)` for a dynamic collection (Batocera, C5):
+/// `addNewCustomCollection(name)` for a dynamic collection (Batocera):
 /// the collection `name` whose games are those its filter
 /// (`<collections>/<name>.xcc`, read when it is populated) selects.
 ///
@@ -2335,7 +2330,7 @@ pub fn get_collection_filter(collection_name: &str) -> Option<Rc<RefCell<Collect
     with(|s| s.filtered_indexes.get(collection_name).cloned())
 }
 
-/// `deleteCustomCollection(data)` (Batocera, C8): deletes a custom
+/// `deleteCustomCollection(data)` (Batocera): deletes a custom
 /// collection's file (`<name>.xcc` first, then `custom-<name>.cfg`),
 /// removes it from `CollectionSystemsCustom` and forgets it. `false` when
 /// there is no such file.
@@ -2716,7 +2711,7 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
         maps_for_random_coll.insert("RandomCollectionSystemsCustom".to_owned(), random_cust_coll);
     }
     // Batocera: the games of the hidden systems are only listed in the
-    // collections with HiddenSystemsShowGames (D28)
+    // collections with HiddenSystemsShowGames
     let hidden_systems: Vec<String> = if sys_decl.r#type == CollectionSystemType::AutoRandom
         || settings::get_bool_or("HiddenSystemsShowGames", true)
     {
@@ -2778,7 +2773,7 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                     continue;
                 }
                 // Batocera: the extensions hidden from the system's lists
-                // (`<system>.HiddenExt`, D24)
+                // (`<system>.HiddenExt`)
                 let hidden_extensions = sys.get_hidden_extensions();
 
                 let files = sys
@@ -2808,7 +2803,7 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                             include = game.metadata.borrow().get("favorite") == "true";
                         }
                         CollectionSystemType::AutoAllGames => {}
-                        // Batocera's collections (C1-C4): only among the
+                        // Batocera's collections: only among the
                         // games of the automatic collections
                         CollectionSystemType::AutoAt2Players => {
                             include = include && players_include(game, 2);
@@ -2905,7 +2900,7 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
     let new_sys = sys_data.system.clone();
     let sys_decl = sys_data.decl.clone();
 
-    // Batocera: a dynamic collection is populated from its filter (C5)
+    // Batocera: a dynamic collection is populated from its filter
     if let Some(filter) = get_collection_filter(new_sys.get_name()) {
         populate_dynamic_collection(sys_data, &filter);
         return;
@@ -2937,12 +2932,12 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
 
     // iterate list of files in config file
     for mut game_key in getlines(&input) {
-        // Batocera: comments and empty lines are skipped (C6)
+        // Batocera: comments and empty lines are skipped
         if game_key.is_empty() || game_key.starts_with('#') {
             continue;
         }
-        // Batocera: a path relative to the storage root (C6); ES's
-        // absolute paths are used as they are
+        // Batocera: a path relative to the storage root; ES's absolute
+        // paths are used as they are
         if !game_key.starts_with('/') {
             let root = relative_to.get_or_insert_with(|| crate::core::paths::get().root.clone());
             game_key = file_system_util::resolve_relative_path(&game_key, root, true, true);
@@ -3000,7 +2995,7 @@ fn lone_zip_members(all_files_root: &FileDataRef) -> HashMap<String, FileDataRef
         .collect()
 }
 
-/// Batocera's `populateCustomCollection` for a dynamic collection (C5):
+/// Batocera's `populateCustomCollection` for a dynamic collection:
 /// reads its filter again (`<collections>/<name>.xcc`) and adds every game
 /// it selects.
 ///
@@ -3024,7 +3019,7 @@ fn populate_dynamic_collection(
     let index_path = CollectionFilter::path_for(new_sys.get_name());
     if filter.borrow_mut().load(&index_path) {
         // Batocera: the games of the hidden systems are only listed with
-        // HiddenSystemsShowGames (D28)
+        // HiddenSystemsShowGames
         let hidden_systems = if settings::get_bool_or("HiddenSystemsShowGames", true) {
             Vec::new()
         } else {
@@ -3157,7 +3152,7 @@ fn add_enabled_collections_to_displayed_systems(kind: MapKind, process_random: b
 }
 
 /// Whether an enabled collection is shown as a folder of the custom
-/// collections bundle rather than as its own system (C9).
+/// collections bundle rather than as its own system.
 ///
 /// ES bundles a custom collection without a theme folder when
 /// `UseCustomCollectionsSystem` is on. Batocera's `UseCustomCollectionsSystemEx`
@@ -3256,7 +3251,7 @@ fn get_systems_from_theme() -> Vec<String> {
     if file_system_util::exists(theme_path) {
         let dir_content = file_system_util::get_dir_content(theme_path, false);
 
-        // Batocera (C10): the collections the theme declares in its
+        // Batocera: the collections the theme declares in its
         // `collections.info` (one name per line; empty lines and lines
         // starting with `#`, `;` or `/` skipped), read only when the
         // listing shows the file
@@ -3282,7 +3277,7 @@ fn get_systems_from_theme() -> Vec<String> {
     systems
 }
 
-/// The collection names of a theme's `collections.info` (Batocera, C10).
+/// The collection names of a theme's `collections.info` (Batocera).
 fn read_collections_info(path: &str) -> Vec<String> {
     let Ok(input) = std::fs::read(path) else {
         return Vec::new();
@@ -3324,7 +3319,7 @@ pub fn get_unused_systems_from_theme() -> Vec<String> {
 
 /// `getCollectionsFromConfigFolder()`: returns which collection config
 /// files exist in the user folder, with whether each is a dynamic
-/// collection (Batocera's `<name>.xcc`, C5). A name with both files is a
+/// collection (Batocera's `<name>.xcc`). A name with both files is a
 /// dynamic collection (Batocera listed it twice; its `.xcc` won).
 fn get_collections_from_config_folder() -> Vec<(String, bool)> {
     let mut systems: Vec<(String, bool)> = Vec::new();
@@ -3498,7 +3493,7 @@ fn need_double_press(presscount: i32) -> bool {
 
 /// `getAutoCollectionSystems()`.
 ///
-/// Batocera's fixed automatic collections (C1, C2) get their system here
+/// Batocera's fixed automatic collections get their system here
 /// if they have none yet, so that the collection menu lists them; the
 /// per-genre and per-arcade-board ones only once enabled (see
 /// [`get_auto_collection_decls`]).
@@ -3514,8 +3509,8 @@ pub fn get_auto_collection_systems() -> BTreeMap<String, CollectionSystemData> {
     with(|s| s.auto_collection_systems_data.clone())
 }
 
-/// Every automatic collection declaration, the per-genre (C3) and
-/// per-arcade-board (C4) ones included, with whether it is enabled: what
+/// Every automatic collection declaration, the per-genre and
+/// per-arcade-board ones included, with whether it is enabled: what
 /// a collection menu lists without creating a system for each.
 pub fn get_auto_collection_decls() -> Vec<(CollectionSystemDecl, bool)> {
     ensure_extra_decls();

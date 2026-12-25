@@ -687,7 +687,7 @@ impl ScreenSaver for SystemScreenSaver {
                             "randomvideo",
                         ],
                     );
-                    // Batocera (X2)
+                    // Batocera
                     scripting::fire_game_selected(&system_name, game.get_path(), &game.get_name());
                 }
                 return;
@@ -738,7 +738,7 @@ impl ScreenSaver for SystemScreenSaver {
                         "slideshow",
                     ],
                 );
-                // Batocera (X2): the path, where ES gives the file name
+                // Batocera: the path, where ES gives the file name
                 scripting::fire_game_selected(&system_name, game.get_path(), &game.get_name());
             }
             return;
@@ -785,7 +785,7 @@ impl ScreenSaver for SystemScreenSaver {
             if self.state != State::Inactive {
                 // Batocera's StopMusicOnScreenSaver: the music comes back
                 music_hook(|h| h.restore);
-                // Batocera (X2): the screensaver announced its own games,
+                // Batocera: the screensaver announced its own games,
                 // the selection is announced again (deferred: the views may
                 // be borrowed up the stack)
                 crate::core::window::defer(announce_selection);

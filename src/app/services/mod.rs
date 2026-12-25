@@ -1,8 +1,8 @@
-//! Batocera's web services (`es-app/src/services/`, feature §25 W1-W5):
-//! an HTTP API on port 1234 to list the systems and games, read and write
-//! their metadata and media, launch games, show messages, send inputs,
-//! reload the game lists, quit or reboot; and a web page using it.
-//! Re-implemented from Batocera's behavior; not part of RetroPie ES.
+//! Batocera's web services (`es-app/src/services/`): an HTTP API on port
+//! 1234 to list the systems and games, read and write their metadata and
+//! media, launch games, show messages, send inputs, reload the game lists,
+//! quit or reboot; and a web page using it. Re-implemented from Batocera's
+//! behavior; not part of RetroPie ES.
 //!
 //! Access rules (`docs/porting/batocera-web-api.md`): off by default
 //! (`WebApi`), except on a Batocera installation, where it starts at every

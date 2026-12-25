@@ -1,4 +1,4 @@
-//! Batocera's `SaveStateRepository` (K2): the save states of one system,
+//! Batocera's `SaveStateRepository`: the save states of one system,
 //! listed from the folders of its layouts and grouped by ROM name; the
 //! next free slot and the renumbering of slots. Re-implemented from
 //! Batocera's behavior; not part of RetroPie ES.

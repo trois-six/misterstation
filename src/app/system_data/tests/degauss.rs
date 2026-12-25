@@ -84,11 +84,10 @@ fn sms_library(env: &Env) {
     env.touch("Plain.sms");
 }
 
-/// The owner's decisions of 2026-12-14 and 2026-12-22 (Degauss): with
-/// SHOW MULTI-GAME ZIPS AS FOLDERS on, a zip holding several games is a
-/// folder of them, a zip holding one is listed as that game (by its path
-/// in the zip), and one that cannot be read stays a game (ES's rule for a
-/// listed extension); off, nothing is opened.
+/// As Degauss does: with SHOW MULTI-GAME ZIPS AS FOLDERS on, a zip holding
+/// several games is a folder of them, a zip holding one is listed as that
+/// game (by its path in the zip), and one that cannot be read stays a game
+/// (ES's rule for a listed extension); off, nothing is opened.
 #[test]
 fn multi_game_zips_are_folders() {
     let env = setup();
@@ -142,13 +141,12 @@ fn multi_game_zips_are_folders() {
     with_system_vector(Vec::clear);
 }
 
-/// The owner's decision of 2026-12-22 (Degauss): the game of a zip
-/// holding one is listed in the zip's folder, keyed by its path in it (two
-/// zips holding a member of the same name are two games); the zip's
-/// gamelist entry is its own while it has none (in memory: the entry
-/// stays the zip's, nothing is written), its own entry wins, and a
-/// change is written to its own entry. Off, the zips are listed again
-/// with their entries.
+/// As Degauss does: the game of a zip holding one is listed in the zip's
+/// folder, keyed by its path in it (two zips holding a member of the same
+/// name are two games); the zip's gamelist entry is its own while it has
+/// none (in memory: the entry stays the zip's, nothing is written), its own
+/// entry wins, and a change is written to its own entry. Off, the zips are
+/// listed again with their entries.
 #[test]
 fn a_one_game_zip_lists_its_game() {
     let env = setup();

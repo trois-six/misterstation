@@ -27,8 +27,7 @@
 //! the component is borrowed: a host that calls back into the component
 //! from them must defer that call.
 //!
-//! Batocera's additions, re-implemented from its behavior (features S21
-//! and S31 of the Batocera inventory):
+//! Batocera's additions, re-implemented from its behavior:
 //!
 //! * A manual search (`NEVER_AUTO_ACCEPT`) asks every scraper of INCLUDED
 //!   SCRAPERS (`DisabledManualScrapers`; MiSTerStation: Libretro only when

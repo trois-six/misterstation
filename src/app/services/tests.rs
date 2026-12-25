@@ -65,9 +65,9 @@ fn off_by_default_and_free() {
     on_game_end();
 }
 
-/// A Batocera installation (owner's decision of 2026-11-11): on by
-/// default, on 127.0.0.1, every route for this machine's clients; the
-/// user can still turn it off, which is then saved.
+/// A Batocera installation: on by default, on 127.0.0.1, every route for
+/// this machine's clients; the user can still turn it off, which is then
+/// saved.
 #[test]
 fn on_by_default_on_a_batocera_installation() {
     let _fx = Fixture::new();

@@ -1,6 +1,5 @@
 //! Zaparoo (NFC tags launching games) support: Batocera's
-//! `ZaparooSupport` (feature W6), re-implemented from its behavior. Not
-//! an ES file.
+//! `ZaparooSupport`, re-implemented from its behavior. Not an ES file.
 //!
 //! [Zaparoo Core](https://zaparoo.org) is a service reading NFC tags (and
 //! other "tokens") and launching what they name. It runs next to the

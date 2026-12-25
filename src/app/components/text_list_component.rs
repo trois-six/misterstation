@@ -17,7 +17,7 @@
 //! case or the font changes; a cache is only recolored when its color
 //! changes; the favorite icon is only resized when its size changes.
 //!
-//! Batocera (V4): an entry may carry an image drawn with its text, the
+//! Batocera: an entry may carry an image drawn with its text, the
 //! region flag Batocera draws as a glyph ([`EntryIcon`]). The images are
 //! made when first drawn (one per flag shown, resource SVGs rasterized at
 //! the text's height and shared through the SVG raster cache); entries
@@ -27,9 +27,9 @@
 //! `TextListComponent::render`, [`TextListComponent::render_batocera`]):
 //! from the top of the box, scrolled by a camera centering the cursor's
 //! row, clipped at the box, `lines` rows per box when the theme says so.
-//! So do RetroPie themes on a Batocera installation (owner's decision);
-//! elsewhere they keep ES's render. Cost: the same per frame (a few
-//! float operations for the camera instead of `viewportTop`).
+//! So do RetroPie themes on a Batocera installation; elsewhere they keep
+//! ES's render. Cost: the same per frame (a few float operations for the
+//! camera instead of `viewportTop`).
 //!
 //! A Batocera theme's text list may also have an `<itemTemplate>` (rows
 //! drawn as template instances, [`TemplateBinder`]), a glow, extra text
@@ -73,12 +73,12 @@ pub struct TextListData {
     /// list's color epoch (see [`TextListBatocera::color_epoch`]). Fits in
     /// the struct's padding.
     pub text_cache_extra: u8,
-    /// Batocera (V4): the image drawn with the text.
+    /// Batocera: the image drawn with the text.
     pub icon: Option<EntryIcon>,
 }
 
 /// An image drawn with an entry's text at the text's height (Batocera's
-/// region flag glyph, V4): before the text, or after it. Two bytes per
+/// region flag glyph): before the text, or after it. Two bytes per
 /// entry: the image is an index of the list's icon paths
 /// ([`TextListComponent::set_icon_paths`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,7 +193,7 @@ struct TextListBatocera {
     color_epoch: u8,
     /// The opacity the rows' colors were last computed with.
     colored_opacity: u8,
-    /// Batocera's mouse (I8): a press, its row and its hold time.
+    /// Batocera's mouse: a press, its row and its hold time.
     mouse: mouse::ListMouse,
     /// `mCameraOffset` where the mouse left it (a clicked row is not
     /// scrolled to; a drag scrolls the rows), until the cursor moves
@@ -327,7 +327,7 @@ pub struct TextListComponent<T> {
     /// Batocera's additions of a theme using them (see the module docs).
     bato: Option<Box<TextListBatocera>>,
     /// Batocera's `longMouseClick` listener: what a press held on a row
-    /// runs (I8), `None` for none.
+    /// runs, `None` for none.
     long_mouse_click: Option<fn()>,
     /// Binds the `<itemTemplate>` instances (set by the view; only used
     /// when the theme has a template).
@@ -404,7 +404,7 @@ impl<T: 'static> TextListComponent<T> {
         self.add_with_icon(name, obj, color_id, None);
     }
 
-    /// `add` with an image drawn with the text (Batocera, V4).
+    /// `add` with an image drawn with the text (Batocera).
     pub fn add_with_icon(&mut self, name: &str, obj: T, color_id: u32, icon: Option<EntryIcon>) {
         debug_assert!((color_id as usize) < COLOR_ID_COUNT);
 
@@ -422,7 +422,7 @@ impl<T: 'static> TextListComponent<T> {
         IListComponent::add(self, entry);
     }
 
-    /// Sets the images of the entry icons (Batocera, V4).
+    /// Sets the images of the entry icons (Batocera).
     pub fn set_icon_paths(&mut self, paths: &'static [&'static str]) {
         self.icon_paths = paths;
         self.entry_icons.clear();
@@ -1217,7 +1217,7 @@ impl<T: 'static> TextListComponent<T> {
         let icon_size = entry_size * 0.60;
         let icon_gap = if show_favorite { icon_size * 0.35 } else { 0.0 };
         let text_width = cache.metrics.size.x;
-        // Batocera (V4): the entry's image takes the width of its glyph
+        // Batocera: the entry's image takes the width of its glyph
         let entry_icon = entry
             .data
             .icon
@@ -1283,7 +1283,7 @@ impl<T: 'static> TextListComponent<T> {
                 0.0,
             );
 
-        // Batocera (V4): the entry's image, before or after the text,
+        // Batocera: the entry's image, before or after the text,
         // centered on the text's height; it scrolls with the text
         let mut entry_icon_offset = None;
         if let Some(icon) = entry_icon {
@@ -1501,7 +1501,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         &mut self.base
     }
 
-    // Batocera: the mouse (I8), see `mouse`
+    // Batocera: the mouse, see `mouse`
     fn hit_test(
         &mut self,
         x: i32,
@@ -1716,7 +1716,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         }
 
         self.list_update(delta_time);
-        // Batocera: a press held on a row (I8)
+        // Batocera: a press held on a row
         self.update_long_click(delta_time);
 
         if !self.is_scrolling() && self.size() > 0 {
@@ -1725,7 +1725,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             self.marquee_offset2 = 0;
 
             // if we're not scrolling and this object's text goes outside our size, marquee it!
-            // Batocera (V4): the entry's image scrolls with the text
+            // Batocera: the entry's image scrolls with the text
             let icon_width = self.list.entries[self.list.cursor as usize]
                 .data
                 .icon
@@ -1779,8 +1779,8 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         apply_theme_base(self, theme, view, element, properties);
 
-        // Batocera themes, and every theme on a Batocera installation
-        // (owner's decision): Batocera's layout of the rows
+        // Batocera themes, and every theme on a Batocera installation:
+        // Batocera's layout of the rows
         self.batocera = theme.is_batocera() || crate::core::installation::is_batocera();
 
         let Some(elem) = theme.get_element(view, element, "textlist") else {

@@ -61,7 +61,7 @@
 //! `<system>["<rom file>"].<value>` (ADVANCED GAME OPTIONS); a game reads
 //! game → system → global.
 //!
-//! # Delivery (decided by the project owner)
+//! # Delivery
 //!
 //! Batocera only stores the values and leaves them to its `configgen`.
 //! MiSTerStation delivers them itself, through the configuration only (no
@@ -311,7 +311,7 @@ impl Feature {
     }
 
     /// Whether the feature is offered in this mode: no RetroArch option in
-    /// MiSTer mode, no MGL option outside it (project owner's decision).
+    /// MiSTer mode, no MGL option outside it.
     pub fn is_offered(&self, mister_mode: bool) -> bool {
         match self.target() {
             Target::RetroArch => !mister_mode,
@@ -1412,8 +1412,8 @@ pub fn mgl_options_of(options: &[(String, String)]) -> Vec<MglOption> {
 /// * `OPTION:<key>`: the game's value of `<key>` ([`option_value`]), `""`
 ///   when unset.
 ///
-/// The launch command passes the value as one argument (none when empty,
-/// SEC-7: in a shell variable, see `file_data::expand_command`). `system`
+/// The launch command passes the value as one argument (none when empty; in
+/// a shell variable, see `file_data::expand_command`). `system`
 /// is the game's own system (the source system of a collection entry).
 pub fn placeholder_value(key: &str, system: &str, game_path: &str) -> Option<String> {
     if key == &RETROARCH_CONFIG_TAG[1..RETROARCH_CONFIG_TAG.len() - 1] {
@@ -1924,8 +1924,8 @@ mod tests {
     #[test]
     fn loaded_once_by_parallel_callers() {
         // the system loaders ask for the catalog in parallel: one load for
-        // all of them (each loaded its own copy, 4 parses of Batocera's
-        // 483 KB file per load on the cabinet)
+        // all of them (not a copy each, 4 parses of Batocera's 483 KB file
+        // per load)
         let env = Env::new();
         std::fs::write(env.es_dir().join(FILE_NAME), CATALOG).unwrap();
         invalidate();

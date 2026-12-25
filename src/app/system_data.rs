@@ -17,12 +17,12 @@
 //!   found by `mister::game_drives`), scanned in Main_MiSTer's order, the
 //!   first copy of a game kept; each folder keeps its own `gamelist.xml`
 //!   (see `gamelist`).
-//! * MiSTerStation addition (library index, owner's decision of
-//!   2026-12-14): a system `loadConfig` loads takes what its folder scan
-//!   and gamelist would give from `library_index` when its index is valid
-//!   (`SystemData::create`); every file system access of the populate
-//!   goes through the readers that record it (`core::utils::input_deps`),
-//!   see `docs/porting/library-index.md`.
+//! * MiSTerStation addition (library index): a system `loadConfig` loads
+//!   takes what its folder scan and gamelist would give from
+//!   `library_index` when its index is valid (`SystemData::create`); every
+//!   file system access of the populate goes through the readers that
+//!   record it (`core::utils::input_deps`), see
+//!   `docs/porting/library-index.md`.
 //!
 //! # Batocera's system model
 //!
@@ -42,14 +42,13 @@
 //!
 //! With `ThreadedLoading` on a machine with more than 1 core (Batocera;
 //! ES: 2), each system (directory scan, gamelist, theme) loads on a
-//! `ThreadPool` worker, Batocera's pool of two workers per core (owner's
-//! decision of 2026-12-14; ES: one per core but one). A worker builds the
-//! whole `Rc` graph of one system (system, environment, file tree, theme)
-//! and hands it to the main thread once complete, see [`LoadedSystem`].
-//! Whatever the number of workers, the systems keep their file order and
-//! the log reads as if they were loaded one after the other (each
-//! system's lines are held back and written in file order, see
-//! [`LoaderSlots`]).
+//! `ThreadPool` worker, Batocera's pool of two workers per core (ES: one
+//! per core but one). A worker builds the whole `Rc` graph of one system
+//! (system, environment, file tree, theme) and hands it to the main thread
+//! once complete, see [`LoadedSystem`]. Whatever the number of workers, the
+//! systems keep their file order and the log reads as if they were loaded
+//! one after the other (each system's lines are held back and written in
+//! file order, see [`LoaderSlots`]).
 
 mod emulators;
 mod mister_scan;
@@ -1097,14 +1096,14 @@ impl SystemData {
         self.hidden.get()
     }
 
-    /// Whether this is Batocera's `imageviewer` pseudo-system (D35): its
+    /// Whether this is Batocera's `imageviewer` pseudo-system: its
     /// items are pictures, videos and documents opened in the viewers
     /// instead of being launched.
     pub fn is_image_viewer(&self) -> bool {
         self.has_platform_id(PlatformId::Imageviewer)
     }
 
-    /// D24: the extensions hidden from the game lists of the system,
+    /// The extensions hidden from the game lists of the system,
     /// `<system>.HiddenExt` (`;`-separated, lower-cased, without the dot:
     /// `zip;7z`); none for collections and non-game systems. Read by the
     /// list builder (one compare per game per list build when set).
@@ -1351,8 +1350,8 @@ impl SystemData {
         }
     }
 
-    /// Batocera's `preloadFileSystemCache` when the system gets the focus
-    /// (V14): with `UseFileCache`, its media folders are listed once on a
+    /// Batocera's `preloadFileSystemCache` when the system gets the focus:
+    /// with `UseFileCache`, its media folders are listed once on a
     /// background thread, so that media lookups need no `stat`.
     pub fn preload_media_listings(&self) {
         if !settings::get_bool("UseFileCache") || self.is_collection() {
@@ -2284,8 +2283,8 @@ impl SystemData {
         systems[start.unwrap_or(0)].clone()
     }
 
-    /// `getGamelistPath(forWrite)` (Batocera's order, D14):
-    /// `<start path>/gamelist.xml` if it exists, else
+    /// `getGamelistPath(forWrite)` (Batocera's order): `<start
+    /// path>/gamelist.xml` if it exists, else
     /// `~/.emulationstation/gamelists/<name>/gamelist.xml` if it exists;
     /// otherwise a new gamelist is written next to the ROMs (ES: in the
     /// home folder), and ES's `/etc` one is read.
@@ -3285,9 +3284,8 @@ struct LoadedSystem(Option<SystemDataRef>);
 unsafe impl Send for LoadedSystem {}
 
 /// Batocera's `ThreadPool("loadConfig")`: two workers per core (its
-/// `threadByCore` default), four on the DE10-Nano. Owner's decision
-/// (2026-12-14): Batocera's pool size, where ES's `ThreadPool()` has one
-/// worker per core but one.
+/// `threadByCore` default), four on the DE10-Nano. ES's `ThreadPool()` has
+/// one worker per core but one.
 const LOADER_THREADS_BY_CORE: i32 = 2;
 
 /// What the workers hand back: each system's graph and log, by its place

@@ -1,7 +1,6 @@
-//! Batocera's background content installer (`ContentInstaller`, feature
-//! A13 of the Batocera inventory) and the theme catalog it installs from
-//! (`ApiSystem`'s theme functions, feature W7), re-implemented from their
-//! behavior. Not part of RetroPie ES.
+//! Batocera's background content installer (`ContentInstaller`) and the
+//! theme catalog it installs from (`ApiSystem`'s theme functions),
+//! re-implemented from their behavior. Not part of RetroPie ES.
 //!
 //! [`enqueue`] adds a theme to install, update or remove to a queue. One
 //! worker thread takes the queue in order, shows a progress card

@@ -1,6 +1,5 @@
-//! Batocera's netplay launch (feature R3 of the Batocera inventory), on a
-//! Batocera installation and in plain ES mode (not in RetroPie ES, never on
-//! a MiSTer).
+//! Batocera's netplay launch, on a Batocera installation and in plain ES
+//! mode (not in RetroPie ES, never on a MiSTer).
 //!
 //! Re-implemented from the behavior of Batocera 43.1's `LaunchGameOptions`
 //! (`FileData.h`), `FileData::isNetplaySupported`, the netplay part of
@@ -25,19 +24,19 @@
 //! before `FileData::launch_game`), as the save states do.
 //!
 //! **Plain ES mode** (neither a Batocera installation nor a MiSTer: a
-//! RetroPie or generic Linux desktop, the owner's decision of 2026-11-21):
-//! the same settings, lobby and START A NETPLAY GAME, for the games whose
-//! command starts RetroArch ([`launches_retroarch`]) or holds `%NETPLAY%`.
-//! RetroArch gets the arguments Batocera's Windows build gives a
-//! `retroarch.exe` command (`FileData::getlaunchCommand`'s `#if WIN32`
-//! branch): `--host --port <port> --nick <name>` to host, `--connect <ip>
-//! --port <port> --nick <name>` to join or watch ([`argument_pieces`]); a
-//! RetroArch command without `%NETPLAY%` gets them at its end when nothing
-//! follows RetroArch there ([`appends_to_retroarch`]). Another program
-//! named by a command with `%NETPLAY%` gets Batocera's `emulatorlauncher`
-//! arguments. Nothing changes while ENABLE NETPLAY (`global.netplay`) is
-//! off: no game supports netplay, no system gets a CRC index for it, no
-//! nickname is written, `%NETPLAY%` is empty.
+//! RetroPie or generic Linux desktop): the same settings, lobby and START A
+//! NETPLAY GAME, for the games whose command starts RetroArch
+//! ([`launches_retroarch`]) or holds `%NETPLAY%`. RetroArch gets the
+//! arguments Batocera's Windows build gives a `retroarch.exe` command
+//! (`FileData::getlaunchCommand`'s `#if WIN32` branch): `--host --port
+//! <port> --nick <name>` to host, `--connect <ip> --port <port> --nick
+//! <name>` to join or watch ([`argument_pieces`]); a RetroArch command
+//! without `%NETPLAY%` gets them at its end when nothing follows RetroArch
+//! there ([`appends_to_retroarch`]). Another program named by a command
+//! with `%NETPLAY%` gets Batocera's `emulatorlauncher` arguments. Nothing
+//! changes while ENABLE NETPLAY (`global.netplay`) is off: no game supports
+//! netplay, no system gets a CRC index for it, no nickname is written,
+//! `%NETPLAY%` is empty.
 //!
 //! On a MiSTer nothing here runs: `%NETPLAY%` stays empty and no game
 //! supports netplay.
@@ -50,7 +49,7 @@
 //!   whose port is not a port or whose relay session is not one is
 //!   refused ([`are_options_usable`], and the lobby does not list it);
 //!   what still reaches the command goes in as one word, quoted for the
-//!   shell where it would not hold (SEC-13, SEC-7);
+//!   shell where it would not hold;
 //! * watching a game kept the game's core, where joining switches to the
 //!   host's: RetroArch refuses a spectator with another core, so watching
 //!   switches too;
@@ -156,11 +155,11 @@ pub fn is_valid_port(port: i32) -> bool {
 /// address, port and relay session of a room joined or watched are read
 /// from the lobby (plain HTTP) or from a host answering on the LAN, so
 /// any of them may hold anything; a room announcing a value an emulator
-/// cannot be given is refused (SEC-13), as the lobby already refuses it
+/// cannot be given is refused, as the lobby already refuses it
 /// ([`crate::app::guis::gui_net_play::parse_lobby`]). Hosting and a game
 /// without netplay take nothing from the network.
 ///
-/// Batocera bug fixed (SEC-13): the lobby's values went into the launch
+/// Batocera bug fixed: the lobby's values went into the launch
 /// command as its arguments, so a room announcing the address
 /// `1.2.3.4 --appendconfig /tmp/x` added arguments to RetroArch.
 #[must_use]
@@ -409,7 +408,7 @@ pub fn is_netplay_supported(game: &FileData) -> bool {
 /// when AUTOMATICALLY CREATE LOBBY is on. Always off on a MiSTer.
 ///
 /// Netplay is also off for a room whose announced address, port or relay
-/// session an emulator cannot be given ([`are_options_usable`], SEC-13):
+/// session an emulator cannot be given ([`are_options_usable`]):
 /// the last barrier before a command, the lobby having refused such a
 /// room already; the game then starts as a local game, as it does
 /// without an address.
@@ -421,7 +420,7 @@ pub fn resolve_launch_options(game: &FileData, options: LaunchGameOptions) -> La
     if !system_conf::get_bool("global.netplay", false)
         || api_system::get_ip_address() == NOT_CONNECTED
         || !is_netplay_supported(game)
-        // SEC-13: a room announcing a value an emulator cannot be given
+        // A room announcing a value an emulator cannot be given
         || !are_options_usable(&options)
     {
         // the address, port, session and core of a launch without netplay
@@ -550,7 +549,7 @@ pub(crate) fn launch_template(
     } else {
         LaunchGameOptions::default()
     };
-    // SEC-13: a room announcing a value an emulator cannot be given adds
+    // A room announcing a value an emulator cannot be given adds
     // nothing to the command, not even `%NETPLAY%`
     if !are_options_usable(&options) {
         options = LaunchGameOptions::default();
@@ -613,7 +612,7 @@ fn retroarch_pieces(options: &LaunchGameOptions) -> Vec<Piece> {
         NetPlayMode::Client | NetPlayMode::Spectator => {
             let mut pieces = vec![
                 Piece::literal("--connect "),
-                // SEC-13: checked ([`are_options_usable`]) and one word
+                // Checked ([`are_options_usable`]) and one word
                 Piece::name(options.ip.clone()),
                 Piece::literal(format!(" --port {}", options.port)),
             ];
@@ -630,7 +629,7 @@ fn retroarch_pieces(options: &LaunchGameOptions) -> Vec<Piece> {
         NetPlayMode::Server => {
             let mut pieces = vec![Piece::literal("--host")];
             // Batocera bug fixed: an empty port gave `--port --nick`
-            // (SEC-13: a setting holding anything else than a port too)
+            // (a setting holding anything else than a port too)
             if let Some(port) = host_port() {
                 pieces.push(Piece::literal(format!(" --port {port}")));
             }
@@ -646,15 +645,15 @@ fn retroarch_pieces(options: &LaunchGameOptions) -> Vec<Piece> {
 /// ([`retroarch_pieces`]) when `retroarch` (plain ES mode, a template
 /// starting RetroArch).
 ///
-/// Batocera bug fixed (SEC-7, SEC-13): the lobby's address, session and
-/// password went into the command as is, so a host announcing
-/// `1.2.3.4;reboot` ran `reboot` and one announcing `1.2.3.4 --flag`
-/// added arguments. A room announcing a value an emulator cannot be given
-/// is refused ([`are_options_usable`]); what reaches the command keeps
-/// Batocera's text, as one word, with backslashes added where it would
-/// not hold, or the launch is refused (`file_data::expand_command`).
+/// Batocera bug fixed: the lobby's address, session and password went into
+/// the command as is, so a host announcing `1.2.3.4;reboot` ran `reboot`
+/// and one announcing `1.2.3.4 --flag` added arguments. A room announcing a
+/// value an emulator cannot be given is refused ([`are_options_usable`]);
+/// what reaches the command keeps Batocera's text, as one word, with
+/// backslashes added where it would not hold, or the launch is refused
+/// (`file_data::expand_command`).
 pub(crate) fn argument_pieces(options: &LaunchGameOptions, retroarch: bool) -> Vec<Piece> {
-    // SEC-13: a room announcing a value an emulator cannot be given adds
+    // A room announcing a value an emulator cannot be given adds
     // no argument at all (the launch already refused it)
     if !are_options_usable(options) {
         return Vec::new();
@@ -674,7 +673,7 @@ pub(crate) fn argument_pieces(options: &LaunchGameOptions, retroarch: bool) -> V
                     "-netplaymode {mode} -netplayport {} -netplayip ",
                     options.port
                 )),
-                // SEC-13: checked ([`are_options_usable`]) and one word
+                // Checked ([`are_options_usable`]) and one word
                 Piece::name(options.ip.clone()),
             ];
             // mitm_session: Should inject this into retroarch ->
