@@ -1,8 +1,8 @@
 ---
 type: Porting Notes
 title: Batocera event scripts
-description: How MiSTerStation adds Batocera's event scripts on top of ES's (Batocera's event names and arguments, single scripts, the run-time script folder, background execution with logs), with a script listing kept by inotify so that events without scripts cost one lookup, and the call sites the views and the startup code fire.
-tags: [batocera, scripting, events, inotify, performance]
+description: "How user scripts run on ES's and Batocera's events: their folders, order, arguments and logs, which events wait for them, and their cost."
+tags: [batocera, scripting, events, inotify]
 status: draft
 sources:
   - { id: bato-scripting, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Scripting.cpp, title: "Batocera Scripting.cpp" }
@@ -16,201 +16,92 @@ sources:
 
 # Batocera event scripts
 
-Batocera's event scripts, re-implemented from Batocera's behavior on top of the port of ES's
-`Scripting` (`src/core/scripting.rs`, see
-[the core utilities notes](core-utils.md)). Owner's decision:
-Batocera's event names are fired too, so existing Batocera scripts work;
-Batocera's behavior by default, with no switch.
-
-## Module mapping
+Users can put scripts in folders named after an event; MiSTerStation runs them when
+the event happens. It fires ES's events and Batocera's, so the scripts of both work.
+The code is `src/core/scripting.rs`, on top of ES's `Scripting` ([core utilities
+notes](core-utils.md)).
 
 | Batocera | Rust (`core::scripting`) |
 |---|---|
-| `Scripting::fireEvent(name, a1, a2, a3)` | `fire_event(name, &[a1, ...])` (ES's four arguments kept) |
-| `executeScript` (Linux: `ProcessStartInfo` with `waitForExit = (event == "quit")`) | the command building of `Registry::command`, a `/bin/sh -c exec ...` child (background) or `platform::run_system_command` (waited) |
-| `FileData::setSelectedGame` (its event) | `fire_game_selected(system, path, name)` |
+| `Scripting::fireEvent` | `fire_event(name, &[...])` |
+| `executeScript` | a `/bin/sh -c exec ...` child in the background, or `platform::run_system_command` when waited for |
+| `FileData::setSelectedGame`'s event | `fire_game_selected(system, path, name)` |
 | `fireEvent("system-selected", name)` | `fire_system_selected(name)` |
-| `_supportedExtensions` | `SINGLE_SCRIPT_EXTENSIONS` |
-| `exitScriptingEngine`, the script queue thread, `-wait` / `-nowait` names | not ported: Windows only in Batocera |
+| the script queue thread, `-wait` / `-nowait` names | not there: Windows only in Batocera |
 
-## Script folders and order (X4)
+## Script folders and order
 
-For an event `name`, in this order[^bato-scripting][^es-scripting]:
+For an event, in this order[^bato-scripting][^es-scripting]:
 
-1. the executable files of `name/` in each script folder, folders in ES's
-   order: `<exe dir>/scripts`, `~/.emulationstation/scripts`, then
-   Batocera's run-time folder `/var/run/emulationstation/scripts`; each
-   folder's files sorted by name; arguments: the event's;
-2. Batocera's single scripts: the files directly in a script folder whose
-   extension (lowercased) is one of `.exe .cmd .bat .ps1 .sh .py`, run
-   with the event name as first argument, then the event's arguments.
-   Every event reaches them.
+1. the executable files of the folder `<event>/` in `<exe dir>/scripts`,
+   `~/.emulationstation/scripts`, then `/var/run/emulationstation/scripts`, sorted by
+   name in each; they get the event's arguments;
+2. Batocera's single scripts: the files directly in those folders whose extension is
+   `.sh`, `.py`, `.exe`, `.cmd`, `.bat` or `.ps1`. Every event runs them, with its name
+   as the first argument.
 
-* Each folder is used once. ES bug fixed: with the binary in
-  `~/.emulationstation`, ES listed the same folder twice and ran its
-  scripts twice (Batocera de-duplicates the folders too).
-* ES's executable test (regular file with an `x` bit) applies to both
-  kinds; Batocera does not test single scripts (a non-executable one fails
-  in the shell). A non-executable file is reported once per listing
-  (`... is not executable. Review file permissions.`), not at every event
-  like ES.
-* Batocera reads its ES folder from `Paths`; the port keeps ES's
-  `<exe dir>` and `~/.emulationstation` (the same folders unless an
-  `emulationstation.ini` moved them, which only Batocera's Windows builds
-  do).
+* ES bug fixed: with the binary in `~/.emulationstation`, that folder was used twice
+  and its scripts ran twice.
+* A file without the executable bit is skipped and reported once in the log.
 
-## Background execution and logs (X3)
+## Background execution and logs
 
-Batocera on Linux starts every script without waiting (a double `fork`),
-except for `quit`, its output going to `es_script_stdout.log` (the first
-300 lines) and `es_script_stderr.log` in the log folder[^bato-platform].
-ES waits for every script through `system()` and stops the event at the
-first failure[^es-scripting].
+ES waits for every script and stops at the first failure[^es-scripting]. Batocera
+starts them in the background, except for `quit`[^bato-platform]. Here:
 
-The port:
+* **In the background**: every event but the six below. The scripts are never waited
+  for.
+* **Waited for**: `sleep` (its status keeps or stops ES's screensaver), `game-start`
+  and `game-end` (scripts prepare the system before the game and restore it after),
+  `quit`, `reboot` and `shutdown` (the program or the system ends right after, which
+  would kill a background script). The first script that fails ends the event, as in
+  ES. A script that never returns on one of these events holds the launch or the exit:
+  it must put its work in the background (`&`).
+* **Logs**: `es_script_stdout.log` and `es_script_stderr.log` in the log folder hold
+  the output of the last event that ran scripts. Batocera bug fixed: each script
+  emptied them, so scripts of one event erased each other's output.
+* **Arguments** reach the scripts verbatim: they are quoted for the shell, where
+  Batocera deletes their `"`. ES quirk kept: an empty argument hides the ones after it.
 
-* Background events (all but the six below): each script is started as
-  `/bin/sh -c 'exec "<script>" "<args>"... >>"<log>/es_script_stdout.log"
-  2>>"<log>/es_script_stderr.log"'` (one `posix_spawn`, the shell replaced
-  by the script), never waited for. Every script runs (a failure is not
-  known). The children are reaped without waiting at the following events
-  (`try_wait`); in between they are zombies (a process table entry).
-* Waited events: `sleep` (ES uses its status to keep or stop the
-  screensaver), `game-start` and `game-end` (the game starts after the
-  first and the UI returns after the second: scripts prepare and restore
-  the system around the game, as on ES; the UI is down meanwhile, so
-  nothing stalls), `quit`, `reboot`, `shutdown` (Batocera waits for
-  `quit`; MiSTerStation exits or the system goes down right after, which
-  would kill a background script). These run through `system()` as in
-  ES, with the same redirections; the first failing script ends the event
-  and its status is returned.
-  Deviation from Batocera: it does not wait for `game-start`, `game-end`,
-  `sleep`, `reboot` and `shutdown`. A Batocera script that never returns
-  on those events (a foreground daemon) would hold the launch; scripts
-  that put their work in the background (`&`) behave the same.
-* The logs are emptied once per event that runs scripts, and the scripts
-  append to them: they hold the output of the last such event.
-  Batocera bug fixed: each Batocera script truncates both logs when it
-  starts, so scripts of the same event, running together, erased each
-  other's output. The 300-line cap of the standard output is not kept
-  (it costs one more process, `head`, per script); a log only grows
-  while one event's scripts write to it.
-* Quoting: ES's fix is kept for both kinds (path and arguments in double
-  quotes, `\ " $ `` ` `` escaped). Batocera deletes the `"` of the
-  arguments and quotes only those with a space; here scripts receive
-  their arguments verbatim.
-* ES's empty-argument rule (an empty argument hides the following ones)
-  applies to both; Batocera's three-argument limit is not applied (ES's
-  events have four).
+## Events
 
-## Events (X1, X2)
+ES's events keep their names, arguments and moments. Batocera adds:
 
-ES's events keep their names, arguments and call sites. Batocera's are
-fired as well:
+| Event | Arguments | When |
+|---|---|---|
+| `start` | | at startup, before the systems load[^bato-main] |
+| `game-selected` | system (the game's own, not the collection), path, name | the cursor stops on a game, its list is shown, the screensaver shows a game or ends on a game list, `POST /launch`[^bato-filedata][^bato-screensaver] |
+| `system-selected` | system | the carousel stops on a system, the system view is entered, the screensaver ends there[^bato-system-view] |
+| `screensaver-start` | `ScreenSaverBehavior` | ES's event, with the behavior added |
+| `update-gamelists` | | before UPDATE GAMELISTS reloads the lists |
+| `theme-changed` | new, old theme | ES's event |
 
-| Event | Arguments | When (Batocera) | Port call site |
-|---|---|---|---|
-| `start` | | at startup, after the "Loading system config..." splash, before the systems load (`main.cpp:583`[^bato-main]) | `es_main.rs`, see below |
-| `game-selected` | system (the game's own, not the collection), path, name | the game list's cursor stopped on a game (not while scrolling), the list is shown, the screensaver shows a game, the screensaver ends on a game list, the web API's `POST /launch` (upstream c0b74d4c) (`FileData.cpp:1853`[^bato-filedata], `SystemScreenSaver.cpp`[^bato-screensaver]) | game list views, screensaver, `http_api.rs`, see below |
-| `system-selected` | system | the carousel stopped on a system (after moving), the system view is entered, the screensaver ends on the system view, with the carousel's system (upstream 50d04b87) (`SystemView.cpp:757`[^bato-system-view]) | `system_view.rs`, `view_controller.rs`, screensaver |
-| `screensaver-start` | `ScreenSaverBehavior` | ES's event, with the behavior added (`SystemScreenSaver.cpp:104`[^bato-screensaver]) | `window_impl.rs` |
-| `update-gamelists` | | before UPDATE GAMELISTS reloads the lists | already fired (`gui_menu.rs`) |
-| `theme-changed` | new, old theme | ES's event (same arguments) | already fired |
-
-ES's `game-select`, `system-select` and `screensaver-game-select` stay
-(with their `input`, `requestedsystem`, `gotostart`, `randomvideo`,
-`slideshow` reasons), now in the background: ES forked and waited for
-them on every input event of a game list.
-
-Consecutive identical `-selected` events run their scripts once (Batocera
-does it on Windows): the cursor coming back to the same game after a game
-or a screensaver run announces it only if another event ran scripts in
-between. The last event that ran scripts is remembered (one `String`).
+* ES's `game-select`, `system-select` and `screensaver-game-select` run in the
+  background too; ES waits for them at every input event of a game list.
+* A `-selected` event identical to the last event that ran scripts runs nothing, as in
+  Batocera's Windows build: coming back from a game does not announce it again.
+* A view announces its game only while it is shown.
 
 ## Listing and change watch
 
-ES stats two folders at every event (`exists`, then lists them); Batocera
-lists three folders for every event, and forks for every cursor stop when
-scripts exist (features.md, "too heavy").
-
-The port lists the folders once, at the first event (in practice
-`start`), and keeps `event name -> scripts` (only events with at least
-one executable script) and the single scripts:
-
-* One inotify descriptor (non-blocking, close-on-exec) watches each
-  script folder and each event folder for files added, removed, renamed
-  or made (non-)executable (`IN_CREATE`, `IN_DELETE`, `IN_MOVED_*`,
-  `IN_ATTRIB`, `IN_*_SELF`). A missing script folder is waited for on its
-  nearest existing parent, filtered by the next path component (an
-  unrelated file in `~/.emulationstation` or `/var/run` does not count).
-* At each event, the descriptor is drained with one non-blocking `read`
-  (`EAGAIN` when nothing changed); a relevant change, a queue overflow or
-  a removed watch rebuilds the listing (a new descriptor, the old one
-  closed). No thread, no timer, nothing in the main loop.
-* If inotify is unavailable (or a watch cannot be added), the folders are
-  listed at every event, like ES (logged once per listing).
-* The listing is also rebuilt when the home or binary folder changes.
-
-## Menu
-
-Batocera has no menu entry for scripts; the `scripting_rows` hook of
-`menu_stubs.rs` stays empty.
-
-## Call sites (files of other areas)
-
-Done: `start` (`es_main.rs`), `screensaver-start` with the behavior
-(`window_impl.rs`), `system-selected` (`system_view.rs`,
-`view_controller.rs`), `game-selected` in the game list views
-(`basic_game_list_view.rs` with its `on_show`, `detailed_game_list_view.rs`,
-`video_game_list_view.rs`, `grid_game_list_view.rs`) and in the
-screensaver (`system_screen_saver.rs`, with `announce_selection` when it
-ends).
-
-Only while shown: Batocera fires `setSelectedGame` only while the view
-is shown (`mShowing`, through `updateInfoPanel`). The game list views
-carry the same flag (`ISimpleGameListView::showing`, set by `on_show`,
-cleared by `on_hide`), and all the call sites above go through
-`views::gamelist::set_selected_game` behind it: a list rebuilt or moved
-while hidden (reload of all game lists, the cursor put back on a launched
-game) stays silent, and `on_show` announces the cursor's game (the
-detailed view's `on_show`, Batocera's `DetailedGameListView::onShow`,
-announces without updating ES's panel again). Batocera's basic view
-fires from its list callback without the check; the port gates it like
-the other views, so no view announces while hidden. Tests:
-`the_selected_game_is_announced_only_while_shown` (basic),
-`a_hidden_view_does_not_announce_its_cursor` (detailed),
-`the_grid_announces_its_game_only_while_shown`. Cost: one `bool` per
-view, one test per cursor change.
+ES and Batocera list the folders at every event. Here they are listed once and kept,
+and one inotify descriptor watches them, or their nearest existing parent when they
+are missing. It is read at each event, without a thread or a timer; a change rebuilds
+the list. Where inotify is not available, the folders are listed at every event, as in
+ES.
 
 ## Cost
 
 | Situation | Cost |
 |---|---|
-| No script folder (default) | first event: 3 `stat`s, 3 parent watches; then per event one `read` (`EAGAIN`) and one hash lookup, no allocation |
-| Script folders, event without scripts | same (the lookup misses) |
-| Event with scripts, background | 2 log truncations (`open`), one `posix_spawn` per script (the child's 5-15 ms of CPU on the DE10-Nano run beside the UI), a few `String`s |
-| Event with scripts, waited | as ES: `system()` per script |
-| Folder change | one rebuild at the next event (`readdir` of the folders, a few `stat`s) |
-| Memory | the listing (paths), one inotify descriptor, the unreaped children |
-
-Batocera, for comparison: three folder listings per event, then per
-script a `sh` with a `head` pipeline and a `read` subshell (four
-processes) after a double `fork`.
-
-## Verification
-
-Unit tests in `src/core/scripting.rs`: order, arguments and the
-first-failure stop (waited events), verbatim quoting, background events
-not waiting and writing the logs, the waited-event list, single scripts
-with the event name first, the folders used once with the run-time
-folder, the listing following folder changes (created, made executable,
-removed), a missing folder watched on its parent, identical selections
-run once, events without scripts touching nothing.
+| No script for an event (the usual case) | one `read` of the descriptor and one lookup, no allocation |
+| A background script | one process, 5 to 15 ms of CPU on the DE10-Nano beside the UI; Batocera starts four |
+| A script waited for | as in ES |
 
 [^bato-scripting]: Batocera Scripting.cpp
-[^bato-platform]: Batocera Platform.cpp (ProcessStartInfo)
-[^bato-filedata]: Batocera FileData.cpp
-[^bato-system-view]: Batocera SystemView.cpp
-[^bato-screensaver]: Batocera SystemScreenSaver.cpp
-[^bato-main]: Batocera main.cpp
 [^es-scripting]: Scripting.cpp
+[^bato-platform]: Batocera Platform.cpp (ProcessStartInfo)
+[^bato-main]: Batocera main.cpp
+[^bato-filedata]: Batocera FileData.cpp
+[^bato-screensaver]: Batocera SystemScreenSaver.cpp
+[^bato-system-view]: Batocera SystemView.cpp

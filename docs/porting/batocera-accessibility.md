@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: Batocera screen reader (text to speech)
-description: How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
+title: "Batocera screen reader (text to speech)"
+description: "How the screen reader speaks the menus and the game lists through an external espeak-ng program: what is said and when, what it costs, how it differs from Batocera and how to install espeak-ng."
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
 sources:
@@ -18,8 +18,9 @@ sources:
 
 # Batocera screen reader (text to speech)
 
-The screen reader, re-implemented from Batocera's behavior[^bato-tts]
-with Batocera's default (`TTS` off). Module:
+The screen reader says the menus, the messages and the games under the
+cursor. It behaves as Batocera's[^bato-tts], with Batocera's default
+(`TTS` off). Module:
 `core::text_to_speech` (`src/core/text_to_speech.rs`).
 
 ## Module mapping
@@ -43,7 +44,7 @@ As Batocera[^bato-list][^bato-msgbox][^bato-filedata][^bato-vc]:
 |---|---|
 | A menu opens (any GUI holding a menu is pushed) | the selected row |
 | The list cursor stops on another row | the row's label, then its value appended: a text, `ENABLED` / `DISABLED` for a switch, a slider's value and suffix (`50%`), an option list's selected name |
-| A value changes in place: a switch toggled, a slider moved (each press), an option list cycled with left / right (upstream 8b294705) | the new value, as the cursor says it (`ENABLED` / `DISABLED`, `55%`, the selected name), interrupting (`text_to_speech::say_value`: nothing built while the reader is off) |
+| A value changes in place: a switch toggled, a slider moved (each press), an option list cycled with left / right | the new value, as the cursor says it (`ENABLED` / `DISABLED`, `55%`, the selected name), interrupting (`text_to_speech::say_value`: nothing built while the reader is off) |
 | A button gets the focus (menu buttons, message box buttons) | its text, appended |
 | A message box opens | its text, then its focused button appended |
 | A toast or popup appears | its message, appended |
@@ -117,9 +118,9 @@ the spare process hiding espeak's start-up.
 
 ## Cost
 
-Measured on the development PC (Intel Core Ultra 7 265H) with espeak-ng
-1.52.0 built without audio, and estimated for the DE10-Nano's Cortex-A9
-(about 15 to 20 times slower for this code; not yet measured on the board).
+Measured on a PC (Intel Core Ultra 7 265H) with espeak-ng 1.52.0 built
+without audio; the DE10-Nano figures are estimates (its Cortex-A9 is about
+15 to 20 times slower for this code).
 
 | Item | Off | On |
 |---|---|---|
@@ -137,7 +138,7 @@ Measured on the development PC (Intel Core Ultra 7 265H) with espeak-ng
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| libespeak linked (feature flag), its own audio output | `espeak-ng` program, sound through MiSTerStation's output | no C dependency; MiSTer has no mixer for a second audio writer |
+| libespeak linked, its own audio output | `espeak-ng` program, sound through MiSTerStation's output | no C dependency; MiSTer has no mixer for a second audio writer |
 | Voice from `LANG` / `LANGUAGE` at start-up (Linux), about 20 locales mapped | from the `Language` setting at each utterance, every UI language with an espeak voice | the voice follows the UI language, also after a switch |
 | SCREEN READER row in SYSTEM SETTINGS, hidden when the build has no speech | OTHER SETTINGS > USER INTERFACE (hook `menu_stubs::accessibility_rows`), always shown; turning it on without espeak shows what to install and keeps `TTS` off | the port's SYSTEM SETTINGS only exists on MiSTer; espeak is looked up only when needed |
 | The switch shows `TTS` | shows whether the reader runs | `TTS` on without espeak would show a switch that does nothing |
@@ -146,7 +147,7 @@ Measured on the development PC (Intel Core Ultra 7 265H) with espeak-ng
 | Pushing a GUI calls `onShow` on it | `window::push_gui` only says its menus (ES's push calls no `onShow`) | ES's components keep ES's behavior |
 | A multi-select list says its values (internal objects) | its selected names (what the row shows) | the values are not meant for the user |
 | F3 not consumed (input goes on to the view) | the same | |
-| A password row's value (`*********`) read out as it is shown | a masked text (`*********`, or only the dots of a password field) is said as "password" (translated) | the owner's password entry decision; see the [on-screen keyboard notes](batocera-input-http.md) |
+| A password row's value (`*********`) read out as it is shown | a masked text (`*********`, or only the dots of a password field) is said as "password" (translated) | the length of a password is not for the room to hear; see the [on-screen keyboard notes](batocera-input-http.md) |
 
 ## Batocera bugs fixed
 
@@ -185,9 +186,8 @@ MiSTer Linux ships no espeak and no package manager. Copy a static ARMv7
 ```
 
 A static binary without audio support (MiSTerStation plays the sound) is
-built from espeak-ng's sources with zig as the cross compiler (checked:
-a 416 KB static ARM EABI5 binary, giving the same samples under `qemu-arm`
-as the native build):
+built from espeak-ng's sources with zig as the cross compiler. It weighs
+416 KB:
 
 ```sh
 git clone --branch 1.52.0 https://github.com/espeak-ng/espeak-ng
@@ -208,34 +208,11 @@ package (25 MB). It can be trimmed to `phondata`, `phonindex`, `phontab`,
 `intonations`, the `lang` and `voices` folders and the dictionaries of the
 languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 
-## Verification
-
-* `core::text_to_speech` tests: off by default and silent; interruptions,
-  appends and icon glyphs; masked passwords said as "password"; repeated
-  texts; toggling and its announcements;
-  no espeak (message box, `TTS` kept off); voices of the UI languages;
-  program lookup (`espeak-ng` first, data folder next to it); the audio
-  callback (header skipped, mono samples doubled, end of stream posted);
-  with a fake espeak script: batching, the spare process and its voice,
-  queueing behind a playing utterance, interruption, `stop`, and turning
-  off after the announcement.
-* Call sites: menu rows and values, multi-select lists, description rows
-  and buttons (`menu_component`); message box text and buttons
-  (`gui_msg_box`); toasts (`gui_info_popup`); the system view
-  (`system_view`); the game and its description (`detailed_game_list_view`);
-  F3 and its mapping (`view_controller`); the OTHER SETTINGS switch with
-  and without espeak (`gui_menu`).
-* The reference tests and the screen comparisons are unchanged (the reader
-  is off there).
-* A static ARMv7 espeak-ng was built and run under `qemu-arm`; speech on the
-  DE10-Nano itself is not verified yet.
-
 [^bato-tts]: Batocera TextToSpeech.cpp
 [^bato-list]: Batocera ComponentList.cpp (saySelectedLine)
 [^bato-msgbox]: Batocera GuiMsgBox.cpp
 [^bato-filedata]: Batocera FileData.cpp (setSelectedGame)
 [^bato-vc]: Batocera ViewController.cpp (F3, launch)
-[^bato-menu]: Batocera GuiMenu.cpp (SCREEN READER row)
 [^espeak-ng]: espeak-ng 1.52.0 command line program
 [^core-audio]: Audio porting notes
 [^locale]: Batocera UI translation, right-to-left layout and language switching

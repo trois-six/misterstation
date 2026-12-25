@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Software renderer: frames in motion"
-description: "What the software renderer draws differently while the whole screen moves on MiSTerStation's menu core: half-size frames and when they start and end, the quality ladder, the loops and copies made for them, the pictures and pages taken out of the frame for the FPGA, and how far these frames are from ES's pixels."
+description: "What is drawn differently while the whole screen moves on MiSTerStation's menu core: half-size frames, the pictures handed to the FPGA, and how far these frames are from ES's pixels."
 tags: [renderer, software, motion, half-size, de10-nano, mister, performance]
 status: stable
 sources:

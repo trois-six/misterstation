@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: Degauss's small features (hold shortcuts, X/Y swap, artwork aspect, logos folder, folder rotation, text scroll speed, ScreenScraper regions)"
-description: How MiSTerStation re-implements the small features of the Degauss MiSTer frontend from its documented behaviour (one-second hold shortcuts on A, B, X and Y, the X/Y swap, the 4:3 and 16:9 artwork aspect correction of non-square framebuffers, the logos folder of system and category images, the per-folder screen rotation and its 15-second preview, the text scroll speed) and checks its ScreenScraper scraping without a preferred region, with the settings, the costs, the deviations and the tests.
+title: "Small features: hold shortcuts, X/Y swap, artwork aspect, logos folder, folder rotation, scroll speed"
+description: "How the small optional features taken from the Degauss frontend work: shortcuts on held buttons, swapped X and Y, artwork shaped for the display, your own logos, a screen rotation per folder and the speed of scrolling texts."
 tags: [porting, degauss, input, settings, images, themes, rotation, scrapers, mister]
 status: draft
 sources:
@@ -9,17 +9,15 @@ sources:
   - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }
   - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h", title: "EmulationStation TextListComponent::update (the marquee)" }
   - { id: es-ss, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.cpp", title: "EmulationStation ScreenScraperRequest::processGame (region fallbacks)" }
-  - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow and init (ScreenRotate)" }
   - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output" }
 ---
 
 # Scope
 
-The owner's decision of 2026-12-15/16 ("everything Degauss has"): the
-small features of Degauss[^degauss] MiSTerStation lacked, re-implemented
-from its README (its code is not used), on top of the 1:1 ES core and
-Batocera's features. None changes what ES or Batocera does by default:
-every one is off, NONE or NORMAL until the user chooses otherwise.
+Small features of the Degauss frontend[^degauss], re-implemented from its
+README (its code is not used), on top of ES's and Batocera's features. None
+changes what ES or Batocera does by default: every one is off, NONE or
+NORMAL until the user chooses otherwise.
 
 | Feature | Setting (default) | Code |
 |---|---|---|
@@ -33,12 +31,12 @@ every one is off, NONE or NORMAL until the user chooses otherwise.
 
 # Hold shortcuts
 
-Degauss's Options → Shortcuts[^degauss]: a one-second hold of A, B, X or Y
-runs a command while browsing; a short press keeps the button's action;
+As in Degauss's Options → Shortcuts[^degauss]: a one-second hold of A, B, X
+or Y runs a command while browsing; a short press keeps the button's action;
 a hold runs once and not the short action; where the command is not
-available the press is immediate; the hold rows name the buttons before
-the swaps. UI SETTINGS → HOLD SHORTCUTS has one list per button (HOLD A,
-HOLD B, HOLD X, HOLD Y), NONE by default.
+available the press is immediate; the hold rows name the buttons before the
+swaps. UI SETTINGS → HOLD SHORTCUTS has one list per button (HOLD A, HOLD B,
+HOLD X, HOLD Y), NONE by default.
 
 | Degauss | MiSTerStation (`value`) | Game list | System view |
 |---|---|---|---|
@@ -69,7 +67,7 @@ How it works (`hold_shortcuts::step`, `advance`):
 * a GUI pushed over the controller (`top_window(false)`) or the
   screensaver forgets the held press.
 
-Deviations and choices:
+Deliberate differences:
 
 * Degauss's Game Information opens a read-only page of the metadata;
   MiSTerStation has no such page, Batocera's game menu (its header and
@@ -77,9 +75,9 @@ Deviations and choices:
 * Degauss's Jump to Letter is approximated by QUICK JUMP LETTER's next
   letter.
 * A shortcut on A, X or Y replaces Batocera's 500 ms long press of that
-  button in the game lists where it is available (the press is held
-  back, so the view never sees the button held); with NONE, Batocera's
-  long presses are unchanged.
+  button in the game lists where it is available (the press is held back, so
+  the view never sees the button held); with NONE, Batocera's long presses
+  work.
 * The help bar does not show the holds (Degauss shows them in its
   Shortcuts page only).
 
@@ -106,13 +104,12 @@ MISTERSTATION / EMULATIONSTATION).
 * The mappings written for the cores and emulators (`es_input.cfg`,
   Main's maps, SDL mappings) read the configuration's names directly:
   launched games are unchanged, as in Degauss.
-* As in Degauss (the owner's decision of 2026-12-17), the on-screen
-  keyboards do not follow the swap: the text input keyboard
-  (`gui_text_edit_popup_keyboard`: X accepts, Y shifts) and Batocera's
-  key picker (`gui_keyboard_layout`: X adds a key to the combination, Y
-  resets) read the `"x"` and `"y"` buttons themselves, and their help
-  prompts show those buttons (`input_config::unswapped_prompt`, the
-  inverse of `help_icon_name`). They keep following `InvertButtons` for
+* As in Degauss, the on-screen keyboards do not follow the swap: the text
+  input keyboard (`gui_text_edit_popup_keyboard`: X accepts, Y shifts) and
+  Batocera's key picker (`gui_keyboard_layout`: X adds a key to the
+  combination, Y resets) read the `"x"` and `"y"` buttons themselves, and
+  their help prompts show those buttons (`input_config::unswapped_prompt`,
+  the inverse of `help_icon_name`). They keep following `InvertButtons` for
   A and B.
 
 Cost: one cached settings read per X or Y check.
@@ -190,12 +187,11 @@ timings nor the games.
   installation): `<system>.folder["<folder path>"].uirotation`, ES's
   quarter turns clockwise (`0`, `1`, `3`); absent for USE GLOBAL
   (`src/app/views/folder_rotation.rs`).
-* The global rotation is ES's `ScreenRotate` (`--screenrotate`); on
-  MiSTer, SYSTEM SETTINGS → DISPLAY → SCREEN ROTATION sets it (AUTO by
-  default: Main_MiSTer's `osd_rotate`, see the
-  [display and CRT notes](mister-crt.md)[^crt]); on a Batocera
-  installation `display.rotate` stays Batocera's (applied by the system
-  at boot).
+* The global rotation is ES's `ScreenRotate` (`--screenrotate`); on MiSTer,
+  SYSTEM SETTINGS → DISPLAY → SCREEN ROTATION sets it (AUTO by default:
+  Main_MiSTer's `osd_rotate`, see the [display and CRT
+  notes](mister-crt.md)[^crt]); on a Batocera installation `display.rotate`
+  stays Batocera's (applied by the system at boot).
 * Degauss's preview (`src/app/guis/gui_rotation_preview.rs`): a new
   choice is not saved when the menu closes; the folder shows it at once
   (an override in memory for that folder, `folder_rotation::preview`:
@@ -228,11 +224,10 @@ timings nor the games.
 * The rotation stays through a game (the reopening after the game uses
   the turned configuration).
 
-Degauss's other Folder Options, Folder Position and Game Name Display,
-are in the [navigation features](degauss-navigation-features.md). On
-MiSTer's menu core the
-hardware layers are composed unturned: a turned interface is drawn by
-the CPU like the official menu core's (not measured on the board).
+Degauss's other Folder Options, Folder Position and Game Name Display, are
+in the [navigation features](degauss-navigation-features.md). On MiSTer's
+menu core the hardware layers are composed unturned: a turned interface is
+drawn by the CPU, as on the official menu core.
 
 Cost: one configuration lookup per folder change and one cell read per
 frame; a turn costs what the return from a game costs (the display opened
@@ -259,20 +254,17 @@ overflows.
 # ScreenScraper without a preferred region
 
 Degauss: "if no region is selected, scraping uses the normal order of
-available regional titles and artwork"[^degauss]. MiSTerStation never
-reads the account's region (`ssuserInfos.php`'s `<favregion>`): its
-regions are the ROM's tags, the UI language's and PREFERRED REGION
-(`ScraperRegion`, media only). An account without a preferred region
-therefore changes nothing, which a unit test with recorded answers checks
-(an `ssuser` with an empty `favregion`, `ScraperRegion` empty).
+available regional titles and artwork"[^degauss]. MiSTerStation never reads
+the account's region (`ssuserInfos.php`'s `<favregion>`): its regions are
+the ROM's tags, the UI language's and PREFERRED REGION (`ScraperRegion`,
+media only). An account without a preferred region therefore changes
+nothing.
 
 ES bug fixed[^es-ss]: a game ScreenScraper names, dates or illustrates only
-in regions outside the fallback lists (`br`, `kr`, `asi`, `au`...) got an
-empty name, which replaced its name in the gamelist, and no date or media.
-The first name, date and media of each type given are now taken after the
-lists (`find_child_by_attribute_list_or_first`, `find_media`). No
-differential test covers ScreenScraper's answers (the reference build is
-never connected to it), so no reference classification was needed.
+in regions outside the fallback lists (`br`, `kr`, `asi`, `au`...) gets an
+empty name in ES, which replaces its name in the gamelist, and no date or
+media. Here the first name, date and media of each type given are taken
+after the lists (`find_child_by_attribute_list_or_first`, `find_media`).
 
 # Costs
 
@@ -285,33 +277,11 @@ never connected to it), so no reference classification was needed.
 | Text scroll speed | 1 cached read per overflowing marquee update | same |
 | Folder rotation | 1 configuration lookup per folder change, 2 cell reads per frame | a reopening of the display and a views rebuild per turn; the preview's question updated once a second for 15 seconds |
 
-All estimated from the code (no board measurement): none adds a thread,
-a timer, a poll, a per-frame allocation or a file read while idle.
-
-# Tests
-
-* `hold_shortcuts::tests`: values, NONE, short press, hold, unavailable
-  shortcut, flush by another press, buttons named before the swaps;
-  `view_controller::tests::a_held_face_button_runs_its_shortcut`.
-* `input_config::tests::x_and_y_follow_invert_xy_buttons`,
-  `input_config::tests::unswapped_prompts_show_the_button_itself`,
-  `gui_controllers_settings::tests::the_x_y_swap_row_follows_the_confirm_swap`,
-  `gui_text_edit_popup_keyboard::tests::x_and_y_ignore_the_x_y_swap`,
-  `gui_keyboard_layout::tests::x_and_y_ignore_the_x_y_swap`.
-* `image_component::tests::artwork_keeps_its_shape_on_the_display`.
-* `user_logos::tests`, `system_view::tests::a_user_logo_replaces_the_system_logo`.
-* `text_component::tests::horizontal_marquee_follows_the_text_scroll_speed`.
-* `folder_rotation::tests` (the preview kept, reverted, saved at once),
-  `gui_gamelist_options::tests::folder_screen_rotation_row` and
-  `a_folder_rotation_that_does_not_turn_is_saved_at_once`,
-  `gui_rotation_preview::tests` (A, B, REVERT, the countdown and its
-  time out, a screen that did not turn),
-  `es_main::tests::folder_rotation_turns_the_configuration`.
-* `screen_scraper_extensions::tests::no_preferred_region_takes_the_regions_given`.
+Estimated from the code. None adds a thread, a timer, a poll, a per-frame
+allocation or a file read while idle.
 
 [^degauss]: Degauss README v1.3.4
 [^es-image]: EmulationStation ImageComponent::resize
 [^es-textlist]: EmulationStation TextListComponent::update
 [^es-ss]: EmulationStation ScreenScraperRequest::processGame
-[^es-renderer]: EmulationStation Renderer::createWindow and init
 [^crt]: Porting notes: MiSTer display rows and CRT output

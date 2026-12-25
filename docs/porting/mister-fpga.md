@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core on the DE10-Nano (detection, the descriptor table, two UI pages flipped by the core, frame pacing, half-size motion frames drawn by the core's rasterizer, videos, moving backgrounds, camera pages and pairs of pictures in the core's layers, fast uploads), why it is built this way, what was tried and rejected, what stays on the software path, the visible differences and the measured costs.
+description: "How MiSTerStation's own menu core lets the DE10-Nano's FPGA compose the screen (pages, videos, moving backgrounds, half-size motion frames), why it is built this way, and what it costs."
 tags: [porting, mister, fpga, compositor, rasterizer, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
 sources:

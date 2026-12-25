@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Library index: a cache of the systems' folder scans and gamelists"
-description: "How MiSTerStation keeps a per-system cache of what a system's folder scan and gamelist reading give (the owner's decision of 2026-12-14 on lever 8 of the start-up study), with its file format, how its validity is checked from every input the scan read, how it is rebuilt in the background at the lowest priority, how the loader uses it, what stays identical to ES, its costs and its tests."
+description: "How MiSTerStation starts faster on large libraries by keeping, for each system, what scanning its folders and reading its gamelist gave, and how it knows when to read them again."
 tags: [porting, library-index, cache, startup, gamelist, systemdata, mister, de10-nano]
 status: draft
 sources:
@@ -14,13 +14,11 @@ sources:
 
 # Library index
 
-Not a port: neither ES nor Batocera has it. The start-up study found that
-reading the folders and gamelists of a large library is the part of the
-start that grows with the library (lever 8, 0.4-1.2 s warm and 1-2 s cold
-estimated for 12,600 scraped games)[^study]; Degauss keeps such an index on
-the card[^degauss]. The owner's decision of 2026-12-14, implemented here:
+Neither ES nor Batocera has it. Reading the folders and gamelists is the
+part of the start that grows with the library[^study], so MiSTerStation
+keeps its result on the card, as the Degauss frontend does[^degauss]:
 
-* MiSTerStation always works without it: the folder scans and the
+* MiSTerStation works without it: the folder scans and the
   gamelist reading stay the reference, and what is shown, the files
   written and ES's file formats stay ES's;
 * when it is present and valid, it replaces the folder scans and the
@@ -55,9 +53,9 @@ a cache computed on first use: not stored.
 ## Validity
 
 An index is valid when every input the scan read gives the same answer
-again. The inputs are not listed by hand: the readers record them while
-the index is built (`input_deps::record`), so a rule added to the scan
-later is covered as long as it reads through them.
+again. The inputs are not listed by hand: the readers record them while the
+index is built (`input_deps::record`), so any rule of the scan is covered as
+long as it reads through them.
 
 | input | recorded by | checked by |
 |---|---|---|
@@ -132,8 +130,8 @@ leaves one of them.
 before `populate`: on the loader's worker, the index file is read, its
 header checked, every input checked (folder listings last), then the tree
 built, the effects and the log replayed, and `populate`'s result returned.
-On any mismatch the root is left empty and `populate` runs as before; the
-system is noted for a build. Everything after `populate` is unchanged
+On any mismatch the root is left empty and `populate` runs; the
+system is noted for a build. Everything after `populate` is the same
 (the sort, the theme, the empty system check, the collections, the
 groups), and so are the loader pool and its ordered log (the replayed
 lines are held back with the system's) and the visible-first asset
@@ -144,20 +142,19 @@ and builds no XML document; it still lists every folder the scan listed.
 
 ## Building
 
-Only a system whose reading parsed a gamelist gets an index: what the
-index saves is that parse (its folders are listed again to check the
-index), and an index file is one more file to read. Measured on the
-board's library of 94 systems, most of them without a gamelist: an index
-for every system started 0.1 s later cold (94 more files read) and
-changed nothing warm. A system without a gamelist is not queued (its
-gamelist as ES looks for it: with game drives, a system whose only
-gamelist is on another storage's folder is not indexed), unless its
-reading read game files' content: multi-game zips or arcade MRAs (see
-[Degauss's library features](degauss-library-features.md)), which note
-it once per scan (`note_content_read`: a `DEP_CONTENT` input during a
-build, always valid, the system queued otherwise); such content is read
-again when the system is scanned again (a listed folder changed, a
-setting it read changed, UPDATE GAMELISTS), Degauss's rebuild rule.
+Only a system whose reading parsed a gamelist gets an index: what the index
+saves is that parse (its folders are listed again to check the index), and
+an index file is one more file to read. Indexing every system was tried:
+with 94 systems, most of them without a gamelist, a cold start took 0.1 s
+more (94 more files read) and a warm one the same time. A system without a
+gamelist is not queued (its gamelist as ES looks for it: with game drives, a
+system whose only gamelist is on another storage's folder is not indexed),
+unless its reading read game files' content: multi-game zips or arcade MRAs
+(see [Degauss's library features](degauss-library-features.md)), which note
+it once per scan (`note_content_read`: a `DEP_CONTENT` input during a build,
+always valid, the system queued otherwise); such content is read again when
+the system is scanned again (a listed folder changed, a setting it read
+changed, UPDATE GAMELISTS), Degauss's rebuild rule.
 
 A system is queued for a build when:
 
@@ -168,14 +165,13 @@ A system is queued for a build when:
   recovery entry written or its folder removed, a game deleted.
 
 The builder starts from the main loop, once 30 frames in a row (half a
-second at 60 Hz) left the display unchanged, not drawn or drawn without
-a change (`ui_idle`: one atomic load per frame while there is no work;
-a theme's clock or indicator redrawn now and then without a change does
-not count as activity), or when the power saver's standby begins
-(`ui_rests`: the loop then waits for events and draws nothing): never
-during the start's last steps, a transition, a scroll or the return from
-a game. Measured: started at
-the end of the loading instead, it delayed a first start's usable system
+second at 60 Hz) left the display unchanged, not drawn or drawn without a
+change (`ui_idle`: one atomic load per frame while there is no work; a
+theme's clock or indicator redrawn now and then without a change does not
+count as activity), or when the power saver's standby begins (`ui_rests`:
+the loop then waits for events and draws nothing): never during the start's
+last steps, a transition, a scroll or the return from a game. Starting at
+the end of the loading was tried: it delayed a first start's usable system
 view by 0.2-0.4 s (the second core and the card shared with the system
 view's loading).
 
@@ -193,8 +189,7 @@ after the next start).
 
 A build is the same code as the scan, run later: the index is the scan's
 result by construction, not a second implementation of it. A system whose
-reading records `Dep::Uncacheable` gets no index (for a future reader
-that cannot be recorded).
+reading records `Dep::Uncacheable` gets no index.
 
 ## Interaction with the rest
 
@@ -203,12 +198,8 @@ that cannot be recorded).
   recovery entry) or a ROM removed, which changes an input; the index is
   then stale and the system queued for a build at once, so the next start
   uses an index again.
-* **Free when unused** does not apply in the usual way (it is on by
-  default); with `LibraryIndex` off (a setting without a menu, for
+* **On by default.** With `LibraryIndex` off (a setting without a menu, for
   troubleshooting) nothing is read, written or started.
-* **Tests**: off in test builds unless a test turns it on
-  (`TestEnable`); the builder thread never starts there
-  (`run_queued_now` runs the queue on the test's thread).
 
 ## Deliberate differences
 
@@ -236,8 +227,7 @@ SD card's exFAT; see [performance](../performance.md#starting)),
 | VmHWM after the start, warm (MB) | 39.9 | 39.5 |
 
 * **Index files**: 5.6 MB (about 440 bytes a game; the gamelists are 7.5
-  MB); the board's library of 94 systems: 0.30 MB (three systems with a
-  gamelist).
+  MB); a library of 94 systems, three of them with a gamelist: 0.30 MB.
 * **Checking an index**: a `stat` per gamelist and the folders listed
   again, as the scan lists them; decoding it builds the same tree without
   the XML document (the heap peak 0.4 MB lower).
@@ -253,9 +243,6 @@ SD card's exFAT; see [performance](../performance.md#starting)),
   system.
 * **Off** (`LibraryIndex` false): nothing read, written or started; the
   readers' hooks cost one thread-local flag read each.
-
-Not measured: the ARMv7 instruction counts of the hooks (one
-thread-local load per setting read or `stat`, none per frame).
 
 [^study]: Performance: what a DE10-Nano can do
 [^degauss]: Degauss README (a persistent index of about 300 bytes a game)

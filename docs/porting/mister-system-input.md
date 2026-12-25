@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)"
-description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both, and the advanced button maps of Main's Button/Key remap it edits.
+title: "Controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)"
+description: "How a pad configured once, in MiSTerStation or in Main_MiSTer, works in both: Main's mapping files, how the configurations are converted, and the button and key remaps."
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
 sources:
@@ -25,15 +25,14 @@ sources:
 
 # Scope
 
-`src/app/mister/system/input_map/` is not an ES file. It implements the
-owner's decision that controllers are configured in MiSTerStation, which
-also writes Main_MiSTer's mapping files, so the user never
-defines a pad in Main's OSD; and the reverse, so a pad already defined in
-Main's OSD works in MiSTerStation without going through ES's input
-configuration screen.
+`src/app/mister/system/input_map/` is not an ES file. A pad is configured
+once: when the user does it in MiSTerStation, Main_MiSTer's mapping file is
+written too, so no pad has to be defined in Main's OSD; and a pad already
+defined there works in MiSTerStation without ES's input configuration
+screen.
 
 Everything here is re-implemented from Main_MiSTer's observable behavior
-and file formats (Main_MiSTer is GPL-3.0; no code was copied). It is
+and file formats (Main_MiSTer is GPL-3.0; no code is copied). It is
 behind the `mister-system` feature like the rest of
 `src/app/mister/system/` (see [the foundations](mister-system.md)).
 
@@ -45,7 +44,7 @@ behind the `mister-system` feature like the rest of
 | `core_map.rs` | per-core default mapping (`CoreButtons`, `default_core_map`) |
 | `advanced.rs` | the advanced button maps of Main's "Button/Key remap" (`AdvancedMap`, `AdvancedEntry`, `MapFiles::load_advanced` / `save_advanced` / `delete_advanced` / `mapped_cores`, `autofire_rate_names`) |
 | `gcdb.rs` | what Main uses without a file: `gamecontrollerdb`, then its built-in default (`effective_system_map`, `parse_mapping`) |
-| `tests.rs` | characterization tests, fixtures in `tests/fixtures/mister-system/input/` |
+
 
 # The mapping file
 
@@ -203,9 +202,8 @@ mapping (`mmap`): the file `input_<id>_v3.map`, else the device's entry in
 `/media/fat/linux/gamecontrollerdb/gamecontrollerdb_user.txt` then
 `gamecontrollerdb.txt`, else the built-in `def_mmap`[^main-input][^main-gcdb].
 Paddle/spinner devices, touch guns and wheels get special handling. In
-the current Main, a pad therefore always has a system mapping: "configured"
-only means "has a file" (the "You need to define this joystick in Menu
-core first" message of the per-core define appears unreachable now). `effective_system_map`
+Main, a pad therefore always has a system mapping: "configured" only
+means "has a file". `effective_system_map`
 returns the mapping Main uses and its `MapSource` (`File`,
 `GameControllerDb`, `BuiltIn`).
 
@@ -241,9 +239,8 @@ reproduced by `gcdb.rs`:
 * the string is cut at `platform:`; a `name:code` pair is used only when a
   `,` follows it; names and codes are cut at 20 bytes (Main's buffers),
   at a character boundary: a character crossing byte 20, only possible
-  in a broken line, is dropped whole (Main keeps its first bytes, which
-  match nothing either; the port panicked on the slice before the
-  2026-11-09 review, L4). SDL names map to entries with **`a` / `b` and `x` / `y`
+  in a broken line, is dropped whole (Main keeps its first bytes, which match nothing
+  either). SDL names map to entries with **`a` / `b` and `x` / `y`
   swapped** (SDL's `a` is the south button, MiSTer's A the east one),
   `back` = Select, `guide` = OSD, `guide2` = combo, `menuok` /
   `menuesc` = entry 23, `leftx` / `lefty` / `rightx` / `righty` = 24-27,
@@ -280,17 +277,15 @@ reproduced by `core_map::default_core_map`:
 the core runs (read from the FPGA), so per-core mappings cannot be
 written for console cores in general. It does not need to: writing the
 system mapping changes every core that has no per-core file. Per-core
-files the user made in Main's OSD override it; `MapFiles::device_files`
-lists them and `delete_map` removes them (a "reset" with confirmation, as
-the study proposed): CONTROLLERS > a pad > PER-CORE MAPPINGS
+files the user made in Main's OSD override it; `MapFiles::device_files` lists them and `delete_map` removes them:
+CONTROLLERS > a pad > PER-CORE MAPPINGS
 deletes one core's (`delete_map(core_map_name(core, id, modded))`, both
 names and locations, as Main's `delete_map(get_map_name(dev, 0))`) or
 every core's. For arcade games, the `.mra` gives the names, so
 `default_core_map` shows what each button will do: CONTROLLERS > a pad >
 ARCADE GAME BUTTONS runs it on a system mapping whose entries are their
-own index, which gives the system button each game button follows. A
-per-core file written from it is still for a later menu that would let
-the user change the buttons.
+own index, which gives the system button each game button follows. The menu only shows them: it does not write a
+per-core file.
 
 # ES to Main (`system_map_from_es`)
 
@@ -326,8 +321,7 @@ ES has no OSD question. `OsdChoice` tells the menu what was chosen:
    `BTN_MODE` when the pad has one (Main's own default, `Guide`), else
    Select + Start (`SelectStart`), else none. Rule 3's fallback is
    `mister::osd::no_hotkey_osd`, also what gives a light gun's menu map
-   its OSD combo ([MiSTer notes](mister.md), "Leaving a core with the
-   pad").
+   its OSD combo ([Leaving a core with the pad](mister.md#leaving-a-core-with-the-pad)).
 
 `Conversion::skipped` lists the configured ES inputs left out, with a
 `SkipReason`: `NotOnDevice`, `KeyboardCode`, `Diagonal`, `NotJoystick`,
@@ -335,9 +329,8 @@ ES has no OSD question. `OsdChoice` tells the menu what was chosen:
 no entry in Main's system mapping; a stick on buttons; a fifth stick
 axis). The menu shows them so the user knows what Main will ignore.
 
-The characterization test `an_xbox_es_config_gives_main_s_default_mapping`
-checks that a full ES configuration of an Xbox 360 pad gives exactly
-Main's `def_mmap`, and the round trip back.
+A full ES configuration of an Xbox 360 pad gives exactly Main's
+`def_mmap`, and the way back gives the same configuration.
 
 # Main to ES (`es_inputs_from_system_map`)
 
@@ -456,7 +449,7 @@ map came from the file, the jk map or nothing.
   is valid; an index past the rates shows "disabled"
   (`get_autofire_rate_hz`)[^main-autofire].
 
-Main bugs not copied (marked "Main bug" in the code):
+Main bugs fixed:
 
 * `advanced_convert_jkmap` writes one entry per mapped code without a
   bound (past the 32 entries for a jk map with more codes) and reads a
@@ -484,129 +477,65 @@ core (Main restarts for each core, which loads the map at the pad's
 first event); the menu core's file when Main restarts (it was loaded at
 the pad's first event in the menu).
 
-# Hookup
+# In the program
 
-* **Backend**: `EventSource::joystick_device(id) -> Option<(PathBuf,
-  DeviceCaps)>` gives an open joystick's event node and the capabilities
-  read when it appeared (evdev source and the desktop window's evdev
-  joysticks; `None` with SDL, whose devices are not evdev-described).
-* **Glue**: `src/core/input_manager/mister_map.rs` (`MainEnv`):
-  `MainEnv::active()` is `Some` only when `mister::system::enabled()`
-  (MiSTer mode); the identity is
-  `DeviceIdentity::read(node, /proc/bus/input/devices)`. What names a
-  device's files is read once per operation into an
-  `input_map::MainLookup` (`MainEnv::lookup`): Main's root
-  (`main_root_dir`, `device.bin`), its `MapFiles`, and
-  `controller_unique_mapping` of the INI Main reads
-  (`ini::main_config`: `MiSTer.ini`, or the alternative `read_altcfg`
-  reports, parsed in the menu context). SYSTEM SETTINGS > CONTROLLERS
-  (`controllers::MainFiles`) uses the same `MainLookup` and
-  `ini::main_config`, and both resets the same `input_map::delete_files`.
-* **Saving** (`GuiInputConfig`'s OK): after ES writes `es_input.cfg`,
-  `mister_map::save_job` prepares the write on the GUI thread without
-  I/O (MiSTer mode, the device's node and capabilities, a copy of the
-  inputs the conversion reads: `convert::conversion_snapshot`), and the
-  busy popup (`GuiLoading`, "PLEASE WAIT") runs `SaveJob::run` on its
-  shared background thread: it loads the existing system mapping,
-  converts with `system_map_from_es`, writes it with `MapFiles::save_map`.
-  Then the screen's callback runs, the screen closes (ES's order), and a
-  message box shows the OSD button (`Saved::osd_label`) and the skipped
-  inputs grouped by `SkipReason` (ES's "no hotkey" marker, a keyboard key
-  0, is not listed). An I/O error is shown instead. The callback running
-  after the write, the controller menus reopened by it read the new
-  file.
-* **Unconfigured pad** (`InputManager` when a joystick without ES
-  configuration is added, before `GuiDetectDevice` asks for one):
-  `read_main_mapping` loads the system mapping **file** first, and
-  without one, Batocera's automatic configuration (I4): the entry of
-  Main's `gamecontrollerdb` files for the pad
-  (`MainEnv::read_gamecontrollerdb`, which reads Main's two
-  `linux/gamecontrollerdb*.txt` files in full); the built-in default is
-  never used. When the `ReadBack` is complete (`is_complete()`) it is
-  applied and saved in `es_input.cfg` (`writeDeviceConfig`, deferred to
-  the end of `InputManager::init` for the pads present at startup);
-  otherwise ES's screen as usual. It stays on the GUI thread (the
-  configuration is needed at once); Main's root and INI are read once
-  per pad. Cost: a pad whose mapping is complete is read once, then
-  has its ES configuration. A pad without a complete mapping (no Main
-  file, and a `gamecontrollerdb` entry missing or incomplete: arcade
-  encoders, DIY pads) is read again at each `InputManager::init`
-  (start-up, each return from a game or from Main's OSD, each hotplug):
-  `device.bin`, a page of `/dev/mem`, `MiSTer.ini`,
-  `/proc/bus/input/devices` and both `gamecontrollerdb` files, about
-  5-15 ms with a warm page cache and 20-60 ms cold on the DE10-Nano
-  (estimated, to measure). The answer is not kept for the session:
-  Main_MiSTer writes the pad's mapping file when its buttons are defined
-  in its OSD, during a game, and the return from that game must find it;
-  a key on the files' dates would need the INI read to know their
-  paths, most of the cost.
-* **Tests**: `mister_map::set_test_env` replaces the live system with a
-  fake tree (`Roots::under`) and a fixed identity; the input manager and
-  `GuiInputConfig` tests run the whole flow on it. The jobs carry the
-  environment they were prepared with, so they run on the background
-  thread with the test's fake tree.
-* Done in the controller menu (`gui_controllers_settings.rs`, MAIN_MISTER
-  MAPPINGS): each pad's mapping source and files, read behind the busy
-  popup before the menu opens (`mister_map::status_query`, then
-  `StatusQuery::run`: Main's root and INI once for all the pads), and
-  their reset after confirmation, behind the busy popup too.
+`src/core/input_manager/mister_map.rs` (`MainEnv`) joins this module to
+the input manager, in MiSTer mode only. An open joystick's event node and
+capabilities come from `EventSource::joystick_device`; with the SDL input
+backend there are none, and nothing is converted. What names a device's
+files (Main's root, `controller_unique_mapping`) is read once per
+operation, in an `input_map::MainLookup`.
+
+* **When a pad is configured in MiSTerStation** (the OK of
+  `GuiInputConfig`): ES writes `es_input.cfg`, then the mapping is written
+  behind the busy popup, on its background thread. A message gives the OSD
+  button and the inputs that Main will ignore, or the error. Then the
+  screen closes, in ES's order.
+* **When a pad without a configuration is plugged in**, before ES asks for
+  one: Main's mapping file is read, else the pad's entry in Main's
+  `gamecontrollerdb` files. If it gives every input ES needs, it is applied
+  and saved in `es_input.cfg`; else ES's screen opens as usual. Main's
+  built-in default is never used: it would be a guess. This runs on the UI
+  thread, because the configuration is needed at once.
+* **CONTROLLER SETTINGS** shows each pad's mapping and can reset it (MAIN_MISTER
+  MAPPINGS). The state is read behind the busy popup before the menu opens.
+
+A pad that neither Main nor its database knows (arcade encoders, home-made
+pads) is looked up again at each start, return from a game and plug: 5 to
+15 ms with a warm cache, 20 to 60 ms cold on the DE10-Nano (estimated). The
+answer is not remembered, because the user may have defined the pad in
+Main's OSD during the game.
 
 # Cost
 
-| State | Threads | fds | Reads | Writes |
-|---|---|---|---|---|
-| Feature off | not compiled | | | |
-| No save, no controller menu | 0 | 0 | 0 | 0 |
-| Saving a pad configuration | the busy popup's shared thread while it writes (none on the GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices` (about 2 KB), `device.bin`, `/dev/mem` (one page), `MiSTer.ini` (about 20 KB), one map (128 B) | one 128-byte file + temporary, directory `fsync` |
-| CONTROLLER SETTINGS opening (MiSTer mode, pads connected) | the busy popup's shared thread while it reads | 1 transient per pad | per pad: the `ioctl`s, `/proc/bus/input/devices`, two directory listings, the `gamecontrollerdb` files when no mapping file; `device.bin`, `/dev/mem` and `MiSTer.ini` once | only a confirmed reset deletes files (same thread) |
-| Unconfigured pad added | 0 (GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` once, up to two map files (128 B); only for a pad without ES configuration | `es_input.cfg` when the mapping is used |
-| BUTTON/KEY REMAP | the busy popup's shared thread while it reads or writes | 1 transient | `device.bin`, `/dev/mem` and the INI once (autofire rates), two directory listings (core names), one 768-byte map (or the 2 KB jk map) | one 768-byte file + temporary, directory `fsync`, only when the user saves; or the file removed |
-| Outside MiSTer mode (feature on) | 0 | 0 | one setting lookup per save or unconfigured pad | 0 |
+| When | Reads | Writes |
+|---|---|---|
+| no save, no controller menu | 0 | 0 |
+| a pad's configuration is saved | the device, `/proc/bus/input/devices` (2 KB), `device.bin`, one page of `/dev/mem`, `MiSTer.ini` (20 KB), one map (128 bytes) | one 128-byte file |
+| CONTROLLER SETTINGS opens | the same, Main's files once for all the pads, and the `gamecontrollerdb` files for a pad without a file | only a confirmed reset deletes files |
+| an unconfigured pad is added | the same | `es_input.cfg` when the mapping is used |
+| BUTTON/KEY REMAP | `device.bin`, `/dev/mem`, `MiSTer.ini`, two folder listings, one 768-byte map | one 768-byte file, when the user saves |
 
-Conversions allocate a few hundred bytes (SDL numbering of one device,
-the skip list); nothing is kept between calls.
+Conversions allocate a few hundred bytes, and nothing is kept between
+calls.
 
-# Deviations and kept quirks
+# Quirks and differences
 
-* Main quirks kept: a shorter `gamecontrollerdb` GUID matches as a
-  prefix; `+bN` reads button 0; names after a `-` are taken one position
-  behind in `map_joystick`; `menuesc` without `menuok` is lost; a short
-  mapping file keeps the remaining entries at 0.
-* Not reproduced: the special cases of wheels (`QUIRK_WHEEL` clears the
-  stick entries), paddles / spinners, touch guns and Joy-Con pairs; Main's
-  buffer overflows on over-long names; the `bcdDevice` version lookup
-  (the caller passes the version).
-* MiSTerStation choices (ES has no equivalent): the OSD button policy
-  above; mouse emulation entries kept from the existing file (Main's
-  define clears them); the legacy file removed after, not before, the
-  write.
+Main quirks kept: a shorter `gamecontrollerdb` GUID matches as a prefix;
+`+bN` reads button 0; names after a `-` are taken one position behind in
+`map_joystick`; `menuesc` without `menuok` is lost; a short mapping file
+leaves the remaining entries at 0.
 
-# To validate on the DE10-Nano
+Differences from Main:
 
-* Advanced maps: a remap made in Main's OSD (SNES: a pad button to a key,
-  L+R to two keys, a button to two core buttons with autofire) compared
-  byte for byte with the same remaps made in BUTTON/KEY REMAP; a remap
-  made here used in the core after it starts (keys typed, core buttons
-  pressed, autofire), shown and editable in Main's OSD "Advanced" list;
-  a jk map converted and saved; CLEAR ALL then the core without remaps.
-
-* Byte-for-byte: define a pad in Main's OSD, configure the same pad with
-  the same buttons in MiSTerStation, compare the two `input_<id>_v3.map`
-  (Xbox 360, DS4, 8BitDo SN30 Pro in X-input and D-input, a DragonRise
-  generic pad, an analog-d-pad SNES clone).
-* The ids: `idstr` and `unique_hash` against Main's log line
-  `opened N(..): /dev/input/eventN (vvvv:pppp:hash)` for USB and Bluetooth
-  pads, an Arduino-based adapter and a DS4; with
-  `controller_unique_mapping=1`.
-* That SDL's numbering in the evdev backend matches what Main's
-  `gamecontrollerdb` numbering assumes on the real kernel (hats, triggers).
-* A mapping written while Main runs is used after a core launch and after
-  reconnecting the pad; Main's OSD opens with the chosen OSD button or
-  combo.
-* Read-back of a Main-defined pad: ES's screen is skipped and navigation
-  works.
-* The `gamecontrollerdb` files of the real MiSTer Linux release (path,
-  size, read time).
+* The special cases of wheels, paddles and spinners, touch guns and Joy-Con
+  pairs are not reproduced: those devices are left to Main's OSD.
+* Main's buffer overflows on names that are too long are not reproduced.
+* The mouse emulation entries of an existing file are kept, where Main's
+  own definition clears them: ES has no question for them, so they would be
+  lost.
+* The old location's file is removed after the new one is written, not
+  before, so a failed write keeps the old mapping.
 
 [^main-input]: Main_MiSTer input.cpp (devInput, load_map, save_map, get_unique_mapping, get_map_name, def_mmap, input_cb, mergedevs, device opening)
 [^main-input-h]: Main_MiSTer input.h (SYS_BTN_*, SYS_AXIS*, KEY_EMU)
@@ -616,10 +545,10 @@ the skip list); nothing is kept between calls.
 [^main-menu]: Main_MiSTer menu.cpp (Define joystick buttons, joy_button_map, joy_ana_map)
 [^main-str]: Main_MiSTer str_util.cpp (str_hash)
 [^main-mra]: Main_MiSTer mra_loader.cpp (buttons names/default)
-[^main-advanced]: Main_MiSTer input.cpp at fb7d444c (advancedButtonMap handling)
+[^main-advanced]: Main_MiSTer input.cpp at fb7d444c (advancedButtonMap handling: input_advanced_load/save/clear/delete/save_entry/find_match, advanced_convert_jkmap, update_advanced_state)
 [^main-advanced-h]: Main_MiSTer input.h at fb7d444c (advancedButtonMap, ADVANCED_MAP_MAX)
-[^main-advanced-menu]: Main_MiSTer menu.cpp at fb7d444c (Button/Key remap)
-[^main-advanced-capture]: Main_MiSTer joymapping.cpp at fb7d444c (map_advanced_key, get_jkmap_name, load_map)
+[^main-advanced-menu]: Main_MiSTer menu.cpp at fb7d444c (Button/Key remap: MENU_JOYKBDMAP, MENU_ADVANCED_MAP_*)
+[^main-advanced-capture]: Main_MiSTer joymapping.cpp at fb7d444c (map_advanced_key, get_jkmap_name, load_map, finish_map_setting)
 [^main-autofire]: Main_MiSTer autofire.cpp at fb7d444c (autofire rates and their names)
 [^es-inputconfig]: EmulationStation InputConfig.cpp
 [^es-guiinputconfig]: EmulationStation GuiInputConfig.cpp

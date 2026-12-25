@@ -1,13 +1,12 @@
 ---
 type: Porting Notes
-title: Batocera music sources
-description: How MiSTerStation adds Batocera's network music sources (internet radio, Plex, Jellyfin, Audius) to the menu music, natively on MiSTer and through batocera-musicd on Batocera, with the codecs, the failure rules, the costs and the differences from Batocera.
+title: "Batocera music sources"
+description: "How the menu music can come from internet radio, Plex, Jellyfin or Audius: the native player, the codecs, what happens when the network fails, how accounts are kept, the costs and the differences from Batocera."
 tags: [batocera, music, radio, plex, jellyfin, audius, streaming, web-api]
 status: draft
 sources:
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
   - { id: b-service, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/524720a75f386ce6628a096e55312ec5d0c4826a/es-app/src/services, title: "Batocera's services folder (MusicService, RestMusicService, HttpApi)" }
-  - { id: b-audio, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/524720a75f386ce6628a096e55312ec5d0c4826a/es-core/src/AudioManager.cpp, title: "Batocera AudioManager.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/524720a75f386ce6628a096e55312ec5d0c4826a/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-musicd, resource: https://github.com/batocera-linux/batocera.linux/tree/66b10209d966c54dc7989525c6cf1ede21447cb7, title: "batocera.linux (batocera-musicd)" }
 ---
@@ -54,7 +53,7 @@ In SOUND SETTINGS, after FRONTEND MUSIC[^b-menu]:
 * MUSIC PLAYER, not in Batocera: what plays, PLAY / PAUSE, NEXT TRACK,
   PREVIOUS TRACK, MUSIC SOURCE, MUSIC VOLUME. It is in QUICK ACCESS too;
 * STREAM IN GAMES and MUSIC VOLUME IN GAMES on a Batocera installation
-  with its services only (the owner's decision): on a MiSTer the core
+  with its services only: on a MiSTer the core
   takes the sound device, so the rows are not shown.
 
 There is no new button shortcut. L3 / R3 and SKIP TO THE NEXT SONG go to
@@ -89,13 +88,13 @@ Settings, with Batocera's keys: `audio.source` (empty: local files),
 | AAC, HE-AAC (ADTS) and Ogg Opus | FFmpeg's decoders, already linked into the DE10-Nano and Raspberry Pi builds for the videos | `ffmpeg` |
 | HLS, MP4 / M4A, LATM, MPEG-TS | none | - |
 
-In the study's sample of radio-browser.info's stations, MP3 was 70 to
-80 %, AAC and HE-AAC 15 to 21 %, HLS 3 to 11 %, Ogg 0 to 3 %. HLS would
+Of radio-browser.info's stations, 70 to 80 % are MP3, 15 to 21 % AAC and
+HE-AAC, 3 to 11 % HLS and up to 3 % Ogg (samples of its lists). HLS would
 need a segment scheduler and an MPEG-TS or MP4 demuxer for the few
 stations that offer nothing else: they are left out of the lists. Plex
 and Jellyfin are asked for an MP3 transcode of what is not MP3, FLAC or
 Ogg Vorbis, so the server does that work. `symphonia` (pure Rust AAC)
-was not taken: its license is MPL-2.0 and FFmpeg is already there.
+is not used: its license is MPL-2.0 and FFmpeg is already there.
 
 ### Failures
 
@@ -193,9 +192,8 @@ starts; no thread, file, connection or allocation.
 | CPU, Vorbis | 5 to 8 % of one Cortex-A9 core (the estimate of the [audio notes](core-audio.md)[^core-audio]) |
 | Network | 16 KB/s at 128 kbit/s |
 
-Measured on the DE10-Nano on 2026-12-25 (61910d0c, volume at 0), over 12 s
-each; the position advanced with the clock every time. CPU is a share of
-one core; the audio device's thread takes 2 to 3 % more.
+Measured on the DE10-Nano with the volume at 0, over 12 s each. CPU is a
+share of one core; the audio device's thread takes 2 to 3 % more.
 
 | Source | Music thread | Private memory at most (57.5 MB without music) | First second played after |
 |---|---|---|---|
@@ -205,16 +203,14 @@ one core; the audio device's thread takes 2 to 3 % more.
 | Internet station from Top voted | 5 % | 62.2 MB | 2.1 s |
 | Audius, trending | 4 % | 63.7 MB | 3.7 s |
 
-A game launched during the music ends its thread; back in the menu the
-station played again after 3.6 s. A server stopped while it played: one
-more try, then the source gave up, the interface answering all along.
+Back in the menu after a game, a station plays again after 3.6 s.
 
 ## Deviations
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
 | silence while a source has no account or playlist | the local music plays | the menu stays as it was |
-| the service tries again for ever | one reconnection, then only the user | air-gapped rule: no network on its own |
+| the service tries again for ever | one reconnection, then only the user | no network access that the user did not ask for |
 | each play is reported to radio-browser | not reported | privacy, one connection only |
 | the tags of a genre are searched in parallel | one after another | one thread |
 | HLS and MP4 play (mpv) | not listed, or transcoded by the server | see "Codecs" |
@@ -223,21 +219,7 @@ more try, then the source gave up, the interface answering all along.
 | `/music/cover` serves a song's picture | 404 | the local music's pictures are not read |
 | the player is in the control center | MUSIC PLAYER window, and the [control center](batocera-control-center.md) on a Batocera installation | MiSTer has no control center |
 
-## Tests
-
-A local server stands for the services: slow, silent, dropped and
-malformed streams, wrong types, playlist files, redirections, old "ICY
-200 OK" servers, hostile titles, refused accounts, a clock at 1970, a
-Plex server replaced by another machine, Jellyfin's pairing with a wrong
-password, and a fake `batocera-musicd`. The menus and the `/music` routes
-have theirs.
-
-Not checked against the real thing: a Plex server (the transcode
-address above all), a Jellyfin server, real `batocera-musicd` services,
-and the sound itself on a DE10-Nano (measured with the volume at 0).
-
 [^core-audio]: Audio porting notes
-[^b-service]: Batocera's music services
-[^b-audio]: Batocera AudioManager
+[^b-service]: Batocera's services folder
 [^b-menu]: Batocera GuiMenu
 [^b-musicd]: batocera-musicd

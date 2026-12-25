@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P10)
-description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
+title: "Settings-menu framework and file browser"
+description: "The building blocks of the settings menus (group headers, descriptions, submenus, tabs, scrollbar, multi-line rows) and the gamepad file browser: how they follow Batocera while ES's menus keep their look, and what they cost."
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
 sources:
@@ -21,13 +21,11 @@ sources:
 
 # Settings-menu framework and file browser: porting notes
 
-Wave 0 infrastructure from the Batocera inventory: the
-framework every new menu is built with (A4), its multi-line entries (P9),
-tabs and scrollbar (P10), and the gamepad file and folder picker (A9).
-Re-implemented from Batocera's behavior[^b-settings], with Batocera's
-behavior by default. ES's menus use none of it and keep their
-exact grid, sizes, colors, input and rendering; the main menu screen
-comparison stays at its recorded baseline.
+The menus Batocera adds need more than ES's: group headers, rows with a
+description, tabs, a scrollbar, and a picker of files and folders for a
+gamepad. This framework gives them Batocera's behavior[^b-settings] on top
+of ES's menus. ES's own menus use none of it and keep their exact grid,
+sizes, colors, input and rendering.
 
 ## Module mapping
 
@@ -48,8 +46,7 @@ Batocera reads the menu look from the theme's `menu` view, with defaults
 equal to RetroPie's hard-coded constants[^b-theme][^theme-format].
 `menu_theme()` returns those defaults with a RetroPie theme, and the
 values of a `batocera` theme's `menu` view otherwise (bridged from
-`theme_data::menu`, rebuilt on theme changes; `set_menu_theme` forces a
-look, e.g. in tests): see "Menu theming" in the [rendering
+`theme_data::menu`, rebuilt on theme changes): see "Menu theming" in the [rendering
 notes](batocera-theme-rendering.md). Fonts the theme does not
 set are `None` until asked for (ES's default font at Batocera's sizes),
 so ES's menus pay nothing. The texts of ES's menus come from
@@ -100,7 +97,7 @@ lists have none. Cost: an empty string per entry (no allocation).
 
 ## Game menu titles and messages
 
-Batocera's game menu (all platforms, a Batocera feature)[^b43-gameoptions]:
+The game menu is Batocera's[^b43-gameoptions]:
 
 * The title, the NETPLAY and FIND SIMILAR GAMES... subtitles and the
   similar games search use the game's name (`game->getName()`): a
@@ -108,17 +105,15 @@ Batocera's game menu (all platforms, a Batocera feature)[^b43-gameoptions]:
   collection's list shows ("1942", not "1942 [NES]").
 * ADD TO / REMOVE FROM: Batocera's `_("ADD TO %s")` and
   `_("REMOVE FROM %s")` are the msgids `ADD TO {}` and `REMOVE FROM {}`
-  (the catalogs' placeholder form), each in its own `tr` so that the
-  catalog generator extracts them; the argument is the translated
+  (the catalogs' placeholder form); the argument is the translated
   FAVORITES, or a custom collection's name in upper case.
 * The built-in view styles of GAMELIST VIEW STYLE are shown through
   Batocera's msgids (`automatic`, `basic`, `detailed`, `video`, `grid`,
   `gamecarousel`); a theme's own view keeps its display name. Batocera
   bug fixed: its game list options leave `video` and `gamecarousel`
   untranslated, its main menu translates them.
-* The sorts of SORT GAMES BY are extracted (ES's English, mapped to
-  Batocera's `FILENAME, ...` messages by `scripts/locale-map.tsv` for the
-  name sorts).
+* The names of the sorts are ES's English ones, translated through
+  Batocera's messages (`scripts/locale-map.tsv` maps those that differ).
 
 ## MultiLineMenuEntry
 
@@ -133,16 +128,14 @@ second, then wraps around with a gap of 1.5 s of scrolling). A multi-line
 description wraps to the row width and the row grows; it wraps at that
 width in whole pixels, as Batocera's `TextComponent::buildTextCache`
 (`int sx`): a word ending in the last fraction of a pixel goes to the next
-line (the KEYBOARD VARIANT description next to "‹ AUCUN ›" ran into the
-value on the owner's cabinet). The row's height is still computed with
+line instead of running into the value. The row's height is computed with
 the fractional width, as Batocera's `onTextChanged`. The width is the
 row's (less 20 px of padding) less the option list's: the value's text,
 24 px and its two arrows, each resized to the font's letter height from
 the arrow SVG's own aspect ratio (Batocera's `getPhysicalSize`, see the
-[theme rendering notes](batocera-theme-rendering.md)); with ES's
-whole-pixel SVG size the arrows were a third of a pixel narrower each, and
-with the NeoGeo theme's menu font the description still kept "pour" on
-its first line (third cabinet test).
+[theme rendering notes](batocera-theme-rendering.md)); ES's whole-pixel
+SVG size makes each arrow a third of a pixel narrower, enough to break a
+description's line elsewhere than Batocera.
 
 ## Tabs and the scrollbar
 
@@ -178,11 +171,10 @@ its first line (third cabinet test).
 | `close`, `onFinalize`, `setSave`, `setCloseButton`, `get/setVariable`, `setTitle`, `setSubTitle`, `clear`, `clearSaveFuncs`, `updateSize`, `addTab`, `setOnTabIndexChanged`, `getTabIndex` | same names | |
 
 With `store_in_settings = false` the value is a system-level key
-(`system_conf`, feature A1: `"1"` / `"0"` for switches, `""` and `auto`
+(`system_conf`: `"1"` / `"0"` for switches, `""` and `auto`
 not stored), which Batocera keeps in `batocera.conf` and MiSTerStation in
 `es_settings.cfg`. The slider (not a Batocera helper) stores a setting.
-Batocera's `checkNetwork` (system integration) and mouse handling are not
-ported.
+The mouse works on these menus as in Batocera.
 
 ## GuiFileBrowser
 
@@ -221,11 +213,9 @@ empty, so `es_settings.cfg` stays ES's until a file is picked.
 | Subtitle | measured at 88 % of the screen width, cut in a cell sized for that | laid out at the menu width | the whole path stays readable |
 | Tab label of the selected tab | drawn twice (text color, then title color) | drawn once in the title color | no overdraw |
 | Scrollbar corners | rounded (radius `corner x thickness`, a fraction of a pixel by default) | square | no rounded-rectangle primitive; invisible at the defaults |
-| File browser icons | FontAwesome glyphs before each name | folders end with `/`, files have no prefix | the icon font comes with feature A5 |
-| Screenshots folder | `Paths::getScreenShotPath()` (empty off Batocera: an empty browser) | `screenshots` of the directory layout (A3), else the home folder | no dead end |
+| File browser icons | FontAwesome glyphs before each name | folders end with `/`, files have no prefix | the folders stay distinguishable without the icons |
+| Screenshots folder | `Paths::getScreenShotPath()` (empty off Batocera: an empty browser) | `screenshots` of the directory layout, else the home folder | no dead end |
 | Folder of the root (`/media`) | `getParent` gives `""`, an empty listing | `/` | no dead end |
-| Text editors | `UseOSK` picks the on-screen keyboard | the text popup; the keyboard factory (P6) plugs in there | wave 0d |
-| Menu icons (`iconName`), mouse, TTS | | not ported here | theme wave (M1), later waves |
 | Opening animations (`animateTo`) | with every theme | ES's menus (main menu, game list and game options, quick access) with a `batocera` theme; Batocera's own screens (navigation bar, keyboard, save-state picker, image viewer) with every theme | see "Menu behaviors" in the [rendering notes](batocera-theme-rendering.md) |
 | Layout with a `batocera` theme | screen-relative paddings, grid lines, full-screen menus, title image | the same (`MenuComponent::set_title_image`, `menu_position`); RetroPie themes keep ES's | see "Menu theming" in the [rendering notes](batocera-theme-rendering.md) |
 
@@ -240,27 +230,7 @@ empty, so `es_settings.cfg` stays ES's until a file is picked.
 | `GuiFileBrowser` RESET button | help text "back" | "reset" |
 | `ComponentTab::getHelpPrompts` | "up/down" for tabs moved with left/right | "left/right" |
 | `ComponentList` constructor | `mUpdateType` uninitialized | ES's selected row |
-| `GuiSettings` close-everything button | Batocera's destructor does not save: changes are lost | ES's destructor saves (kept) |
-
-## Verification
-
-Unit tests cover: the menu theme defaults and replacement; the scrollbar
-(built only with a color, alignments, show and fade timing, thumb size and
-position); group headers (hidden by default, forced, unpadded), cursor
-skipping, initial cursor, user data, row removal and clearing (children
-released), deferred layout, culling, `focus_all_elements`, update types,
-read-only mode and the themed scrollbar of `ComponentList`; multi-line
-entries (heights, cells, first line, wrapping, marquee timing and
-clipping); tabs (layout, input, values, camera, draw commands); the
-menu's description rows, entries, user data, max height, subtitle on and
-off, tabbed grid, deferred tab callback, buttons taking LEFT/RIGHT, ES
-menus without tabs; the settings helpers (switch, option list with
-fallback, int slider, text rows with masking, custom editor and popup,
-submenus, entries, hidden groups, file rows, close button, finalize
-order, `setSave(false)`, custom and no buttons, tabs); the file browser
-(listing per type, sort, hidden entries, symbolic links, navigation, Y,
-A, X, B, START for files and folders, last folder, SELECT, buttons,
-help prompts).
+| `GuiSettings` close-everything button | Batocera's destructor does not save: changes are lost | ES's destructor saves |
 
 [^theme-format]: Batocera theme format
 [^b-settings]: Batocera GuiSettings.cpp

@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Batocera options engine: es_features.cfg catalog and option delivery (E4, E6)"
-description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog of emulator, core and system options, loads it lazily, and delivers the chosen values itself through command placeholders, a generated RetroArch config file and MGL options and core choice on MiSTer, with the costs and the Batocera bugs fixed."
+title: "Batocera options engine: es_features.cfg and how options reach the game"
+description: "How the options of emulators and cores are described in es_features.cfg, where their values are stored, and how they reach the game: command placeholders, a generated RetroArch configuration file, or the MGL file on a MiSTer."
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
 sources:
@@ -14,22 +14,22 @@ sources:
 
 # Batocera options engine
 
-Wave 1g of the Batocera features: E4 (the `es_features.cfg`
-catalog) and E6 (delivering the values to the game), re-implemented from
-Batocera's behavior[^b-features], not copied. Batocera only stores the
-values and leaves them to its external `configgen`; the project owner
-decided that MiSTerStation delivers them itself: new `<command>`
-placeholders, a RetroArch `--appendconfig` file written by MiSTerStation,
-and on MiSTer the MGL file, never `MiSTer.ini`.
+Batocera describes the options of its emulators in a catalog,
+`es_features.cfg`[^b-features], stores the values the user chooses, and
+leaves their delivery to an external program, `configgen`. There is no
+such program on a MiSTer or beside a plain EmulationStation, so
+MiSTerStation delivers the values itself: placeholders in `<command>`, a
+RetroArch `--appendconfig` file, and on a MiSTer the MGL file, never
+`MiSTer.ini`.
 
-| Item | Rust |
+| What | Rust |
 |---|---|
-| E4 catalog, flags, presets, menu helpers | `app::custom_features` (new) |
-| E6 values of a game, placeholders, RetroArch file | `app::custom_features::{game_options, option_value, placeholder_value, retroarch_config}` |
-| E6 on MiSTer: core choice, options | `app::mister::mgl::{Mgl::set_core, Mgl::set_option, Mgl::merge_options, pinned_rbf_reference}`, `custom_features::mister_options` |
+| The catalog, its flags and presets, helpers of the menus | `app::custom_features` |
+| A game's values, the placeholders, the RetroArch file | `app::custom_features::{game_options, option_value, placeholder_value, retroarch_config}` |
+| On a MiSTer: core choice, options | `app::mister::mgl::{Mgl::set_core, Mgl::set_option, Mgl::merge_options, pinned_rbf_reference}`, `custom_features::mister_options` |
 | RetroArch example | `resources/examples/retroarch/es_features.cfg` |
 
-# E4: the catalog
+# The catalog
 
 ## Files
 
@@ -41,7 +41,8 @@ and on MiSTer the MGL file, never `MiSTer.ini`.
   those with the same `value` attribute (an element without one is
   skipped), their `<emulator>`s are appended after the main file's.
 * No file: no catalog. Batocera then shows built-in RetroArch options
-  everywhere; MiSTerStation shows none (gate-file).
+  everywhere; MiSTerStation shows none, since nothing says there that
+  RetroArch runs the games.
 * Errors are logged as Batocera does (`Could not parse es_features.cfg
   file!`, `es_features.cfg is missing the <features> tag!`, the same for
   each overlay) and the file is ignored.
@@ -97,7 +98,7 @@ and on MiSTer the MGL file, never `MiSTer.ini`.
   `loadFeatures`[^b-system]): the emulator's features, its features on the
   system, the core's, the core's on the system, stable-sorted by `order`.
   `lr-*` emulators use the `libretro` entry. The caller passes the resolved
-  emulator and core (E1/E2, not `auto`).
+  emulator and core, not `auto`.
 * `global_features()` (sorted), `shared_features()`,
   `has_global_feature(name)` (`name` or `global.<name>`).
 * `flags_for`, `is_feature_supported` (the core's flags, else the
@@ -106,13 +107,12 @@ and on MiSTer the MGL file, never `MiSTer.ini`.
 * `Feature::is_available` / `available_choices` (`requires`: the choices
   listed, space separated, in that configuration key).
 * `Feature::is_offered(mister_mode)`: `retroarch.` keys are not offered in
-  MiSTer mode, `mister.` keys only there (decision: no RetroArch options
-  on MiSTer).
+  MiSTer mode, `mister.` keys only there.
 
-## Helpers for the menus (E5)
+## Helpers for the menus
 
-What `addFeatureItem` / `getFeatureMenuDescription` compute[^b-menu],
-for the menu agent:
+What `addFeatureItem` / `getFeatureMenuDescription` compute[^b-menu], used
+by the [option menus](batocera-emulator-menus.md):
 
 * `Preset::parse`: list (any unknown preset), hidden, input, password,
   image / video / folder / document / files browsers, the four switch
@@ -130,8 +130,8 @@ for the menu agent:
   under a game or system option (system value for a game, else the global
   one, when set and different).
 * `Feature::display_value(stored)`: the choice label, `ON` / `OFF` for
-  switches (English, to translate), upper case.
-* `requires="battery"` (upstream 4048e8dd): the feature is
+  switches, upper case.
+* `requires="battery"`: the feature is
   offered only on a device with a battery (`system_status::battery()`,
   the cached `/sys/class/power_supply` reading) and keeps all its choices.
 
@@ -141,7 +141,7 @@ for the menu agent:
   feature list per emulator, core and system. Here nothing is read until
   `custom_features::get()` is first called (an options menu opening, a
   capability asked); the result, including "no file", is cached until
-  `invalidate()` (to call when systems are reloaded) or a change of the
+  `invalidate()` (called when the systems are reloaded) or a change of the
   configuration folder.
 * Each definition is stored once (`Vec<Feature>`); lists hold `u32`
   indices. A `<sharedFeature>` costs nothing unless it overrides an
@@ -162,7 +162,7 @@ OPTIONS), `<system>["<rom file>"].<value>` (ADVANCED GAME OPTIONS),
 stored in `es_settings.cfg` only when set. A game reads game → system →
 global, empty and `auto` falling through.
 
-# E6: delivery
+# Delivery to the game
 
 None of the delivery needs the catalog: it reads the stored keys, as
 Batocera's `configgen` reads every key of the system. A launch never
@@ -177,7 +177,7 @@ which writes its text quoted for the shell (as `shell_quote` does), or,
 where the template puts it where those quotes would not hold (inside the
 template's single quotes, a script read again), with a backslash before
 each special character instead, the game being refused where no backslash
-carries it (SEC-7); a value is never expanded again:
+carries it; a value is never expanded again:
 
 | Placeholder | Becomes |
 |---|---|
@@ -209,8 +209,6 @@ single-key lookup.
 
 ## MiSTer
 
-* No RetroArch options in MiSTer mode (decision): the menus
-  hide `retroarch.` features (`Feature::is_offered`).
 * Core choice: `Mgl::set_core(core)` replaces `<rbf>`: a core with `/` is
   a full reference (`_Console/NES_YC`), otherwise a name in the folder of
   the spec's core (`NES_YC` with `_Console/NES`); `""` / `auto` keep the
@@ -253,12 +251,12 @@ Example (OSD labels are the core's own; check them in the core's menu):
 # Examples
 
 * `resources/examples/retroarch/es_features.cfg`: the RetroArch options of
-  Batocera's menus as configuration (decision): aspect ratio,
+  Batocera's menus as configuration: aspect ratio,
   smoothing, integer scaling, shaders, vsync, threaded video, frame rate,
   overlay, run-ahead, frame delay, rewind, auto save / load, AI
   translation, RetroAchievements account; global defaults and the
   `libretro` emulator's per-system and per-game options. Its header shows
-  the `<command>` and `<emulators>` to use. A unit test parses it.
+  the `<command>` and `<emulators>` to use.
 * Not covered: libretro core options (`retroarch-core-options.cfg`):
   pointing RetroArch's `core_options_path` at a generated file would
   replace the user's whole core options file. Declared through
@@ -268,37 +266,28 @@ Example (OSD labels are the core's own; check them in the core's menu):
 
 * Overlay replacement: Batocera's `importXmlElements` calls
   `node.remove_child(node)`, which removes nothing, so an overlay's shared
-  or global feature was added after the original, which kept winning the
-  lookups. The original is now replaced.
+  or global feature is added after the original, which keeps winning the
+  lookups. Here the original is replaced.
 * Autosave flag: an `<emulator>` / `<core>` with both an `autosave`
-  shared feature and a `features` attribute lost the autosave flag (the
-  attribute's flags replaced it). Flags are now combined.
+  shared feature and a `features` attribute loses the autosave flag (the
+  attribute's flags replace it). Here the flags are combined.
 
 # Deviations
 
 * The catalog is loaded on first use, not at startup, and not reloaded
-  with every system load (call `invalidate()`).
+  with every system load: `SystemData::load_config` only calls
+  `invalidate()`.
 * The existence checks use a plain `stat`, not ES's cached `exists`, so a
   file added after an `invalidate()` is found.
 * Overlays are read in name order (Batocera: directory order).
 * An overlay's global features are added to the main list even when the
   main `<globalFeatures>` keeps its features in a `<features>` child
-  (Batocera appended them where they were not read).
+  (Batocera appends them where they are not read).
 * Batocera's hard-coded menu rows of the legacy flags
   (`EmulatorFeatures::ratio`, `smooth`, ...) are shown for the flags a
   catalog sets ([option menus](batocera-emulator-menus.md)); its
-  name-gated fallbacks without a catalog (L16) are not added (no catalog,
+  name-gated fallbacks without a catalog are not added (no catalog,
   no options).
-
-# Integration (other agents' files)
-
-All done: `FileData::launch_command` calls
-`custom_features::placeholder_value` (with the game's own system for
-collection entries); MiSTer launches take the game's core and `mister.`
-options (`FileData::mister_choice`, then `mister::launcher` with
-`mgl::pinned_rbf_reference` and `merge_options`); the option menus use
-the catalog (`gui_system_options.rs`); `SystemData::load_config` calls
-`custom_features::invalidate()` where Batocera reloads `es_features.cfg`.
 
 [^settings-notes]: Batocera settings and startup (system_conf)
 [^b-features]: Batocera CustomFeatures.cpp

@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: Degauss's system features (INI profiles, core updates, S-Video colour, command line diagnostics)"
-description: How MiSTerStation re-implements the system side of the Degauss MiSTer frontend from its documented behaviour with stock Main_MiSTer (the INI profile chosen as Main chooses it with a 15 second way back, what changed in the cores with the network only on request, the command line diagnostics that write nothing), and what S-Video and composite colour needs from the menu core.
+title: "System features: INI profiles, core updates, S-Video colour, command line diagnostics"
+description: "How MiSTerStation switches between MiSTer.ini profiles with a way back, lists what changed in the cores, prints diagnostics on the command line, and why S-Video colour works with the official menu core."
 tags: [porting, degauss, mister, mister-ini, updates, cores, s-video, composite, diagnostics, cli]
 status: draft
 sources:
@@ -12,19 +12,19 @@ sources:
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/video.cpp", title: "Main_MiSTer video.cpp at ac2e102 (set_yc_mode)" }
   - { id: main-yc, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/yc.txt", title: "Main_MiSTer yc.txt at ac2e102 (the MENU entries)" }
   - { id: menu, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/tree/fa0127c77c2ddb80e3aaf77fb73fb2c725f2e879", title: "Menu_MiSTer, release 20261203 (menu.sv, sys/sys_top.v)" }
-  - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output (phase 1)" }
+  - { id: crt, resource: /porting/mister-crt.md, title: "MiSTer display rows and CRT output" }
 ---
 
 # Scope
 
-Four items of the owner's Degauss parity decision, from its README[^degauss]
-(its code is not used):
+Four subjects the Degauss frontend covers, re-implemented from its
+README[^degauss] (its code is not used):
 
-| Item | Where | Code |
+| Subject | Where | Code |
 |---|---|---|
 | INI profile switching | SYSTEM SETTINGS > VIDEO & AUDIO > PROFILE IN USE | `system/ini_profile.rs`, `system/ini.rs` (`AltInis`, `write_altcfg`), `guis/mister/ini_settings.rs`, `guis/gui_rotation_preview.rs` |
 | What changed in the cores | UPDATES > CORE UPDATES | `system/update/core_news.rs`, `guis/mister/core_updates.rs` |
-| S-Video and composite colour | nothing to change in MiSTerStation | [below](#s-video-and-composite-colour) |
+| S-Video and composite colour | nothing to do in MiSTerStation | [below](#s-video-and-composite-colour) |
 | Command line diagnostics | `misterstation --check-install`... | `src/app/diagnostics.rs` |
 
 # INI profiles
@@ -106,24 +106,23 @@ list: `core-updates-installed.txt` (bounded), `core-updates-list.txt`,
 Nothing until the screen opens: no file read, no thread. The screen then
 reads the three files, `downloader.ini`, the Downloader store and Main's
 core folders on the background worker. An update adds one small file
-write, and only when it installed a core. Not measured on the DE10-Nano
-yet.
+write, and only when it installed a core.
 
 # S-Video and composite colour
 
-Read from the sources; nothing was tried on a television.
+This section comes from reading the sources, not from a television.
 
 Main computes the colour subcarrier from the video timing it measures,
 unless `yc.txt` holds an entry for the core and its refresh rate
 (`MENU_59.8`)[^main-video]. A wrong entry means no colour, or false ones.
-That is what Degauss fixed in its Main: "older Menu colour-clock
-overrides" in `yc.txt`[^degauss].
+Degauss corrects such entries in its own Main ("older Menu colour-clock
+overrides")[^degauss].
 
 * **Stock Main and official menu core: not concerned.** `yc.txt` still has
-  `MENU_59.8` and `MENU_50.2`, made for the menu's former 20 MHz video
-  clock[^main-yc]. Since the release 20261203 the menu's clock is 100 MHz
-  and its refresh rates are 60.09 and 50.08 Hz[^menu], so Main looks for
-  `MENU_60.1` and `MENU_50.1`, finds neither, and computes the right value.
+  `MENU_59.8` and `MENU_50.2`, made for a 20 MHz video clock[^main-yc]. From
+  the release 20261203 the menu's clock is 100 MHz and its refresh rates are
+  60.09 and 50.08 Hz[^menu], so Main looks for `MENU_60.1` and `MENU_50.1`,
+  finds neither, and computes the right value.
 * **CRT OUTPUT** ([notes](mister-crt.md)[^crt]) uses that path
   (`fb_terminal=2`, `vga_scaler=0`): the framebuffer goes through the
   menu's own timing and its Y/C encoder.
@@ -133,8 +132,9 @@ overrides" in `yc.txt`[^degauss].
   `video_mode`, `fb_hscale=2`) relies on its own Main: `fb_hscale` does
   not exist in the official one.
 
-So MiSTerStation has nothing to correct. What its **own menu core** needs,
-for the CRT output's phase 2 (its repository, not this one):
+So MiSTerStation has nothing to correct. MiSTerStation's **own menu core**
+has no analog output of the framebuffer (see the [CRT
+notes](mister-crt.md)); one with colour would need:
 
 1. Y/C kept in the build (`MISTER_DISABLE_YC` not defined), and the
    analog framebuffer reader placed before `yc_out`, on `CLK_VIDEO`.
@@ -145,9 +145,9 @@ for the CRT output's phase 2 (its repository, not this one):
    `MENU_59.9i` applies and is wrong at 100 MHz. That entry needs either
    a 27.03 MHz `CLK_VIDEO`, or a correction in `yc.txt` upstream.
 3. `CLK_VIDEO` well above the subcarrier (100 MHz is).
-4. A test with `vga_mode=svideo` and `cvbs`, NTSC and PAL, on a
-   television: fine detail at 640 pixels a line can still show coloured
-   stripes, which no clock fixes.
+
+Fine detail at 640 pixels a line can still show coloured stripes, which no
+clock fixes.
 
 # Command line diagnostics
 
@@ -181,7 +181,7 @@ light gun game shows its plain launch. In EmulationStation mode it prints
 the `<command>` with its placeholders, some of which write files when
 they are replaced.
 
-# Deviations from Degauss
+# Deliberate differences from Degauss
 
 | Degauss | MiSTerStation | Why |
 |---|---|---|
@@ -198,16 +198,6 @@ BY THE UPDATES (they keep no such record); its cores still show in the
 other lists. Neither Degauss nor MiSTerStation shows a core's change
 notes: the databases hold none.
 
-# To check on a DE10-Nano
-
-* PROFILE IN USE: to an alternative and KEEP; a core then uses it; to one
-  the screen cannot show, and the return after 15 seconds; the same choice
-  shown in Main's OSD.
-* CORE UPDATES: REFRESH with and without a network, CANCEL, its duration
-  and memory; the screen's opening time with a full card.
-* The diagnostics over SSH while a game runs, and `--audit`'s duration.
-* S-Video and composite with CRT OUTPUT, on a television.
-
 [^degauss]: Degauss README v1.3.4
 [^main-cfg]: Main_MiSTer cfg.cpp
 [^main-user-io]: Main_MiSTer user_io.cpp
@@ -215,4 +205,4 @@ notes: the databases hold none.
 [^main-video]: Main_MiSTer video.cpp
 [^main-yc]: Main_MiSTer yc.txt
 [^menu]: Menu_MiSTer, release 20261203
-[^crt]: Porting notes: MiSTer display rows and CRT output (phase 1)
+[^crt]: MiSTer display rows and CRT output

@@ -47,6 +47,15 @@ subject's own page, under "Deliberate differences". The plans are in the
 * Outside a Batocera installation `FontScale` has no effect, and MENU FONT
   SCALE, THEME FONT SCALE, FULL SCREEN MENUS and FORCE SMALL SCREEN THEMING
   are not in the developer menu.
+* The game grid's `imageSource` knows `image`, `marquee` and `thumbnail`:
+  `fanart`, `titleshot`, `boxart`, `cartridge`, `mix` and `marqueeortext` show
+  the thumbnail.
+* Bindings on the children of the default `gridtile` and the `<shader>` of a
+  `:selected` tile's image are not applied. An `.m3u` entry that is an
+  animation shows its first frame.
+* A theme's `batteryIcon` without pictures shows nothing: there are no default
+  ones.
+* Large animated GIFs play slower than their own speed on a DE10-Nano.
 * Small differences seen against Batocera: an extra column of logos at the
   right of ckau-book's system view; the logo size and side panels of
   art-book-next's; the header picture of NeoGeo's; the place of the label
@@ -81,10 +90,22 @@ subject's own page, under "Deliberate differences". The plans are in the
 * A game's metadata can be edited while a scraper runs in the background;
   Batocera refuses it.
 * The results of a manual search on several scrapers do not show which media
-  each one has.
+  each one has, nor which one failed.
+* The archives of Lutro, Atomiswave and Naomi games are hashed by their
+  content, where Batocera hashes the archive.
+* With SHOW MULTI-GAME ZIPS AS FOLDERS, a game inside a zip has no
+  RetroAchievements hash and cannot be deleted from the menu, and the
+  per-game options set on a zip of one game do not follow to its game.
+* A GIF that must be resized cannot be scraped: its download fails, as in ES.
+* The command line scraper (`--scrape`) asks its questions and scrapes
+  nothing, as in ES.
 * The ANTI-ALIASING setting is saved and has no effect.
 * HIDE WHEN RUNNING A GAME removes the launch screen only: the window is
   still closed and opened again at each launch.
+* French is the only complete translation. German, Spanish, Italian,
+  Portuguese (Brazil and Portugal), Japanese, Korean, Simplified Chinese and
+  Russian lack about 600 of some 2,660 messages, and the 25 others more than
+  half: these show in English.
 * Some texts stay in English: a collection's generated description, the
   loading screen's two messages and the names of the file tags. Some others
   are translated in French only: the MiSTer's clock, network share,
@@ -98,11 +119,25 @@ subject's own page, under "Deliberate differences". The plans are in the
   a DragonRise). `u-boot.txt` can force 1 ms; no menu does it.
 * Classic `/dev/input/js*` joysticks, Steam controllers and rumble are not
   supported by the native input ([backend notes](backend-native.md)).
+* Outside a Batocera installation, the second device of an OpenFIRE, Fusion
+  Piggie, Retro Shooter or X-Gunner light gun is still seen as a gamepad, a
+  Wiimote or a Steam Deck trackpad is not a light gun in the menus, and the
+  GunCon 3 and the Retro Shooter are not calibrated.
+* The buttons that a light gun other than the Sinden sends as keyboard keys
+  act as keys, not as its Start or Select.
+* The order of the guns in LIGHTGUNS does not reach the Sinden driver, whose
+  settings for a second gun follow its own numbering.
 
 # Sound and video
 
 * Opus files and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) are listed as
   music and skipped.
+* Radio stations that offer only HLS or MP4 streams are not listed.
+* With the libVLC player, and for the screen reader's speech, the sound uses
+  an output of its own: on an ALSA device without a sound server it cannot
+  play together with the music.
+* The FFmpeg player reads only SubRip (`.srt`) subtitles, and draws them
+  without styles.
 * The screen reader opens its output at 22,050 Hz: a voice made at 16 kHz
   (MBROLA) plays too fast.
 * omxplayer, on the old Raspberry Pi systems, places its video on the whole
@@ -125,10 +160,32 @@ subject's own page, under "Deliberate differences". The plans are in the
 * Game drives: the gamelist is recovered after a crash on the SD card only;
   drives set to be ignored forever are not listed; FORMAT & MERGE makes one
   partition of 2 TiB at most.
+* A zip or an `.mra` replaced by another file of the same name is seen at
+  the next UPDATE GAMELISTS, not at the next start.
+* Cores installed by the Downloader or Update_All scripts are not in
+  INSTALLED BY THE UPDATES.
+* The arcade games of a RomM server are not listed: it has the ROM sets, not
+  the `.mra` files the cores need.
+* WEP and enterprise Wi-Fi networks are listed but cannot be joined.
+* The firewall set up by MiSTer's scripts is not restored after a Linux
+  update; the security page shows it.
+* Reinstalling the same Linux release is not seen as an update: the settings
+  kept for updates are not applied again.
+* Physical discs: the subchannel is not read (no CD+G graphics), a disc of
+  several sessions is read as one, and a game on several discs cannot change
+  disc.
+* Light guns: the button maps are not written for GUN4IR, OpenFIRE and
+  Blamcon guns, nor for a GunCon behind a RetroZord or Reflex Adapt adapter:
+  their buttons are defined once in Main's menu. The `_m` maps and
+  `controller_unique_mapping` of `MiSTer.ini` are not handled for guns.
+* A game in a 7z archive cannot be the game started at boot.
+* The on-screen keyboard's Japanese and Korean keys show empty boxes: their
+  font is not on MiSTer's Linux.
 * The first start of a video reduced by more than two shows black lines for
   a few frames.
 * The analog output for a CRT stays with the official menu core: no FPGA
-  composition there ([CRT notes](mister-crt.md)).
+  composition there ([CRT notes](mister-crt.md)). Scrolling can tear on a
+  CRT, and there is no 480i.
 
 # On a Batocera installation
 
@@ -136,6 +193,14 @@ subject's own page, under "Deliberate differences". The plans are in the
   system reports.
 * The game lists are not reloaded after a game installed from
   `windows_installers`.
+* RomM's save sync does not cover the memory cards and save folders of the
+  standalone emulators (PCSX2, Dolphin, PPSSPP, RPCS3...). The PlayStation 3
+  packages and Switch updates of a RomM server are not installed.
+
+# Web API
+
+* On a computer with several users, any local user can drive the frontend
+  through the web API once it is on.
 
 # RetroAchievements
 

@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper additions"
-description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
+title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and ScreenScraper"
+description: "How the ArcadeDB, HfsDB and IGDB scrapers and Batocera's additions to ScreenScraper work: the requests, the accounts, regions and languages, the retries, the costs and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
 sources:
@@ -16,24 +16,23 @@ sources:
 
 # Batocera scraper engines
 
-Wave 3b of the Batocera integration: Batocera's extra scraper
-back-ends and its ScreenScraper additions, re-implemented from their
-behavior (Batocera's code is not copied; the platform id tables are data).
-They plug into the request / search-handle layer of the
+Batocera scrapes from three services ES does not know, and asks more of
+ScreenScraper. MiSTerStation has the same engines. They plug into the request / search-handle layer of the
 [scrapers](app-scrapers.md)[^scrapers]: every engine fills a
 `ScraperRequestQueue` and the shared `ScraperResults`, polled through
 `ScraperSearchHandle` like ES's own scrapers.
 
 ## Files
 
-| Batocera | Rust | Items |
-|---|---|---|
-| `Scraper.{h,cpp}` (`ScraperHttpRequest`, `ScraperMediaSource`, `ensureToken`)[^bato-scraper] | `src/app/scrapers/scraper_engine.rs` (new) | shared |
-| `ArcadeDBJSONScraper.{h,cpp}`[^bato-arcadedb] | `src/app/scrapers/arcade_db_json_scraper.rs` (new) | S12 |
-| `HfsDBScraper.{h,cpp}`[^bato-hfsdb] | `src/app/scrapers/hfs_db_scraper.rs` (new) | S13 |
-| `IGDBScraper.{h,cpp}`[^bato-igdb] | `src/app/scrapers/igdb_scraper.rs` (new) | S14 |
-| `ScreenScraper.{h,cpp}` (account, queries, region, metadata)[^bato-ss] | `src/app/scrapers/screen_scraper_extensions.rs` (new) | S5-S9, S30 hook |
-| test answers | `tests/fixtures/scrapers/*.json`, `*.xml` (new) | |
+| Batocera | Rust (`src/app/scrapers/`) |
+|---|---|
+| `Scraper.{h,cpp}` (`ScraperHttpRequest`, `ScraperMediaSource`, `ensureToken`)[^bato-scraper] | `scraper_engine.rs` |
+| `ArcadeDBJSONScraper.{h,cpp}`[^bato-arcadedb] | `arcade_db_json_scraper.rs` |
+| `HfsDBScraper.{h,cpp}`[^bato-hfsdb] | `hfs_db_scraper.rs` |
+| `IGDBScraper.{h,cpp}`[^bato-igdb] | `igdb_scraper.rs` |
+| `ScreenScraper.{h,cpp}` (account, queries, region, metadata)[^bato-ss] | `screen_scraper_extensions.rs` |
+
+`scraper::scrapers()` is the registry that lists them all.
 
 ## Shared layer (`scraper_engine.rs`)
 
@@ -45,19 +44,15 @@ They plug into the request / search-handle layer of the
   `Scraper::scrapers`.
 * `EngineResult` (metadata, engine name, media URLs per metadata key) and
   `push_result`, the one place where an engine's result becomes a search
-  result (see "Hooks").
+  result.
 * `EngineHttpRequest<P>`: Batocera's `ScraperHttpRequest` on
   `HttpReq::with_options` (POST bodies, headers): `429` retried after
-  `Retry-After` (else 15 s), up to 4 times (upstream e0048caf:
-  Batocera retried once after a `Retry-After`); a manual search
-  (`ScraperSearchParams::is_manual_scrape`, set by the SCRAPE screen's
-  `ScraperSearchComponent::search`, for every engine since upstream
-  e0048caf; `EngineHttpRequest::manual`) fails with "Requests limit
-  exceeded" (code 429) when the wait is over 2 s (upstream 8daf3899; it
-  ended silently after 5 s for HfsDB and IGDB only). The 429 logic is
+  `Retry-After` (else 15 s), up to 4 times; a manual search
+  (`ScraperSearchParams::is_manual_scrape`) fails with "Requests limit
+  exceeded" (code 429) when the wait is over 2 s. The 429 logic is
   `scraper::OverQuota`, shared with ES's `ScraperHttpRequest`. `404`
   (and what the processor's `is_not_found` names: ArcadeDB's `400` for a
-  name it does not know, upstream 1917f6e6) and I/O errors end the
+  name it does not know) and I/O errors end the
   request without result; other HTTP errors fail the search with the
   server's text, tags removed. The retry wait compares an `Instant` when
   polled: no sleep, no thread. Its processor gets the status, the search's results and the
@@ -83,12 +78,12 @@ They plug into the request / search-handle layer of the
 
 | Engine | Account | Requests | Media | Threads |
 |---|---|---|---|---|
-| ArcadeDB (S12) | none | one GET over HTTPS, `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<name>` | image, thumbnail, marquee, title shot (`.png`), short video | 1 |
-| HfsDB (S13) | `HfsDBUser` / `HfsDBPass` (hidden without) | token POST (Basic auth), then one GET per HfsDB platform id (`games?search=...&system=...&limit=25`); arcade: `games?medias__description=<rom>&system_id=29794`, first result | image, thumbnail, marquee, title shot, video, manual, fan art, box back | 1 |
-| IGDB (S14) | `IGDBClientID` / `IGDBSecret` (Twitch application; listed without, the search then fails) | Twitch token POST, then one Apicalypse POST per IGDB platform id | screenshot (`image`), cover (`thumbnail`), artwork (`fanart`) | 1 |
+| ArcadeDB | none | one GET over HTTPS, `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<name>` | image, thumbnail, marquee, title shot (`.png`), short video | 1 |
+| HfsDB | `HfsDBUser` / `HfsDBPass` (hidden without) | token POST (Basic auth), then one GET per HfsDB platform id (`games?search=...&system=...&limit=25`); arcade: `games?medias__description=<rom>&system_id=29794`, first result | image, thumbnail, marquee, title shot, video, manual, fan art, box back | 1 |
+| IGDB | `IGDBClientID` / `IGDBSecret` (Twitch application; listed without, the search then fails) | Twitch token POST, then one Apicalypse POST per IGDB platform id | screenshot (`image`), cover (`thumbnail`), artwork (`fanart`) | 1 |
 
-Decision: users enter their own accounts. Batocera builds an
-HfsDB developer login in; here the user's own HfsDB account is used the same
+Users enter their own accounts: MiSTerStation ships no developer login.
+Batocera builds an HfsDB one in; here the user's own HfsDB account is used the same
 way (Basic authentication and the login posted to `auth/token`).
 
 The accounts are rows of the SCRAPER menu, after ScreenScraper's: IGDB's
@@ -106,12 +101,12 @@ query, falling back on the file name. MAME zips keep Batocera's query
 
 ## ScreenScraper additions (`screen_scraper_extensions.rs`)
 
-* S5: `user_credentials`, `dev_login_query`, `game_search_url`,
+* **Account**: `user_credentials`, `dev_login_query`, `game_search_url`,
   `user_info_url` (account appended as `&ssid=&sspassword=`),
   `process_user_info`, and `ThreadCountRequest`, a non-blocking
   `getThreadCount` (`<maxthreads>`, 1 when absent, -1 and the server's
   message on error).
-* S6 + S30: Batocera's `generateRequests` is
+* **Queries**: Batocera's `generateRequests` is
   `screen_scraper::screenscraper_generate_scraper_requests`, which works
   from a `ScraperQuery` so that the background scraper's workers can run
   it. A ROM search starts a `ScreenScraperRomRequest`: the folder check,
@@ -124,22 +119,18 @@ query, falling back on the file name. MAME zips keep Batocera's query
   (`game_search_url`) uses `jeuRecherche.php` with `_` and `-` as spaces.
   Host `api.screenscraper.fr` (`API_URL_BASE`). `ensure_url` completes
   media URLs.
-* S7: `RegionLanguage` (`region`, `language`, `romlang` from the ROM's
+* **Region and language**: `RegionLanguage` (`region`, `language`, `romlang` from the ROM's
   tags through `LangInfo` and `system.language`, with Batocera's region
   fixes) and its fallback lists for names, synopses and dates.
-* S8: `RegionLanguage::media_languages` applies PREFERRED REGION
+* **Preferred region**: `RegionLanguage::media_languages` applies PREFERRED REGION
   (`ScraperRegion`) to media only; `find_media` is Batocera's region
   fallback (language, region, wor, us, eu, jp, ss, cus, none).
-* S9: `apply_game_metadata`: id, name, description (`decodeXmlString`),
+* **Metadata**: `apply_game_metadata`: id, name, description (`decodeXmlString`),
   genre (principal / secondary in the UI language, else English), genre
   ids from the English names (a sub-genre replaces its parent), `kidgame`
   false for adult games, family, date, developer, publisher, players,
   arcade board (`platform_id::get_arcade_system`), rating (`-1` without
   `ScrapeRatings`).
-
-## Hooks for the scraper core (wave 3a)
-
-Wired by the scraper core (see [scrapers](app-scrapers.md)): the registry `scraper::scrapers()` lists the engines, `push_result` carries every media and the engine name, ScreenScraper uses these helpers, and batch runs use `ThreadCountRequest`.
 
 ## Cost
 
@@ -153,7 +144,7 @@ kilobytes) and one token request per 30 minutes; IGDB's images are
 originals (larger downloads, resized as every scraped image).
 ScreenScraper hashes a ROM once (up to 128 MiB, about 6 s per 128 MB from
 an SD card on the DE10-Nano) on a worker thread, then reuses the cached
-MD5. One game at a time for the three new engines (their services' rate
+MD5. One game at a time for ArcadeDB, HfsDB and IGDB (their services' rate
 limits; `429` is retried without blocking).
 
 ## Differences from Batocera
@@ -163,36 +154,22 @@ limits; `429` is retried without blocking).
 | tokens fetched with a blocking `HttpReq::wait()` in `generateRequests` | first request of the search, non-blocking |
 | ROM hashed and `<maxthreads>` fetched on the calling thread | worker thread / non-blocking request |
 | missing or refused credentials: no result in a manual search | the search fails with `INVALID CREDENTIALS` |
-| a manual search lists each engine in the busy text (`⚠ engine : error` for a failed one, upstream 8daf3899's format) | the busy text says WORKING...; an engine that fails among several is left out (logged), alone its error is shown in a message box (a gap: the per-engine busy list is not ported) |
+| a manual search lists each engine in the busy text (`⚠ engine : error` for a failed one) | the busy text says WORKING...; an engine that fails among several is left out (logged), alone its error is shown in a message box |
 | HfsDB: developer login built in | the user's own HfsDB account |
-| HfsDB arcade filter (bug): TeknoParrot shares the arcade id, every arcade game was dropped | TeknoParrot treated as arcade |
+| HfsDB arcade filter (bug): TeknoParrot shares the arcade id, every arcade game is dropped | TeknoParrot treated as arcade |
 | HfsDB arcade filter (bug): a platform with several ids (`"82805,84756"`) read as 0 by `toInteger` | each id of the list compared (Batocera's `toInteger` per id) |
 | HfsDB media extension from the last `.` of the whole URL (bug) | the file name's extension, the query and fragment ignored (`scraper::url_extension`, shared with the other scrapers) |
 | HfsDB login and IGDB secret posted without URL encoding (bug) | URL-encoded |
 | IGDB query `fields ...; limit 10; search "x";fields ...; limit 10;` (operator bug) and unescaped `"` | `fields ...; search "x"; limit 10;`, quotes escaped |
 | IGDB body sent as a form with a `ContentType` header (typo) | `Content-Type: text/plain` |
 | ArcadeDB on `.mra` files: the long file name | the MRA's `<setname>` |
-| ArcadeDB queried over plain HTTP (bug: anyone on the path rewrites the metadata and media URLs) | HTTPS (the service answers the same API there, with HTTPS media URLs; checked 2026-11-09; upstream 039a13ec moved to HTTPS too) |
-| ArcadeDB's gzip answers (sent though no compression is asked) inflated in `HttpReq::getContent` (upstream 039a13ec) | inflated on the transfer's thread when `Content-Encoding` says gzip and the body starts with gzip's magic, bounded like any body (`http_req::gunzip_unasked`, the `flate2` crate already linked; not checked against the live service: unreachable from the development machine) |
-| FastScrap (S33) | not taken |
+| ArcadeDB queried over plain HTTP (bug: anyone on the path rewrites the metadata and media URLs) | HTTPS (the service answers the same API there, with HTTPS media URLs) |
+| ArcadeDB's gzip answers (sent though no compression is asked) inflated in `HttpReq::getContent` | inflated on the transfer's thread when `Content-Encoding` says gzip and the body starts with gzip's magic, bounded like any body (`http_req::gunzip_unasked`) |
 
 Quirks kept: ScreenScraper URLs accumulate `&systemeid=` between platforms;
 the region fix's `region == "US"` test never matches (lower case); genre
 ids are sorted as text; `404` and I/O errors give "no result"; the HfsDB
 arcade search stops after the first result even when it is filtered out.
-
-## Verification
-
-Unit tests in each module use recorded fixture answers
-(`tests/fixtures/scrapers/`) served by a local HTTP server
-(`scraper_engine::test_server`, which records methods, headers and
-bodies); no test reaches the network. They cover the request URLs and
-bodies, the authentication headers and token reuse, refused accounts,
-`429` / `404` / error handling, the non-blocking retry wait, answer
-parsing and media selection, MRA set names, the platform tables, the
-ScreenScraper region and language rules, the preferred region, the
-metadata of a `<jeu>`, the user info and thread count, and the ROM hash
-query built off the polling thread.
 
 [^scrapers]: Scrapers porting notes
 [^data]: Batocera reference data (genres, hasher)

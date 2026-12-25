@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Software renderer (src/core/renderer/software.rs)"
-description: "How the software renderer draws ES's pixels on a CPU without a GPU: the display list and what it repaints, the pixel loops and their NEON kernels, texture filtering, the bands on two cores and the caches, with each part's invariants, costs and what was tried instead."
+description: "How ES's pixels are drawn on a CPU without a GPU: what is repainted, the pixel loops, filtering, the two cores and the caches, with their costs."
 tags: [renderer, software, neon, de10-nano, performance, filtering, cache]
 status: stable
 sources:
