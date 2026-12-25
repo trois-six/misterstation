@@ -8,8 +8,6 @@ sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
   - { id: b-log, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Log.cpp, title: "Batocera Log.cpp" }
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: app-data, resource: /porting/app-data.md, title: "Data model porting notes" }
   - { id: batocera-theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect porting notes" }
   - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
@@ -25,7 +23,6 @@ sources:
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }
   - { id: b43-guimenu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Main menu and settings menus: porting notes
@@ -205,9 +202,9 @@ the armv7 musl `cargo zigbuild` and `scripts/test-arm.sh` pass.
 ## Batocera's main menu additions
 
 Batocera features M1-M5, M9, M10, M13-M15, M17-M20, M22, M26, M27,
-D20-D22, F12, U1, U3, AU8, T5 and the gamelist tools[^features],
+D20-D22, F12, U1, U3, AU8, T5 and the gamelist tools,
 re-implemented from Batocera's behavior[^b-menu], with Batocera's behavior
-by default[^decisions]. ES's menus keep their look, their entries and their
+by default. ES's menus keep their look, their entries and their
 order: Batocera's entries are added next to ES's, never moved, and built
 with the GuiSettings framework[^batocera-menus].
 
@@ -216,7 +213,7 @@ with the GuiSettings framework[^batocera-menus].
 | Feature | Menu | Entry | Setting / action |
 |---|---|---|---|
 | M1 | every main menu entry | the theme's `menuIcons` icon before the label (`iconScraper`, `iconSound`, `iconUI`, `iconAdvanced`, `iconSystem`, `iconControllers`, `iconQuit`...) | none with RetroPie themes |
-| M3, U1 | main menu, Kid and Kiosk modes | INFORMATION (hook), UNLOCK USER INTERFACE MODE after ES's SOUND SETTINGS; no UNLOCK row under `--force-kiosk` / `--force-kid` (upstream 2a275584[^upstream]) | passkey box |
+| M3, U1 | main menu, Kid and Kiosk modes | INFORMATION (hook), UNLOCK USER INTERFACE MODE after ES's SOUND SETTINGS; no UNLOCK row under `--force-kiosk` / `--force-kid` (upstream 2a275584) | passkey box |
 | M4 | `gui_menu::open_quick_access_menu()` (SELECT on the system view[^b-systemview]) | QUICK ACCESS: music rows (hook), LAUNCH SCREENSAVER, VIEW USER MANUAL (hook), then the quit entries | SELECT closes |
 | M5 | QUIT (and QUICK ACCESS) | FAST SHUTDOWN SYSTEM, "REALLY SHUTDOWN WITHOUT SAVING METADATA?" | `IgnoreGamelist` then shutdown |
 | M6, M8, M16, M21, M23 | UI SETTINGS, after ES's rows | GAME LAUNCH TRANSITION, GAME MEDIAS DURING FAST SCROLLING, PRELOAD UI ELEMENTS ON BOOT, QUICK JUMP LETTER, ACCESS GAME OPTIONS WITH NORTH BUTTON | `GameTransitionStyle`, `ScrollLoadMedias`, `PreloadUI`, `QuickJumpLetter`, `GameOptionsAtNorth` (read by the views, agents 2a/2b) |
@@ -366,7 +363,7 @@ otherwise unchanged.
   device's `brightness` file at once (a user without write access to it,
   no `video` group or udev rule, gets a log line and no change). SHOW
   OVERLAY WHEN BRIGHTNESS CHANGES follows (`BrightnessPopup`, upstream
-  7f5010e5[^upstream], see the [overlays notes](batocera-overlays.md)).
+  7f5010e5, see the [overlays notes](batocera-overlays.md)).
 * Cost: one read of `/sys/power/state`, a few `stat`s and at most one
   `busctl` run per process for suspend; one `readdir` of
   `/sys/class/backlight` and two small reads per device per process for
@@ -549,11 +546,8 @@ icon) with the per-system overrides winning.
 [^es-main]: main.cpp
 [^batocera-menus]: Settings-menu framework and file browser porting notes
 [^b-menu]: Batocera GuiMenu.cpp
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^app-data]: Data model porting notes
 [^b-systemview]: Batocera SystemView.cpp
 [^b-log]: Batocera Log.cpp
 [^batocera-theme]: Batocera theme dialect porting notes
 [^b43-guimenu]: Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)
-[^upstream]: Batocera upstream review, December 2026

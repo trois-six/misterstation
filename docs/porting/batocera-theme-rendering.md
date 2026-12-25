@@ -8,8 +8,7 @@ sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
   - { id: batocera-button, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ButtonComponent.cpp, title: Batocera ButtonComponent.cpp }
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
   - { id: theme-parsing, resource: /porting/batocera-theme.md, title: "Batocera theme dialect: parsing and parsed-data API" }
   - { id: batocera-gui-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/GuiComponent.cpp, title: Batocera GuiComponent.cpp }
   - { id: batocera-binding-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: Batocera BindingManager.cpp }
@@ -52,7 +51,6 @@ sources:
   - { id: batocera43-texturedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)" }
   - { id: batocera43-shaders, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/resources/shaders, title: "Batocera 43.1 resources/shaders (shadow, scanlines, border, crt, blur)" }
   - { id: batocera43-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (drawTriangleStrips: outputSize, inverted rendering)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -64,7 +62,7 @@ properties Batocera adds to every component[^batocera-gui-component], the
 new element types[^batocera-components], bindings[^batocera-binding-manager],
 storyboards[^batocera-storyboard], item templates, and the shader effects of
 section 13 of the specification[^theme-format], placed as the project owner
-decided for a renderer without a GPU[^decisions]. Everything is
+decided for a renderer without a GPU. Everything is
 re-implemented from Batocera's behavior; no Batocera code is copied.
 
 ## RetroPie themes are untouched
@@ -97,7 +95,7 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
 ## Batocera's rendering
 
 The project owner decided on 2026-11-07 that `batocera` themes get
-Batocera's rendering mode[^decisions]. Batocera 43.1's renderers (ES
+Batocera's rendering mode. Batocera 43.1's renderers (ES
 2c29a330e[^bato43-renderers]) differ from ES's in two ways: they keep
 sub-pixel drawing positions where ES rounds them to whole pixels, and
 they filter the textures created `linear` with `GL_LINEAR` both ways
@@ -189,7 +187,7 @@ per phase:
 
 (These counts include the dirty-rectangle bookkeeping and the frame copy
 the profiling build attributes to the rasterizer, so they are larger
-than the spans-only figures of the [native backend notes](backend-native.md).)
+than the figures of the pixel loops alone.)
 DE10-Nano estimate (600 M instructions per second): menus unchanged; a
 grid frame 0 to 10 % more rasterizer work (at most about 2 ms of a 24 ms
 scrolling frame); the system view's start-up phase 7 % more rasterizer
@@ -335,7 +333,7 @@ re-lays out. `WithGlobals` answers the `global` namespace (`help`,
 `batteryLevel`, `network`, `ip`; `cheevos`, `netplay` are empty at this
 layer) and `settings` (the environment's lookup), after the view's source.
 
-`{global:ip}` (upstream 44d7861a[^upstream]): `system_status::ip_address`,
+`{global:ip}` (upstream 44d7861a): `system_status::ip_address`,
 Batocera's `queryIPAddress` as fixed upstream (the links that are up and
 running, loopback excluded, whatever their names; IPv4 first, a
 configured address before a link-local `169.254/16` one, then a global
@@ -394,8 +392,7 @@ wake-ups jitter; a loop paced by its 16-ms frame period always counts
 32), so a step waited for a third refresh about every other time (on the
 MiSTer's menu core, Alekfull-ARTFLIX's animated system view at about 20
 steps a second, unevenly; test `infinite_storyboards_step_every_second_refresh`
-replays the loop on a paced 60 Hz display, see the [motion frame
-study's tenth round](../research/main-thread-motion-frame.md)). The first update (the initial values) is
+replays the loop on a paced 60 Hz display). The first update (the initial values) is
 not delayed, so nothing flashes at its theme value. Storyboards that end
 are not capped.
 
@@ -536,8 +533,7 @@ hover row is set): other lists pay one `None` test per row.
 
 Costs, measured with the profiling harness's `gamelist-basic-batocera`
 and `gamelist-detailed-batocera` (carbon at 1280x720, software renderer,
-callgrind, against the same build drawing plain rows; see the
-[performance baseline](../research/performance-baseline.md)):
+callgrind, against the same build drawing plain rows):
 
 * Templates: each row entering the drawn range is made and bound once
   (about 12 M x86-64 instructions with carbon's five-element template,
@@ -720,8 +716,8 @@ system's other images, which Batocera reads ahead for the 2 systems on
 each side; with Animatics-DX many of its "animations" are PNGs moved by
 storyboards that start when the system is selected, so an image read
 after the key missed the start of its own animation. Board estimate
-(the PC-to-board ratio of about 7 of the [backend
-notes](backend-native.md), decoders likely higher): those reads took
+(the PC-to-board ratio of [performance](../performance.md#what-themes-cost),
+decoders likely higher): those reads took
 0.2 to 1.2 s after the key, now none; a large GIF's frame takes 70 to
 150 ms, close to or above its delay, so such GIFs play slower than
 their delays on the board (as on Batocera, which decodes each frame on
@@ -1446,7 +1442,7 @@ Cost, measured with `software::bench_menu_shader` under callgrind
 (`MenuShaderLayer::render` at its first draw: rasterization, blur,
 texture; ES's menu size, the screen's height wide and 3/4 of it high;
 x86-64 instructions, DE10-Nano estimate at 600 M instructions per
-second as in the [performance baseline](../research/performance-baseline.md)):
+second, see [performance](../performance.md#the-machine)):
 
 | Screen | Under the frame | Instructions | DE10-Nano | Texture |
 |---|---|---|---|---|
@@ -1467,7 +1463,7 @@ order, and upsamples only the frame's inside (the first two also speed
 up the `fadeShader`'s `MenuBackgroundShader`).
 
 Measured in the application with Batocera's carbon (`menus-batocera`
-scenario of the [profiling harness](../research/performance-baseline.md),
+scenario of the [profiling harness](../performance.md#how-it-is-measured),
 1280x720, carbon's `blurfx` subset: `fadeShader` and `gaussianblur.glsl`
 `menuShader`, translucent `242424D0` frames; x86-64 user instructions of
 the opening frame, process pinned to performance cores; the same run
@@ -1941,8 +1937,7 @@ tile labels, the favorite flags, `selectionMode image`, `imageSizeMode
 minSize` and the selected background's pulse; the idle phases allocate
 nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 
-[^theme-format]: Batocera theme format extensions: specification against RetroPie ES
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^theme-format]: Batocera theme format
 [^theme-parsing]: Batocera theme dialect: parsing and parsed-data API
 [^batocera-gui-component]: Batocera GuiComponent.cpp
 [^batocera-binding-manager]: Batocera BindingManager.cpp
@@ -1984,5 +1979,4 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-rating]: Batocera 43.1 RatingComponent.cpp (updateVertices, updateColors, applyTheme)
 [^batocera43-helpstyle]: Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)
 [^batocera43-window]: Batocera 43.1 Window.cpp (setHelpPrompts)
-[^upstream]: Batocera upstream review, December 2026
 [^upstream-imagegrid]: Batocera ImageGridComponent.h (master, 2026-12-22)

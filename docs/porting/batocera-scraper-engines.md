@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scraper
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: scrapers, resource: /porting/app-scrapers.md, title: "Scrapers porting notes" }
   - { id: data, resource: /porting/batocera-data.md, title: "Batocera reference data (genres, hasher)" }
   - { id: bato-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
@@ -14,12 +12,11 @@ sources:
   - { id: bato-hfsdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/HfsDBScraper.cpp, title: "Batocera HfsDBScraper.cpp" }
   - { id: bato-igdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/IGDBScraper.cpp, title: "Batocera IGDBScraper.cpp" }
   - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera scraper engines
 
-Wave 3b of the Batocera integration[^features]: Batocera's extra scraper
+Wave 3b of the Batocera integration: Batocera's extra scraper
 back-ends and its ScreenScraper additions, re-implemented from their
 behavior (Batocera's code is not copied; the platform id tables are data).
 They plug into the request / search-handle layer of the
@@ -51,7 +48,7 @@ They plug into the request / search-handle layer of the
   result (see "Hooks").
 * `EngineHttpRequest<P>`: Batocera's `ScraperHttpRequest` on
   `HttpReq::with_options` (POST bodies, headers): `429` retried after
-  `Retry-After` (else 15 s), up to 4 times (upstream e0048caf[^upstream]:
+  `Retry-After` (else 15 s), up to 4 times (upstream e0048caf:
   Batocera retried once after a `Retry-After`); a manual search
   (`ScraperSearchParams::is_manual_scrape`, set by the SCRAPE screen's
   `ScraperSearchComponent::search`, for every engine since upstream
@@ -90,7 +87,7 @@ They plug into the request / search-handle layer of the
 | HfsDB (S13) | `HfsDBUser` / `HfsDBPass` (hidden without) | token POST (Basic auth), then one GET per HfsDB platform id (`games?search=...&system=...&limit=25`); arcade: `games?medias__description=<rom>&system_id=29794`, first result | image, thumbnail, marquee, title shot, video, manual, fan art, box back | 1 |
 | IGDB (S14) | `IGDBClientID` / `IGDBSecret` (Twitch application; listed without, the search then fails) | Twitch token POST, then one Apicalypse POST per IGDB platform id | screenshot (`image`), cover (`thumbnail`), artwork (`fanart`) | 1 |
 
-Decision: users enter their own accounts[^decisions]. Batocera builds an
+Decision: users enter their own accounts. Batocera builds an
 HfsDB developer login in; here the user's own HfsDB account is used the same
 way (Basic authentication and the login posted to `auth/token`).
 
@@ -197,8 +194,6 @@ ScreenScraper region and language rules, the preferred region, the
 metadata of a `<jeu>`, the user info and thread count, and the ROM hash
 query built off the polling thread.
 
-[^features]: Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^scrapers]: Scrapers porting notes
 [^data]: Batocera reference data (genres, hasher)
 [^bato-scraper]: Batocera Scraper.cpp
@@ -206,4 +201,3 @@ query built off the polling thread.
 [^bato-hfsdb]: Batocera HfsDBScraper.cpp
 [^bato-igdb]: Batocera IGDBScraper.cpp
 [^bato-ss]: Batocera ScreenScraper.cpp
-[^upstream]: Batocera upstream review, December 2026

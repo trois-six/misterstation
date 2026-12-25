@@ -10,7 +10,6 @@ sources:
   - { id: camera, resource: https://github.com/trois-six/sinden-ui/releases/tag/driver-v0.4.1, title: "sinden-driver 0.4.1 (the camera captured over usbfs, two cameras on one bus)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
-  - { id: decisions, resource: ../research/decisions.md, title: "Decisions (the Sinden light gun driver, 2026-11-26)" }
 ---
 
 # Sinden light gun driver
@@ -27,7 +26,7 @@ scripts.
 Not part of ES. The driver's source is not public; its binaries are
 published on `trois-six/sinden-ui`, public since 2026-11-26[^releasing]. Until
 2026-11-26 MiSTerStation linked it as a crate (feature `sinden`, a
-placeholder package and a path override); **the owner's decision of 2026-11-26**[^decisions] is to run
+placeholder package and a path override); **the owner's decision of 2026-11-26** is to run
 its program as a child process instead, so contributors need no private
 access and no build flag, and every build has the Sinden support (it
 costs nothing without a gun).
@@ -40,7 +39,7 @@ program carries it; MiSTerStation never names it.
 ## Joystick mode only
 
 MiSTerStation supports the Sinden's **joystick mode only** (the owner's
-decisions of 2026-11-26[^decisions]):
+decisions of 2026-11-26):
 
 * the driver is started with `--set Joystick=1`: the mode is forced for
   both players over the user's file, and the driver refuses a
@@ -636,7 +635,7 @@ with a Sinden plugged on the MiSTer, MiSTerStation running at 1080p
    inside it; `perf-stats` shows the frame rate (30 fps before this
    change with the border drawn over the whole UI) and the pixel loops;
    note both, and the idle CPU of the system view, in the
-   [native backend notes](backend-native.md).
+   [motion notes](software-renderer-motion.md).
 7. **Menu with a blurred background** (a theme with a `fadeShader`, or
    carbon's `menuShader`): the blurred frozen screen behind the menu is
    the shrunk UI at its place (not shrunk a second time), the border
@@ -659,4 +658,3 @@ with a Sinden plugged on the MiSTer, MiSTerStation running at 1080p
 [^camera]: sinden-driver 0.4.1 (the camera captured over usbfs, two cameras on one bus)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)
-[^decisions]: Decisions (the Sinden light gun driver, 2026-11-26)

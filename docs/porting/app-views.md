@@ -141,10 +141,8 @@ dispatch to the concrete view like ES[^es-basic][^es-detailed][^es-video][^es-gr
 
 ### Game list images loaded visible first
 
-Owner's decision of 2026-12-15 (the system view's mechanism of
-2026-12-14, "Assets loaded visible first" below, extended; see
-[the study](../research/startup-large-library.md), "Owner's decision of
-2026-12-15"). ES reads every image of a game list view when it builds
+The system view's mechanism ("Assets loaded visible first" below),
+extended; its costs are in [performance](../performance.md#starting). ES reads every image of a game list view when it builds
 the view: the theme's `background`, `logo` and image extras, the selected
 game's `md_image` / `md_thumbnail` / `md_marquee` (the hidden ones too),
 the grid's tiles of every row, those off the grid's area included. Here,
@@ -201,9 +199,7 @@ the type-dependent part of `renderCarousel`.
 
 ### Assets loaded visible first
 
-Owner's decision of 2026-12-14 (start-up study, see
-[the study](../research/startup-large-library.md), "Owner's decisions of
-2026-12-14"). ES builds every system's carousel logo and image extras
+ES builds every system's carousel logo and image extras
 when the view is populated, each read and an SVG logo parsed twice and
 rasterized, before the first frame: with carbon and twelve carousel
 entries, 265 ms of the 317-387 ms the view takes on the DE10-Nano. Here

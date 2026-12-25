@@ -101,10 +101,8 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   150 ms; a key Main does not act on at once (the OSD woken by it, a
   Scripts session that ends on the release) is held the 150 ms as before.
   Main gets the same press and release (F9 has no key repeat in
-  `menu_key_get`). Start-up study, lever 1: about 0.1 s less at every
-  start and every return from a core (see the
-  [start-up study](../research/startup-large-library.md), "Levers
-  applied").
+  `menu_key_get`). That is about 0.1 s less at every
+  start and every return from a core.
 * **Wait for `res_count`** before `fb_cmd1`. `fb_write_module_params` runs
   on Main's offload thread and could overwrite our mode after the fact.
   `fb_cmd1` itself is written synchronously by Main (`video_cmd`'s
@@ -825,7 +823,7 @@ to a file by a preloaded shim for the test) gives the evidence:
 core of the official distribution and of Update_All's databases with a
 game library, and the libraries Degauss knows. The diff, the systems
 added and corrected, what is left out and why, the platform names and
-the costs are in [MiSTer system libraries](../research/mister-system-libraries.md).
+the costs are in [the catalogue notes](mister-systems.md).
 
 * **MGL parameters.** Main matches `<file type index>` against the
   core's `CONF_STR` digit (none is 0); the last matching entry wins. An
@@ -857,7 +855,7 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
   Lisa, the IIGS and the N-Gage, the renamed Power Macintosh 7300 core.
   A Lisa or IIGS disk image is mounted in the drive its content asks for
   (`mister::disk_layout`, at the launch: one `stat` and one read of 84
-  bytes), see [Degauss 1.3.5 and 1.3.6](../research/mister-system-libraries.md#degauss-135-and-136).
+  bytes), see [the catalogue notes](mister-systems.md).
   Not tried on the board.
 * **Corrections** (bugs: a file loaded into the wrong slot): the PC-FX
   CD in `S0` (`S2` is the FX-BMP card), the Mac Plus floppies in `S2`
@@ -882,9 +880,7 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
 
 ## Catalogue updates without a release
 
-The owner's decision of 2026-12-18 (decision 5 of
-[MiSTer system libraries](../research/mister-system-libraries.md)):
-the catalogue is updated without a MiSTerStation release, on the user's
+The catalogue is updated without a MiSTerStation release, on the user's
 request only. Code: `mister::catalogue` (the format, the choice at
 load, `validate`), `system::update::systems_catalogue` (the check, the
 offline file, the integrity, the install and the rollbacks),

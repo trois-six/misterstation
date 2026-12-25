@@ -5,9 +5,7 @@ description: How Batocera's settings-menu framework (group headers, description 
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format specification" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
   - { id: b-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiSettings.cpp, title: "Batocera GuiSettings.cpp" }
   - { id: b-browser, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiFileBrowser.cpp, title: "Batocera GuiFileBrowser.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: "Batocera MenuComponent.cpp" }
@@ -23,11 +21,11 @@ sources:
 
 # Settings-menu framework and file browser: porting notes
 
-Wave 0 infrastructure from the Batocera inventory[^features]: the
+Wave 0 infrastructure from the Batocera inventory: the
 framework every new menu is built with (A4), its multi-line entries (P9),
 tabs and scrollbar (P10), and the gamepad file and folder picker (A9).
 Re-implemented from Batocera's behavior[^b-settings], with Batocera's
-behavior by default[^decisions]. ES's menus use none of it and keep their
+behavior by default. ES's menus use none of it and keep their
 exact grid, sizes, colors, input and rendering; the main menu screen
 comparison stays at its recorded baseline.
 
@@ -264,9 +262,7 @@ order, `setSave(false)`, custom and no buttons, tabs); the file browser
 A, X, B, START for files and folders, last folder, SELECT, buttons,
 help prompts).
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
-[^theme-format]: Batocera theme format specification
+[^theme-format]: Batocera theme format
 [^b-settings]: Batocera GuiSettings.cpp
 [^b-browser]: Batocera GuiFileBrowser.cpp
 [^b-menu]: Batocera MenuComponent.cpp

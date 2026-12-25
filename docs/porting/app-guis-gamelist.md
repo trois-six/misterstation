@@ -5,8 +5,6 @@ description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiG
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: sort-filter, resource: /porting/batocera-sort-filter.md, title: "Batocera sorting, filters, search and dynamic collections" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
@@ -28,7 +26,6 @@ sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: core-guis, resource: /porting/core-guis.md, title: Core GUIs porting notes }
   - { id: app-scrapers, resource: /porting/app-scrapers.md, title: Scrapers porting notes }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Gamelist and scraper GUIs: porting notes
@@ -190,11 +187,11 @@ and the `ext` modules call the ported `ViewController` and
 
 ## Batocera features (game menu, editor, list options, filters)
 
-Wave 2d of the Batocera inventory[^features]: G-1, G-2, G-4, G-7, the C5
+Wave 2d of the Batocera inventory: G-1, G-2, G-4, G-7, the C5
 editor, C7, the F8 entry, F11, N3, N4, plus the sort, filter, genre and
 options wiring left by the earlier waves. Re-implemented from Batocera's
 behavior[^b-gameoptions][^b-options][^b-filter][^b-mded], Batocera's
-behavior by default without a switch[^decisions]. The menus keep ES's
+behavior by default without a switch. The menus keep ES's
 look (the menu decision): ES's fonts, colors, sizes and centered
 placement, no title image, no side panel; Batocera's group headers are
 added with the menu framework and only show with a theme styling them
@@ -246,7 +243,7 @@ so a view may push it from its own input. Opening it is up to the views
   statistics kept, and the media the result has none of; the scraper's
   game id taken), the scrape date set, languages and region detected
   again, the filter index updated, the system's gamelist written at once
-  (upstream 48b823f4[^upstream]; it was journaled in the recovery file
+  (upstream 48b823f4; it was journaled in the recovery file
   before) and the views told.
 * FIND SIMILAR GAMES (F8): Batocera's relevance search
   (`FileFilterIndex::set_text_filter(name, true)`, `show_file_score`) over
@@ -453,8 +450,6 @@ the user's flags and media.
 test`, `cargo clippy --all-targets -- -D warnings`, the ARMv7 `cargo
 zigbuild` and `scripts/test-arm.sh` pass.
 
-[^features]: Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^menus]: Settings-menu framework and file browser
 [^b-gameoptions]: Batocera GuiGameOptions.cpp
 [^b-options]: Batocera GuiGamelistOptions.cpp
@@ -476,4 +471,3 @@ zigbuild` and `scripts/test-arm.sh` pass.
 [^es-main]: main.cpp
 [^core-guis]: Core GUIs porting notes
 [^app-scrapers]: Scrapers porting notes
-[^upstream]: Batocera upstream review, December 2026

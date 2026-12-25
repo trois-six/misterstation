@@ -12,9 +12,6 @@ sources:
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
   - { id: app-data, resource: /porting/app-data.md, title: App data model porting notes }
   - { id: es-filterindex, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileFilterIndex.cpp, title: FileFilterIndex.cpp }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (C1-C4, C6, C8, C9, C11)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: batocera-csm, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/CollectionSystemManager.cpp, title: Batocera CollectionSystemManager.cpp }
   - { id: batocera-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
   - { id: batocera-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: Batocera GuiCollectionSystemsOptions.cpp }
@@ -143,7 +140,7 @@ alpha rises linearly over `fadein`, stays at 255, then falls over
 
 ### Collection messages as Batocera's notifications
 
-Owner's decision[^decisions]: the collection edit messages use
+Owner's decision: the collection edit messages use
 Batocera's notifications (stacked toasts,
 `window::display_notification_message`) instead of ES's single info
 popup. Batocera shows no `GuiInfoPopup` at all: its add / remove message
@@ -173,7 +170,7 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `populateCustomCollection` (`CollectionSystemManager.cpp:1028-1030`[^es-csm]) | `getline` keeps the `\r` of CRLF files: no entry matches, and the next save rewrites the file from the empty collection, losing every entry (Batocera study, A6[^batocera]) | one trailing `\r` is removed per line (not a full trim: keys may begin or end with spaces) |
+| `populateCustomCollection` (`CollectionSystemManager.cpp:1028-1030`[^es-csm]) | `getline` keeps the `\r` of CRLF files: no entry matches, and the next save rewrites the file from the empty collection, losing every entry (Batocera study, A6) | one trailing `\r` is removed per line (not a full trim: keys may begin or end with spaces) |
 | `saveCustomCollection` (`CollectionSystemManager.cpp:101-131`[^es-csm]) | the file is truncated in place (a power cut loses the collection), write errors are ignored | `write_file_atomic`; a failed write is reported like a failed open (same log, `false`) |
 | `deleteCollectionFiles` (`CollectionSystemManager.cpp:326-338`[^es-csm]) | `needsSave` is set on the copy in `allCollections`: the deleted game stays in the custom collection file | set on the collection itself |
 | `populateRandomCollectionFromCollections` (`CollectionSystemManager.cpp:894-916`[^es-csm]) | populates copies: the collections stay "not populated", are not kept up to date, and are populated again when enabled (their games indexed twice, the duplicates leaked) | the map entries are populated |
@@ -187,9 +184,9 @@ Marked `// ES bug fixed:` in the code.
 
 ## Batocera's collections
 
-Batocera's features C1-C4, C6, C8, C9 and C11[^features], re-implemented
+Batocera's features C1-C4, C6, C8, C9 and C11, re-implemented
 from Batocera's behavior[^batocera-csm] (never copied), with Batocera's
-behavior by default and ES's files kept compatible[^decisions].
+behavior by default and ES's files kept compatible.
 
 ### Added automatic collections (C1, C2)
 
@@ -467,7 +464,7 @@ BACK button, B closes and saves) from `gui_collection_systems_options::batocera`
 | C10 `collections.info` | no file: nothing (seen in the theme listing) | one small read per theme scan |
 | Collection settings menu | nothing | see above |
 
-B10[^batocera]: a collection entry shares its source game's metadata
+B10: a collection entry shares its source game's metadata
 storage (copy on write, `MetaDataList`), its path (`Rc<str>`) and, as its
 key in the collection's root folder, a slice of that path, instead of
 copies. ES's semantics are kept exactly: `CollectionFileData`'s
@@ -607,9 +604,6 @@ stop. The ARM test suite runs the same tests under qemu-arm.
 [^es-settings]: Settings.cpp
 [^app-data]: App data model porting notes
 [^es-filterindex]: FileFilterIndex.cpp
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
-[^features]: Inventory of Batocera EmulationStation features (C1-C4, C6, C8, C9, C11)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^batocera-csm]: Batocera CollectionSystemManager.cpp
 [^batocera-filedata]: Batocera FileData.cpp
 [^batocera-options]: Batocera GuiCollectionSystemsOptions.cpp

@@ -19,14 +19,13 @@ sources:
   - { id: backend-native, resource: /porting/backend-native.md, title: Native backend porting notes }
   - { id: core-cec, resource: /porting/core-cec.md, title: CEC input porting notes }
   - { id: es-gui-input-config, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
   - { id: batocera-input-http, resource: /porting/batocera-input-http.md, title: "Batocera input helpers and HTTP porting notes" }
   - { id: batocera-inputmanager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: Batocera InputManager.cpp }
   - { id: batocera-inputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: Batocera InputConfig.cpp }
   - { id: mister-system-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
   - { id: batocera-launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game" }
   - { id: batocera-input, resource: /porting/batocera-input.md, title: "Batocera input: configuration lookup, automatic pads, players, light guns, controller menu" }
-  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: perf-baseline, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
 ---
 
 # Core input: porting notes
@@ -208,7 +207,7 @@ Marked `// ES bug fixed:` in the code.
 | ES | Symptom in ES | Fix |
 |---|---|---|
 | `writeDeviceConfig` (`InputManager.cpp:344-360`[^es-inputmanager]) | an `es_input.cfg` that does not parse (a stray `&`, a truncated tail) is still merged and saved: every `<inputConfig>` after the error is lost, without a word, when a pad is configured | the file is copied to `es_input.cfg.bak` first (logged); the save itself is as in ES. A failed save is logged too (ES is silent) |
-| `loadInputConfig` (`InputManager.cpp:313-317`[^es-inputmanager]) | SDL 2.26 stores a CRC16 of the device name in GUID bytes 2-3 and renamed many pads: an `es_input.cfg` written with an older SDL matches neither the GUID nor the name, so a configured pad shows as unconfigured (Batocera study, A8[^batocera]) | a third, last-resort lookup compares the GUIDs with hex characters 4-7 ignored on both sides (`guid_eq_ignoring_crc`) |
+| `loadInputConfig` (`InputManager.cpp:313-317`[^es-inputmanager]) | SDL 2.26 stores a CRC16 of the device name in GUID bytes 2-3 and renamed many pads: an `es_input.cfg` written with an older SDL matches neither the GUID nor the name, so a configured pad shows as unconfigured (Batocera study, A8) | a third, last-resort lookup compares the GUIDs with hex characters 4-7 ignored on both sides (`guid_eq_ignoring_crc`) |
 | `filterTrigger` (`GuiInputConfig.cpp:352-355`[^es-gui-input-config]) | the BigBen GUID (written without CRC) never matches with SDL 2.26 or later, the Anbernic one (with a CRC) only with them | the same CRC-less comparison |
 | `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |
 | unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored |
@@ -287,10 +286,10 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
   screen is closed, a message box gives the OSD button and the ignored
   inputs grouped by reason. Keyboards and CEC are not converted.
 
-## Performance (wave 6)
+## Performance
 
-Measured with the wave 6 harness ([performance baseline](../research/performance-baseline.md)[^perf-baseline],
-group H); the lookups give the same configurations in the same order.
+Measured with the profiling harness ([performance](../performance.md#how-it-is-measured)[^perf-baseline]);
+the lookups give the same configurations in the same order.
 
 * **`es_input.cfg` parsed once** (`input_manager::input_files`).
   Batocera's lookup (`loadInputConfig`: user file exactly, system file
@@ -392,11 +391,10 @@ group H); the lookups give the same configurations in the same order.
 [^backend-native]: Native backend porting notes
 [^core-cec]: CEC input porting notes
 [^es-gui-input-config]: GuiInputConfig.cpp
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^batocera-input-http]: Batocera input helpers and HTTP porting notes
 [^batocera-inputmanager]: Batocera InputManager.cpp
 [^batocera-inputconfig]: Batocera InputConfig.cpp
 [^mister-system-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
 [^batocera-launch]: Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game
 [^batocera-input]: Batocera input: configuration lookup, automatic pads, players, light guns, controller menu
-[^perf-baseline]: Performance baseline (wave 6, phase A)
+[^perf-baseline]: Performance: what a DE10-Nano can do

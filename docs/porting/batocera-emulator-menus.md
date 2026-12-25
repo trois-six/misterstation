@@ -5,8 +5,6 @@ description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVA
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E2, E5)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: b43-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (addFeatureItem videomodes, createVideoResolutionModeOptionList)" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
@@ -17,12 +15,12 @@ sources:
 
 # Batocera emulator and option menus
 
-Wave 2f of the Batocera features[^features]: E2 (the emulator and core
+Wave 2f of the Batocera features: E2 (the emulator and core
 of a system, and of a game, D9) and E5 (the menus generated from the
 options engine[^options]), re-implemented from Batocera's
 behavior[^b-menu], not copied. As decided for every Batocera menu, ES's
 menu look is kept: the menus are built with the `GuiSettings`
-framework[^menus][^decisions], and a theme without group styles hides the
+framework[^menus], and a theme without group styles hides the
 group headers.
 
 | Batocera | Rust |
@@ -185,7 +183,7 @@ filled the same way.
 
 * MiSTer mode shows neither RetroArch options (decision) nor command
   options (`%OPTION:<key>%`, which a MiSTer launch does not
-  use)[^decisions], nor AUTOCONFIGURE CONTROLLERS.
+  use), nor AUTOCONFIGURE CONTROLLERS.
 * A MiSTer system without `<emulators>` takes the options of the
   catalog's `mister` emulator (`<emulator name="mister"><systems><system
   name="nes">...`, the example of the options engine[^options]).
@@ -212,7 +210,7 @@ Batocera showed its built-in RetroArch options there.
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| Menus restyled | ES's look, group headers hidden without theme styles | menu look decision[^decisions] |
+| Menus restyled | ES's look, group headers hidden without theme styles | menu look decision |
 | Built-in RetroArch rows (ratio, smooth, rewind, shaders, decorations, latency reduction, colorization, ...) for every system without a catalog | shown for the catalog's legacy flags only (no catalog, no options) | gate-file decision E4[^options] |
 | `shaders`, `videofilters`, `decorations`, `runners` filled from Batocera's system scripts | the choices the catalog declares; a stored value stays offered (on a Batocera installation: the shader sets, video filters and decoration sets installed) | no such scripts; nothing is lost on save |
 | `videomodes` filled from `batocera-resolution` before the menu opens | on a Batocera installation, filled while the menu is open (L2); elsewhere the catalog's choices | the menu does not wait for the script |
@@ -263,8 +261,6 @@ catalog's choices elsewhere, AUTO and the stored mode before the modes
 come, then the modes, the selection kept or AUTO, a kept stored mode,
 a closed list, another screen's modes.
 
-[^features]: Inventory of Batocera EmulationStation features (E2, E5)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^options]: Batocera options engine
 [^menus]: Settings-menu framework and file browser
 [^launch]: Batocera file data and launch

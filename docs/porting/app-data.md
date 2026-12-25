@@ -22,9 +22,6 @@ sources:
   - { id: libstdcxx-algo, resource: https://github.com/gcc-mirror/gcc/blob/releases/gcc-12/libstdc%2B%2B-v3/include/bits/stl_algo.h, title: libstdc++ stl_algo.h (std::stable_sort) }
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
-  - { id: batocera-features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features for MiSTerStation" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bat-metadata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/MetaData.cpp, title: Batocera MetaData.cpp }
   - { id: bat-gamelist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/Gamelist.cpp, title: Batocera Gamelist.cpp }
   - { id: bat-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
@@ -217,8 +214,7 @@ workers load. The pool's size is Batocera's (`ThreadPool("loadConfig")`,
 two workers per core: four on the DE10-Nano): owner's decision of
 2026-12-14, which replaces the one of 2026-11-29 (no second loader: it
 raises the heap peak when two large gamelists are parsed at once).
-Measured on the board (start-up study, lever 2 and "Owner's decisions of
-2026-12-14", see the [study](../research/startup-large-library.md)): with
+Measured on the board (see [performance](../performance.md#starting)): with
 12,600 scraped games over ten systems, four workers make the system view
 usable 0.25-0.5 s sooner, the heap peak 0.2-0.3 MB higher.
 
@@ -347,8 +343,8 @@ Each case is counted under this deviation.
 With `SaveGamelistsMode` "on exit" (ES's default), ES writes the
 gamelists only when it quits, so a crash or a power cut loses the play
 counts, favorites and edits of the session. Batocera journals each
-change[^bat-gamelist] (feature D13[^batocera-features]); this is its
-behavior, on by default with no setting[^decisions].
+change[^bat-gamelist] (feature D13); this is its
+behavior, on by default with no setting.
 
 | Batocera | Rust |
 |---|---|
@@ -390,9 +386,9 @@ Deviations from Batocera:
 
 A file whose name starts with a dot is hidden: the scan skips it unless
 `ShowHiddenFiles` is on. ES still loads it when a gamelist lists it, as a
-normal game. Batocera loads it with `hidden` set[^bat-gamelist] (D15[^batocera-features]),
+normal game. Batocera loads it with `hidden` set[^bat-gamelist] (D15),
 so it is filtered like any hidden game; this is the behavior here,
-with no setting[^decisions]. Not with `ParseGamelistOnly` (the gamelist
+with no setting. Not with `ParseGamelistOnly` (the gamelist
 is taken as is), and not for a dot-file found only by the scan. The flag
 is set in memory without marking the file changed: the gamelist is
 written only when the entry changes for another reason (it then holds
@@ -401,7 +397,7 @@ first byte per entry.
 
 ### Gamelist tools (Batocera)
 
-Explicit actions (features D16-D19, D21[^batocera-features]); nothing is
+Explicit actions (features D16-D19, D21); nothing is
 read, allocated or run until one is called. Their file checks are fresh
 `stat`s, not the `exists` cache, since they are about files that changed
 on disk; a gamelist they rewrite is kept as `gamelist.xml.old` and
@@ -513,7 +509,7 @@ for a borrowed value. ES at this commit has no `isDefault` / `getTime`.
 ## Extended metadata (Batocera)
 
 Batocera's metadata[^bat-metadata] is added with Batocera's behavior by
-default[^decisions] (features D1-D5[^batocera-features]), keeping
+default (features D1-D5), keeping
 `gamelist.xml` compatible with ES both ways.
 
 | Batocera | Rust |
@@ -650,7 +646,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (merged when the file has several entries, see "Duplicate entries"); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
+| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (merged when the file has several entries, see "Duplicate entries"); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4) |
 | `updateGamelist` (`Gamelist.cpp:293-320`[^es-gamelist]) | only the entries of the changed file's tag are removed: a game listed as a `<folder>` (or a folder as a `<game>`) keeps that entry next to the new one, and since the folders load after the games, it replaces the game's metadata at the next start: every change (play count, favorite, edit) is lost | the file's entries of both tags are removed (merged into the one written, see "Duplicate entries"), as Batocera removes the file's entry whatever its tag; ES's "no `<path>` child" error is still logged for the entries of the pass's tag only |
 | `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename; a failed write or sync of the data, a full disk say, leaves the file untouched and is reported: only a folder or file system refusing the temporary file, its permissions or the rename falls back to writing in place); each write of a path first joins the pending write of that path |
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
@@ -740,9 +736,7 @@ stamp fails the test that makes it; `displayed_list_is_kept_until_something_chan
 checks the main changes. Cost: one `Cell` increment per mutable borrow,
 one stamp (24 bytes) per folder, the list itself was already kept.
 
-Wave 6 (hot spots #5, #9 and #13 of the
-[performance baseline](../research/performance-baseline.md)) measured
-start-up with 30 systems and 8,050 games (`large-startup`): 1.07 M
+Measured: start-up with 30 systems and 8,050 games (`large-startup`): 1.07 M
 allocations before the first frame, about 150 per game. What the data
 model changed, same behavior:
 
@@ -1016,9 +1010,6 @@ ES's without the games hidden here.
 [^libstdcxx-algo]: libstdc++ stl_algo.h
 [^mister]: MiSTerStation on MiSTer FPGA
 [^core-utils]: Core utilities porting notes
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
-[^batocera-features]: Inventory of Batocera EmulationStation features for MiSTerStation
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bat-metadata]: Batocera MetaData.cpp
 [^bat-gamelist]: Batocera Gamelist.cpp
 [^bat-filedata]: Batocera FileData.cpp

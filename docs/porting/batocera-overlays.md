@@ -5,8 +5,6 @@ description: How MiSTerStation adds Batocera's on-screen clock, controller activ
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
   - { id: bato43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (init, update, render, onThemeChanged)" }
   - { id: bato43-mk, resource: https://github.com/batocera-linux/batocera.linux/blob/batocera-43.1/package/batocera/emulationstation/batocera-emulationstation/batocera-emulationstation.mk, title: "batocera-emulationstation.mk of Batocera 43.1 (ES 2c29a330e)" }
@@ -19,15 +17,12 @@ sources:
   - { id: bato-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp" }
   - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: "Window.cpp" }
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: "GuiMsgBox.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera window overlays, frame-rate box, frame limit and message box icons
 
-Items P1-P5, P7, M11 and M12 of the
-[Batocera inventory](../research/batocera/features.md)[^features],
-re-implemented from Batocera's behavior, with Batocera's behavior and
-defaults[^bato-settings] and no switch back to ES's[^decisions].
+Batocera's window overlays and message box icons, re-implemented from Batocera's behavior, with Batocera's behavior and
+defaults[^bato-settings] and no switch back to ES's.
 
 ## Module mapping
 
@@ -193,7 +188,7 @@ screens.
 * A menu-styled box at `(0.02 w, 0.04 h)`: a vertical bar (the text color
   at half opacity) filled to the volume (the small text color), a speaker
   icon (Font Awesome `volume-up`, `volume-off` when muted, 1.3 times the
-  text size; upstream 7f5010e5[^upstream], the box taller by its height)
+  text size; upstream 7f5010e5, the box taller by its height)
   and the percentage or `X` when muted below it. Shown 2.65 s, then fading and
   shrinking over 250 ms; the power saver is held (`hold`) only while it
   shows.
@@ -219,7 +214,7 @@ screens.
 
 ## Brightness box (upstream 7f5010e5)
 
-* Batocera's `BrightnessInfoComponent`[^upstream] (with the volume box,
+* Batocera's `BrightnessInfoComponent` (with the volume box,
   its `LevelInfoComponent`; here `volume_info_component::LevelInfoComponent`
   with `LevelKind::Brightness`): a menu-styled box across the top center
   (`0.24 w` wide, `0.42 w` on a small screen, at `0.04 h`), a sun icon
@@ -422,8 +417,6 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
   layout, the full-screen box, B pressing the last button; the ES layout
   without an icon.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato43-window]: Batocera 43.1 Window.cpp (init, update, render, onThemeChanged)
 [^bato43-mk]: batocera-emulationstation.mk of Batocera 43.1 (ES 2c29a330e)
 [^bato-window]: Batocera Window.cpp
@@ -436,4 +429,3 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 [^bato-settings]: Batocera Settings.cpp
 [^es-window]: Window.cpp
 [^es-msgbox]: GuiMsgBox.cpp
-[^upstream]: Batocera upstream review, December 2026

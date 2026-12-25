@@ -5,8 +5,6 @@ description: How MiSTerStation translates its UI through gettext catalogs keyed 
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-locale, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/LocaleES.cpp, title: "Batocera LocaleES.cpp" }
   - { id: bato-locale-dir, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/locale/lang, title: "Batocera's gettext catalogs" }
   - { id: bato-43-locale-dir, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/locale/lang, title: "Batocera 43.1's gettext catalogs" }
@@ -25,13 +23,12 @@ sources:
 
 # Batocera UI translation, right-to-left layout and language switching
 
-Features T2 (translation), T3 (right-to-left layout) and the catalog side
-of T5 (LANGUAGE picker) of the
-[Batocera inventory](../research/batocera/features.md)[^features]; T4's
-bundled fallback fonts, which translated menus need on MiSTer Linux, are
+The translation, the right-to-left layout and the catalogs behind the
+LANGUAGE picker. The bundled fallback fonts, which translated menus need on
+MiSTer Linux, are
 in the [core resources notes](core-resources.md)[^resources].
 The owner's decision: **catalogs are keyed on ES's English strings**, so
-English output stays exactly ES's text[^decisions].
+English output stays exactly ES's text.
 
 ## Module mapping
 
@@ -238,9 +235,7 @@ For each message, each checkout's catalog is looked in:
 **Which checkout wins**: the one whose msgid is the closest to the
 message (the same text, then the same ignoring case, then the map, then
 the stem), and Batocera 43.1's when both are as close
-(`PREFERRED_CHECKOUT` in `scripts/gen-locale.py`; the owner's decision of
-2026-11-11, see [decisions](../research/decisions.md) "Batocera 43.1's
-wording"): the UI reads as the cabinet's Batocera 43.1 does, in every
+(`PREFERRED_CHECKOUT` in `scripts/gen-locale.py`): the UI reads as the cabinet's Batocera 43.1 does, in every
 language. 703116c6a's translation is kept where 43.1 has none or only a
 farther msgid (a reworded one); the input configuration's button names
 are 43.1's too. The game list's help prompts use Batocera's msgids (SAVE
@@ -294,7 +289,7 @@ Batocera's translators (both checkouts') in its header and
 ## MiSTerStation's name
 
 The owner's decision (2026-11-08): the UI names MiSTerStation where ES
-and Batocera name EmulationStation, in every language[^decisions]. The
+and Batocera name EmulationStation, in every language. The
 messages are MiSTerStation's (`QUIT MISTERSTATION`, `RESTART
 MISTERSTATION`, `HIDE MISTERSTATION WHEN RUNNING A GAME`, `SWITCH CONFIRM
 & CANCEL BUTTONS IN MISTERSTATION`, `CONTROL MISTERSTATION WITH FIRST
@@ -475,7 +470,7 @@ the UI catalog wins on the same key[^bato-locale].
   translation of the same text in another context), then the UI catalog's
   translations in other contexts.
 * **Not bundled**: batocera.linux is LGPL-3.0 (its `COPYING`), like the
-  `es_systems.yml` data the project chose not to reuse[^decisions], and
+  `es_systems.yml` data the project chose not to reuse, and
   `es_features.cfg`, which these catalogs translate, is not shipped
   either: a user who installs Batocera's `es_features.cfg` can install
   its catalogs the same way (`~/.emulationstation/resources/locale/fr/es-features.po`).
@@ -618,7 +613,7 @@ None in this area.
   ES's text, written into the folder's metadata), the splash screen's
   `Loading system config...` and `Preloading UI`, the file tags' names
   (`SLOW`, `NOT WORKING`...), and the screen reader's switch states;
-  listed in [follow-ups](follow-ups.md).
+  a [known limit](follow-ups.md).
 * The system backends' error texts (`{}` values of the MiSTer screens'
   messages: process failures, `wpa_supplicant` replies, file errors) stay
   in English, as the system's own messages do.
@@ -680,8 +675,6 @@ None in this area.
   label fitting its row; menu titles longer than the menu are cut with
   "..." as ES cuts long titles (German and Japanese UI SETTINGS).
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-locale]: Batocera LocaleES.cpp
 [^bato-locale-dir]: Batocera's gettext catalogs
 [^bato-43-locale-dir]: Batocera 43.1's gettext catalogs

@@ -5,8 +5,6 @@ description: "How Batocera's system view navigation, quick search, transitions, 
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: b-vc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp, title: "Batocera ViewController.cpp" }
   - { id: b-sv, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
   - { id: b-sv-master, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp and SystemViewControlWrapper.h (master, 2026-12-22)" }
@@ -26,17 +24,16 @@ sources:
   - { id: resources, resource: /porting/core-resources.md, title: "Core resources porting notes" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
   - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera system view, view controller and game list views
 
-Wave 2b of the Batocera inventory[^features]: the system view's
+Wave 2b of the Batocera inventory: the system view's
 navigation and quick search, the view controller's transitions, start,
 gamelist views, launch and reloads; then the game carousel view (V1) and
 the game name decorations (V4). Re-implemented from Batocera's
 behavior[^b-vc][^b-sv], Batocera's behavior by default with no switch to
-ES's[^decisions], on top of the ES port[^es-vc][^es-sv]. A RetroPie theme
+ES's, on top of the ES port[^es-vc][^es-sv]. A RetroPie theme
 keeps ES's rendering of the system view and of each transition style.
 
 ## Files
@@ -275,7 +272,7 @@ unless the theme sets `favoriteIconVisible` (then a heart
 image)[^es-textlist], where Batocera writes a star before the name;
 folders get an icon; names get two trailing spaces (which move centered
 and right-aligned names); arcade gun, wheel, trackball and spinner games
-get icons. The owner decided[^decisions] that with a RetroPie theme only
+get icons. The owner decided that with a RetroPie theme only
 the decorations Batocera leaves off by default[^b-settings] apply, once
 the user turns them on, so nothing changes by default and the RetroPie
 game list renders as in ES (screen comparisons and strict reference tests
@@ -395,7 +392,7 @@ DE10-Nano.
 * ES's passkey listening is kept in the controller (Batocera only listens
   in its unlock popup): with ES's `DisableKidStartMenu` the Kid mode has
   no menu to unlock from.
-* Alt+Return (upstream 9f961039[^upstream]): with the left Alt key held
+* Alt+Return (upstream 9f961039): with the left Alt key held
   (`alt_pressed`, set and cleared by its keyboard events), Return toggles
   the SDL window between windowed and full screen (a window becomes a
   borderless window as large as the desktop, SDL's
@@ -556,8 +553,6 @@ TAGS ICONS's default value per theme dialect), `text_list_component.rs` (flags b
 text), `game_binding.rs` (`fullName`, the `grid` namespace),
 `view_controller.rs` (the `gamecarousel` choice).
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^b-vc]: Batocera ViewController.cpp
 [^b-sv]: Batocera SystemView.cpp
 [^b-sv-master]: Batocera SystemView.cpp and SystemViewControlWrapper.h (master)
@@ -574,4 +569,3 @@ text), `game_binding.rs` (`fullName`, the `grid` namespace),
 [^resources]: Core resources porting notes
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^launch]: Batocera file data and launch
-[^upstream]: Batocera upstream review, December 2026

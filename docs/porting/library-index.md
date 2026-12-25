@@ -5,7 +5,7 @@ description: "How MiSTerStation keeps a per-system cache of what a system's fold
 tags: [porting, library-index, cache, startup, gamelist, systemdata, mister, de10-nano]
 status: draft
 sources:
-  - { id: study, resource: ../research/startup-large-library.md, title: "Start-up time and memory with a large library on the DE10-Nano (lever 8 and the owner's decision)" }
+  - { id: study, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: app-data, resource: app-data.md, title: "App data model: porting notes (Threaded loading, Gamelist recovery)" }
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (populateFolder, loadSystem)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist)" }
@@ -225,9 +225,8 @@ that cannot be recorded).
 
 ## Costs
 
-Measured on the DE10-Nano with the start-up study's setup (menu core,
-carbon, 1920x1080, scratch homes on the SD card's exFAT; the
-[study](../research/startup-large-library.md), "The library index"),
+Measured on the DE10-Nano (menu core, carbon, 1920x1080, the library on the
+SD card's exFAT; see [performance](../performance.md#starting)),
 12,600 scraped games over ten systems:
 
 | | scan | index |
@@ -258,7 +257,7 @@ carbon, 1920x1080, scratch homes on the SD card's exFAT; the
 Not measured: the ARMv7 instruction counts of the hooks (one
 thread-local load per setting read or `stat`, none per frame).
 
-[^study]: Start-up time and memory with a large library on the DE10-Nano (lever 8 and the owner's decision)
+[^study]: Performance: what a DE10-Nano can do
 [^degauss]: Degauss README (a persistent index of about 300 bytes a game)
 [^es-system]: ES SystemData.cpp (populateFolder, loadSystem)
 [^es-gamelist]: ES Gamelist.cpp (parseGamelist)

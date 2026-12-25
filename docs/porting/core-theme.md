@@ -11,7 +11,7 @@ sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp, title: SystemData.cpp }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
 ---
 
 # ThemeData: porting notes
@@ -190,8 +190,7 @@ Not done, needs other files: textures of `carbon.xml` are still loaded
 once per system (`.../<system>/../art/...` is a different texture key per
 system, `core/resources/texture_resource.rs`; fonts are shared through
 their canonical path), and `Font::get` canonicalizes its path on each call
-(`lstat` per component, `core/resources/font.rs`). Both are listed in the
-[follow-ups](follow-ups.md).
+(`lstat` per component, `core/resources/font.rs`).
 
 ### Shared element data
 
@@ -354,4 +353,4 @@ shared between threads and dropped with its last scope
 [^es-resource-manager]: ResourceManager.cpp
 [^es-system-data]: SystemData.cpp
 [^pugixml]: pugixml.cpp (v1.15, ES's submodule)
-[^theme-format]: Batocera theme format extensions: specification against RetroPie ES
+[^theme-format]: Batocera theme format

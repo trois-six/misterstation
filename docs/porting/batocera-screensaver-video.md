@@ -5,9 +5,7 @@ description: "How MiSTerStation adds Batocera's screensaver options (clock, marq
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format specification" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
   - { id: rendering, resource: /porting/batocera-theme-rendering.md, title: "Rendering of Batocera theme extensions" }
   - { id: core-video, resource: /porting/core-video.md, title: "Video porting notes" }
   - { id: b-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemScreenSaver.cpp, title: "Batocera SystemScreenSaver.cpp" }
@@ -24,9 +22,9 @@ sources:
 
 # Batocera screensaver and video
 
-Wave 3g of the Batocera features[^features]: SV2-SV8, VI1-VI3, VI5,
+Wave 3g of the Batocera features: SV2-SV8, VI1-VI3, VI5,
 VI6, re-implemented from Batocera's behavior[^b-screensaver][^b-vlc],
-Batocera's behavior by default[^decisions]. ES's screensaver (its
+Batocera's behavior by default. ES's screensaver (its
 controls, previous/next, favorites, background audio, background
 indexing, editing collection) is kept: Batocera's additions sit on top
 of it.
@@ -127,7 +125,7 @@ MiSTer, a Pi, a stored `suspend` copied from another machine) it is
 
 ## Menus (SV7)
 
-ES's pages are kept[^decisions]; Batocera's rows[^b-ss-options] are added
+ES's pages are kept; Batocera's rows[^b-ss-options] are added
 after ES's:
 
 | Menu | Added rows |
@@ -281,8 +279,6 @@ already; VIDEO OPTIONS' FPS LIMIT is the overlays' row).
   run, nothing drawn, `black` without `pm-suspend`),
   `window_impl::a_suspend_ends_the_screensaver_and_restarts_the_idle_time`.
 
-[^features]: Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^rendering]: Rendering of Batocera theme extensions
 [^b-screensaver]: Batocera SystemScreenSaver.cpp
 [^b-ss-options]: Batocera GuiGeneralScreensaverOptions.cpp

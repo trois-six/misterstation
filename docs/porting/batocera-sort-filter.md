@@ -5,8 +5,6 @@ description: "How Batocera's sorts, per-system sort, Unicode case-insensitive co
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: b-sorts, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileSorts.cpp, title: "Batocera FileSorts.cpp" }
   - { id: b-filter, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileFilterIndex.cpp, title: "Batocera FileFilterIndex.cpp" }
   - { id: b-string, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/StringUtil.cpp, title: "Batocera StringUtil.cpp" }
@@ -20,13 +18,13 @@ sources:
 
 # Batocera sorting, filters, search and dynamic collections
 
-Wave 1e of the Batocera inventory[^features]: new sorts (F1), the sort
+Wave 1e of the Batocera inventory: new sorts (F1), the sort
 remembered per system (F2), the Unicode case-insensitive compare (F3), the
 text filter (F6), the relevance search of FIND SIMILAR GAMES (F8), the new
 filter dimensions (F9) and the evaluation of dynamic collections (C5; its
 editor comes with the wave-2 menus). Re-implemented from Batocera's
 behavior[^b-sorts][^b-filter][^b-string], Batocera's behavior by
-default[^decisions].
+default.
 
 ## Files
 
@@ -117,7 +115,7 @@ what the sort keys rely on.
 ES's dimensions (players, publisher / developer, rating, favorites,
 hidden, kid game) keep ES's keys, counts and menu
 (`get_filter_data_decls()`), indexed at load as in ES; the features
-decision keeps them, hidden included[^features]. The genre dimension
+decision keeps them, hidden included. The genre dimension
 uses Batocera's normalized genres (see "Genres" below). Players also match
 Batocera's ranges: a game for `1-4` players shows under 1, 2, 3 and 4, a
 single number `n` counts as `1-n`, `n+` as `n` or more (after ES's exact
@@ -141,7 +139,7 @@ menu or editor needs their keys, then `add_to_index` /
 keys (TRUE/FALSE, media names) are accepted by `set_filter` before that.
 
 **Genres.** Owner's decision: Batocera's normalized genres by default,
-gamelists unchanged[^decisions]. Batocera computes each game's genre ids
+gamelists unchanged. Batocera computes each game's genre ids
 (`MetaDataId::GenreIds`, never saved) from its free-text genre while the
 gamelists load, and its genre filter works on those ids[^b-filter]:
 
@@ -315,8 +313,6 @@ stored ids first, gamelists unchanged, localized summary, `.xcc` genres
 by name). `genres` tests the ids derived from the genre text, and
 `gui_gamelist_filter` the genre rows (labels, order, indentation).
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^b-sorts]: Batocera FileSorts.cpp
 [^b-filter]: Batocera FileFilterIndex.cpp
 [^b-string]: Batocera StringUtil.cpp

@@ -5,25 +5,22 @@ description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E4, E6)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-notes, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup (system_conf)" }
   - { id: b-features, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/CustomFeatures.cpp, title: "Batocera CustomFeatures.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (addFeatureItem, addFeatures)" }
   - { id: b-system, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp (loadFeatures, getCustomFeatures, isFeatureSupported)" }
   - { id: main-mgl, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/support/arcade/mra_loader.cpp, title: "Main_MiSTer mra_loader.cpp (scan_mgl, mgl_apply_options, get_rbf)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera options engine
 
-Wave 1g of the Batocera features[^features]: E4 (the `es_features.cfg`
+Wave 1g of the Batocera features: E4 (the `es_features.cfg`
 catalog) and E6 (delivering the values to the game), re-implemented from
 Batocera's behavior[^b-features], not copied. Batocera only stores the
 values and leaves them to its external `configgen`; the project owner
 decided that MiSTerStation delivers them itself: new `<command>`
 placeholders, a RetroArch `--appendconfig` file written by MiSTerStation,
-and on MiSTer the MGL file, never `MiSTer.ini`[^decisions].
+and on MiSTer the MGL file, never `MiSTer.ini`.
 
 | Item | Rust |
 |---|---|
@@ -44,7 +41,7 @@ and on MiSTer the MGL file, never `MiSTer.ini`[^decisions].
   those with the same `value` attribute (an element without one is
   skipped), their `<emulator>`s are appended after the main file's.
 * No file: no catalog. Batocera then shows built-in RetroArch options
-  everywhere; MiSTerStation shows none (gate-file)[^features].
+  everywhere; MiSTerStation shows none (gate-file).
 * Errors are logged as Batocera does (`Could not parse es_features.cfg
   file!`, `es_features.cfg is missing the <features> tag!`, the same for
   each overlay) and the file is ignored.
@@ -110,7 +107,7 @@ and on MiSTer the MGL file, never `MiSTer.ini`[^decisions].
   listed, space separated, in that configuration key).
 * `Feature::is_offered(mister_mode)`: `retroarch.` keys are not offered in
   MiSTer mode, `mister.` keys only there (decision: no RetroArch options
-  on MiSTer)[^decisions].
+  on MiSTer).
 
 ## Helpers for the menus (E5)
 
@@ -134,7 +131,7 @@ for the menu agent:
   one, when set and different).
 * `Feature::display_value(stored)`: the choice label, `ON` / `OFF` for
   switches (English, to translate), upper case.
-* `requires="battery"` (upstream 4048e8dd[^upstream]): the feature is
+* `requires="battery"` (upstream 4048e8dd): the feature is
   offered only on a device with a battery (`system_status::battery()`,
   the cached `/sys/class/power_supply` reading) and keeps all its choices.
 
@@ -212,7 +209,7 @@ single-key lookup.
 
 ## MiSTer
 
-* No RetroArch options in MiSTer mode (decision)[^decisions]: the menus
+* No RetroArch options in MiSTer mode (decision): the menus
   hide `retroarch.` features (`Feature::is_offered`).
 * Core choice: `Mgl::set_core(core)` replaces `<rbf>`: a core with `/` is
   a full reference (`_Console/NES_YC`), otherwise a name in the folder of
@@ -256,7 +253,7 @@ Example (OSD labels are the core's own; check them in the core's menu):
 # Examples
 
 * `resources/examples/retroarch/es_features.cfg`: the RetroArch options of
-  Batocera's menus as configuration (decision)[^decisions]: aspect ratio,
+  Batocera's menus as configuration (decision): aspect ratio,
   smoothing, integer scaling, shaders, vsync, threaded video, frame rate,
   overlay, run-ahead, frame delay, rewind, auto save / load, AI
   translation, RetroAchievements account; global defaults and the
@@ -303,11 +300,8 @@ options (`FileData::mister_choice`, then `mister::launcher` with
 the catalog (`gui_system_options.rs`); `SystemData::load_config` calls
 `custom_features::invalidate()` where Batocera reloads `es_features.cfg`.
 
-[^features]: Inventory of Batocera EmulationStation features (E4, E6)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-notes]: Batocera settings and startup (system_conf)
 [^b-features]: Batocera CustomFeatures.cpp
 [^b-menu]: Batocera GuiMenu.cpp (addFeatureItem, addFeatures)
 [^b-system]: Batocera SystemData.cpp (loadFeatures, getCustomFeatures, isFeatureSupported)
 [^main-mgl]: Main_MiSTer mra_loader.cpp (scan_mgl, mgl_apply_options, get_rbf)
-[^upstream]: Batocera upstream review, December 2026

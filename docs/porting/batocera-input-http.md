@@ -5,8 +5,6 @@ description: "How MiSTerStation re-implements Batocera's long-press helper (A10)
 tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bat-msi, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/MultiStateInput.cpp, title: "Batocera MultiStateInput.cpp" }
   - { id: bat-osk, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiTextEditPopupKeyboard.cpp, title: "Batocera GuiTextEditPopupKeyboard.cpp" }
   - { id: bat-button, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ButtonComponent.cpp, title: "Batocera ButtonComponent.cpp" }
@@ -24,10 +22,10 @@ sources:
 
 # Batocera input helpers and HTTP: porting notes
 
-Wave 0 infrastructure for the Batocera features[^features]: items A10,
+Wave 0 infrastructure for the Batocera features: items A10,
 P6, A11 and A12. Each is re-implemented from Batocera's behavior (no code
 copied), with Batocera's behavior by default and no switch back to ES's,
-as decided[^decisions]; everything is free until used.
+as decided; everything is free until used.
 
 ## Files
 
@@ -181,7 +179,7 @@ only the tables differ (static data in `layouts.rs`).
 
 ### Password entry
 
-The owner's decision[^decisions] (neither ES nor Batocera has one:
+The owner's decision (neither ES nor Batocera has one:
 Batocera's password rows show `*********`[^bat-settings] and its editors
 show the password in clear):
 
@@ -292,7 +290,7 @@ animation over it, then shows it. `set_on_image_loaded` is called once the
 image is shown (deferred to after the frame, since the parent is being
 rendered).
 
-* Lean redesign[^features]: `WebImageComponent::new()` keeps the download
+* Lean redesign: `WebImageComponent::new()` keeps the download
   in memory (decoded with `set_image_data`). Batocera keeps every image in
   `~/.emulationstation/tmp/<host>/<path>[-<CRC32 of the query>]` for ever
   by default; here that cache is used only with
@@ -364,8 +362,6 @@ every layer, every label's glyph in the bundled font (Latin) or the CJK
 fallback font (when installed); the national keys at their places; the
 Japanese mark key's cycles and kana typing.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bat-msi]: Batocera MultiStateInput.cpp
 [^bat-osk]: Batocera GuiTextEditPopupKeyboard.cpp
 [^bat-button]: Batocera ButtonComponent.cpp

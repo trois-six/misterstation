@@ -5,7 +5,6 @@ description: "How MiSTerStation detects a Batocera installation and then takes B
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
 sources:
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
   - { id: theme-rendering, resource: /porting/batocera-theme-rendering.md, title: "Batocera theme dialect: rendering in the core components" }
   - { id: b-paths, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Paths.cpp, title: "Batocera Paths.cpp" }
@@ -56,7 +55,6 @@ sources:
   - { id: b43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (processStorageRequest)" }
   - { id: b43-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/services/HttpServerThread.cpp, title: "Batocera 43.1 HttpServerThread.cpp (POST /storage/event)" }
   - { id: b-storage-manager, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -64,7 +62,7 @@ sources:
 MiSTerStation replaces Batocera's EmulationStation on a Batocera
 installation (first tested on a Batocera 43.1 Raspberry Pi 4 cabinet,
 sway / Wayland, GLES). There it takes Batocera's conventions, and nothing
-changes elsewhere (RetroPie / ES files, MiSTer)[^decisions].
+changes elsewhere (RetroPie / ES files, MiSTer).
 
 # Detection (`core::installation`)
 
@@ -466,7 +464,7 @@ only.
   each with its preview (a `default*` set's `systems/<system>.png`, else
   its `default.png`), for the system on screen (none without one): the
   carousel's system on the system view, the game list's elsewhere
-  (`getSelectedSystem`, upstream d82d8b98[^upstream]; the state's system
+  (`getSelectedSystem`, upstream d82d8b98; the state's system
   was the one last entered).
 * Batocera 43.1's catalog declares `shaderset` (GAME RENDERING &
   SHADERS) and `bezel` (DECORATIONS): its options then list these sets
@@ -602,7 +600,7 @@ only.
   difference: the eject runs on the background worker (Batocera's on the
   UI thread, freezing the screen while the disk syncs).
 * BATTERY CHARGING (SYSTEM SETTINGS > HARDWARE, after BRIGHTNESS;
-  upstream c3743ce9[^upstream]): AUTO, then FAST, STANDARD and LONG LIFE
+  upstream c3743ce9): AUTO, then FAST, STANDARD and LONG LIFE
   as `batocera-battery-charge list` offers them (other names left out),
   with its description; saved in `system.battery.chargemode` (AUTO:
   empty) and applied by `batocera-battery-charge set <mode>` when
@@ -1051,7 +1049,7 @@ Bluetooth and Wi-Fi screens).
     name, saves (`keyboardToPads --set`, pad by pad: the pads after the
     first unnamed or empty one removed with `--device-keep`) and asks to
     plug the encoder again.
-  * TRACKBALLS AND SPINNERS (upstream aa9c7d8b[^upstream]): DECLARE A NEW
+  * TRACKBALLS AND SPINNERS (upstream aa9c7d8b): DECLARE A NEW
     TRACKBALL and DECLARE A NEW SPINNER (8 s to move the device behind
     the busy popup, `batocera-trackballs-spinners --detect-trackball` /
     `--detect-spinner --save-detection`, then the list read again), then
@@ -1155,7 +1153,6 @@ On the cabinet, without formatting anything:
   `/boot/batocera-boot.conf`) and FORMAT & MERGE only with a scratch USB
   stick the owner provides, the boot configuration restored afterwards.
 
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-startup]: Batocera settings and startup
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^b-paths]: Batocera Paths.cpp
@@ -1195,5 +1192,4 @@ On the cabinet, without formatting anything:
 [^b43-window]: Batocera 43.1 Window.cpp (processStorageRequest)
 [^b43-http]: Batocera 43.1 HttpServerThread.cpp (POST /storage/event)
 [^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)
-[^upstream]: Batocera upstream review, December 2026
 [^b-master-controllers]: Batocera GuiControllersSettings.cpp (master, 2026-12-22)

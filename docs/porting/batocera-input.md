@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: core-input, resource: /porting/core-input.md, title: "Core input (InputConfig, InputManager, CECInput)" }
   - { id: mister-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
   - { id: menus, resource: /porting/app-guis-menu.md, title: "Main menu porting notes" }
@@ -27,13 +25,12 @@ sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: es-im, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: "EmulationStation InputManager.cpp" }
   - { id: udev-db, resource: "https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-device/device-private.c", title: "systemd sd-device (udev database files under /run/udev/data)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera input
 
-Batocera's input features[^features], re-implemented from their behavior
-with Batocera's behavior by default[^decisions]. The base port and the
+Batocera's input features, re-implemented from their behavior
+with Batocera's behavior by default. The base port and the
 earlier additions (confirm / cancel helpers, players' controllers,
 Main_MiSTer mappings) are in [the core input notes](core-input.md)[^core-input].
 
@@ -138,7 +135,7 @@ per hotplug.
 * `player_input_configs` (`getInputConfigs`), `joysticks()`,
   `joystick_battery_level` and `last_known_players_device_indexes` serve
   the menu and the controller activity of the overlays.
-* Keypad Enter acts as Return (upstream 07e76e75[^upstream]): a keyboard
+* Keypad Enter acts as Return (upstream 07e76e75): a keyboard
   key event for keypad Enter reaches the window as Return unless the
   keyboard configuration maps keypad Enter itself, so remotes that pair as
   a keyboard and send keypad Enter for OK can select. The lookup runs only
@@ -471,8 +468,7 @@ Here (`src/core/renderer/margin.rs`, `renderer::set_screen_margin`):
   motion frames are scaled by the FPGA, the renderer also records the
   frame on the layout screen (as without a margin) and the core scales
   the half-size frame of it into the inside (`renderer::margin::Layout`,
-  see the [native backend notes](backend-native.md), "Half-size frames
-  inside a margin, from the layout screen").
+  see [frames in motion](software-renderer-motion.md#inside-a-light-guns-border)).
 * **Input**: the gun's position, the mouse and touch stay in the screen's
   pixels (Batocera's); the hit tests compare them with the rectangles
   where the margin shows the components (`mouse::screen_rect`, Batocera's
@@ -492,7 +488,7 @@ Here (`src/core/renderer/margin.rs`, `renderer::set_screen_margin`):
   allocation, the matrix product once per `set_matrix`; the software
   renderer draws every picture scaled (no 1:1 copies: the backgrounds,
   the fonts and the images are resampled, as Batocera's GPU does), see
-  the costs in the [native backend notes](backend-native.md).
+  the [software renderer's notes](software-renderer.md#the-screen-margin).
 
 Batocera bugs fixed (classified as deviations):
 
@@ -574,7 +570,7 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 
 ### LIGHTGUNS
 
-Upstream a6988509[^upstream]: the guns' rows of CONTROLLER SETTINGS in
+Upstream a6988509: the guns' rows of CONTROLLER SETTINGS in
 their own menu, always offered.
 
 | Group | Rows |
@@ -633,7 +629,7 @@ key):
 | RAPID FIRE DELAY | `controllers.guns.sinden.rapidfiredelay` | 0 to 200 by 5, 150 by default and for a value out of range: how long the trigger is held before the recoil repeats |
 
 The three recoil rows replace the RECOIL list of 43.1 (upstream
-ed5d79e4[^upstream]). While none of their keys is set, the list's saved
+ed5d79e4). While none of their keys is set, the list's saved
 value (`controllers.guns.recoil`) gives what they show: `disabled` off,
 `gun` 100 and 150, `machinegun` 100 and 1, `gun-quiet` 40 and 150,
 `machinegun-quiet` 40 and 1; `auto` or nothing, the default (Batocera
@@ -978,7 +974,7 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   nothing, the layout's point of a pixel; a gun's shot at the drawn place
   of an element runs its action, at its laid-out place misses), the
   half-size frames, the box cache and the source cache with the scene
-  recorded inside a margin ([native backend notes](backend-native.md)).
+  recorded inside a margin ([frames in motion](software-renderer-motion.md)).
 * `gun_manager`: event decoding, crosshair timeout and calibration,
   border geometry and modes, colors, and the scan of a fake udev tree
   with fake devices (startup without toast, plug with toast, inputs,
@@ -1092,8 +1088,6 @@ families, the changes made after that run).
 * `getSortDevicePath` stability across reboots for USB and Bluetooth
   pads.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^core-input]: Core input (InputConfig, InputManager, CECInput)
 [^mister-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
 [^menus]: Main menu porting notes
@@ -1114,4 +1108,3 @@ families, the changes made after that run).
 [^b-menu]: Batocera GuiMenu.cpp
 [^es-im]: EmulationStation InputManager.cpp
 [^udev-db]: systemd sd-device (udev database files under /run/udev/data)
-[^upstream]: Batocera upstream review, December 2026

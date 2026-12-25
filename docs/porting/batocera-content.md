@@ -5,22 +5,18 @@ description: How MiSTerStation adds Batocera's background download and install q
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: b-installer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ContentInstaller.cpp, title: "Batocera ContentInstaller.cpp" }
   - { id: b-gui, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiThemeInstaller.cpp, title: "Batocera GuiThemeInstaller.cpp" }
   - { id: b-api, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp, title: "Batocera ApiSystem.cpp (theme functions)" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (openUpdatesSettings)" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera content installer and theme downloader: porting notes
 
-Features A13 and W7 of the [Batocera inventory](../research/batocera/features.md)[^features],
-re-implemented from Batocera's behavior, with Batocera's behavior by
-default[^decisions]. Not part of RetroPie ES.
+Batocera's content installer and theme downloader, re-implemented from Batocera's behavior, with Batocera's behavior by
+default. Not part of RetroPie ES.
 
 ## Module mapping
 
@@ -31,7 +27,7 @@ default[^decisions]. Not part of RetroPie ES.
 | `BatoceraTheme`, `ApiSystem::getThemesUrl`, `getUpdateUrl`, `getBatoceraThemesList`, `isThemeInstalled`, `installBatoceraTheme`, `uninstallBatoceraTheme`, `getGitRepositoryDefaultBranch`, `downloadGitRepository`, `unzipFile` | `app::content_installer` (`BatoceraTheme`, `get_themes_url`, `get_update_url`, `get_themes_list`, `InstalledThemes`, `install_theme`, `uninstall_theme`), `core::utils::zip` (`Options::INSTALLER`, `Archive::extract_all`) |
 | `GuiThemeInstaller`, `GuiBatoceraThemeEntry` | `app::guis::gui_theme_installer` (`open`, `ThemeEntry`, `PreviewBox`) |
 | `GuiMenu::openUpdatesSettings` (DOWNLOADS group) | `gui_theme_installer::open_updates_and_downloads`, `add_downloads_rows` |
-| `GuiMenu::checkNetwork`, `ApiSystem::getIpAddress() != "NOT CONNECTED"` | `gui_theme_installer::is_connected` -> `system_status::ip_address_connected` (`getifaddrs`, shared with the `cheevos` action; the address `queryIPAddress` picks, upstream 44d7861a[^upstream]) |
+| `GuiMenu::checkNetwork`, `ApiSystem::getIpAddress() != "NOT CONNECTED"` | `gui_theme_installer::is_connected` -> `system_status::ip_address_connected` (`getifaddrs`, shared with the `cheevos` action; the address `queryIPAddress` picks, upstream 44d7861a) |
 
 ## The queue (A13)
 
@@ -217,12 +213,9 @@ queued row not selectable, list refreshed when done); the theme in use
 (no REMOVE, a removal of another theme, an update reloading the views);
 the details text; row and preview sizes; the address test.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^menus]: Settings-menu framework and file browser
 [^b-installer]: Batocera ContentInstaller.cpp
 [^b-gui]: Batocera GuiThemeInstaller.cpp
 [^b-api]: Batocera ApiSystem.cpp (theme functions)
 [^b-menu]: Batocera GuiMenu.cpp (openUpdatesSettings)
-[^upstream]: Batocera upstream review, December 2026

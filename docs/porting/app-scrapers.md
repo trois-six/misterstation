@@ -16,8 +16,6 @@ sources:
   - { id: rapidjson, resource: https://github.com/Tencent/rapidjson/blob/v1.1.0/include/rapidjson/reader.h, title: RapidJSON 1.1.0 reader.h }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: engines, resource: /porting/batocera-scraper-engines.md, title: "Batocera scraper engines" }
   - { id: bat-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
   - { id: bat-screenscraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
@@ -27,8 +25,6 @@ sources:
   - { id: bat-start, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiScraperStart.cpp, title: "Batocera GuiScraperStart.cpp" }
   - { id: bat-search, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/components/ScraperSearchComponent.cpp, title: "Batocera ScraperSearchComponent.cpp" }
   - { id: bat-metadata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/MetaData.cpp, title: "Batocera MetaData.cpp" }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Scrapers: porting notes
@@ -138,7 +134,7 @@ progress.
 ## ES bugs fixed
 
 Marked `// ES bug fixed:` in the code; the reference tests treat them as
-documented deviations. Items A1 and A9 of the Batocera study[^batocera].
+documented deviations. Items A1 and A9 of the Batocera study.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
@@ -170,15 +166,15 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 ## Batocera's scraper core
 
 Features S1-S4, S10, S11, S15-S23, S27, S28 of the Batocera
-inventory[^features], re-implemented from Batocera's behavior, with
-Batocera's behavior by default and no switch back to ES's[^decisions].
+inventory, re-implemented from Batocera's behavior, with
+Batocera's behavior by default and no switch back to ES's.
 
 | Item | Behavior |
 |---|---|
 | S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread). MiSTerStation's MiSTer Artwork and Libretro (`LOCAL_SCRAPERS`, [Degauss's artwork sources](degauss-artwork-scrapers.md)) come last and search from a `ScraperQuery`; only their results' `file://` media are read (`reads_local_files`); `ScraperQuery::unattended` (the background scraper) makes them give only the results they are sure of |
 | S2 media capabilities | `Scraper::is_media_supported` drives the SCRAPER menu rows and the "missing media" filters (`wanted_media`) |
 | S3 first platform with results | `ScraperSearchHandle::update` drops the requests left once one gave results. MiSTerStation: a request starts when it reaches the front of the queue (ES and Batocera start them all at once), so the dropped ones are never sent: fewer requests against the ScreenScraper quota |
-| S4 rate limiting | HTTP 429: retried after 15 s, or after `Retry-After` when given (an HTTP date counts too), 5 tries (upstream e0048caf[^upstream]: Batocera retried once after a `Retry-After`); a manual search (the SCRAPE screen, `ScraperSearchParams::is_manual_scrape`) fails with "Requests limit exceeded" when the wait is over 2 s (upstream 8daf3899); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline, or until its run is stopped). A `Retry-After` over 5 minutes (`MAX_RETRY_AFTER`) gives up the request (see below). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
+| S4 rate limiting | HTTP 429: retried after 15 s, or after `Retry-After` when given (an HTTP date counts too), 5 tries (upstream e0048caf: Batocera retried once after a `Retry-After`); a manual search (the SCRAPE screen, `ScraperSearchParams::is_manual_scrape`) fails with "Requests limit exceeded" when the wait is over 2 s (upstream 8daf3899); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline, or until its run is stopped). A `Retry-After` over 5 minutes (`MAX_RETRY_AFTER`) gives up the request (see below). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
 | S5 (part) account | `ScreenScraperUser` / `ScreenScraperPass` (typed in the SCRAPER menu) sent as `ssid` / `sspassword` (`screen_scraper_extensions`); ES's developer credentials kept; `<maxthreads>` of `ssuserInfos.php` (`ThreadCountRequest`, non-blocking, waited for by the first worker) gives the background scraper's thread count; anonymous: one, without asking |
 | S6-S9 (wiring) | ScreenScraper uses `screen_scraper_extensions`: `api.screenscraper.fr`, `jeuRecherche.php` for typed names, `RegionLanguage` (ROM tags, UI language), `apply_game_metadata`, `media_languages` + `find_media` + `ensure_url`. The requests are built from a `ScraperQuery` (`screenscraper_generate_scraper_requests`), not from the game's `FileData` (UI thread), so that workers can search |
 | S10 media fallbacks | Batocera's rip lists[^bat-screenscraper] (screenshot then title screen, mix v1/v2, 2D then 3D box, wheel then HD wheel, steel, carbon, marquee, normalized video then video...), region order language, region, world, US, Europe, Japan, ScreenScraper, custom, none; PREFERED REGION (`ScraperRegion`) first for media; `#screenscraperserveur#` replaced |
@@ -440,7 +436,6 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^es-scraper-h]: Scraper.h
 [^es-gamesdb]: GamesDBJSONScraper.cpp
 [^es-gamesdb-res]: GamesDBJSONScraperResources.cpp
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^es-screenscraper]: ScreenScraper.cpp
 [^es-screenscraper-h]: ScreenScraper.h
 [^es-cmdline]: ScraperCmdLine.cpp
@@ -448,8 +443,6 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^rapidjson]: RapidJSON 1.1.0 reader.h
 [^pugixml]: pugixml.cpp (v1.15, ES's submodule)
 [^core-utils]: Core utilities porting notes
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^engines]: Batocera scraper engines
 [^bat-scraper]: Batocera Scraper.cpp
 [^bat-screenscraper]: Batocera ScreenScraper.cpp

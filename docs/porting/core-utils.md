@@ -31,7 +31,6 @@ sources:
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: glibc-strftime, resource: https://sourceware.org/glibc/manual/latest/html_node/Formatting-Calendar-Time.html, title: GNU C Library manual, Formatting Calendar Time }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
   - { id: appnote, resource: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT, title: "ZIP File Format Specification (APPNOTE.TXT)" }
   - { id: python-zipfile, resource: https://docs.python.org/3/library/zipfile.html, title: "Python zipfile module" }
 ---
@@ -658,7 +657,7 @@ fixed: ...")[^es-reference].
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `getAbsolutePath` (`FileSystemUtil.cpp:405-411`[^es-fs-util]), `getCWDPath` (`:205-212`) | when `getcwd` fails (cwd deleted, or 512 bytes or longer) the `""` base is resolved against `""` again forever: stack overflow, e.g. at startup through `setExePath` (Batocera study, A2[^batocera]) | without a cwd the base is resolved against `/`; the `getcwd` buffer is `PATH_MAX` bytes |
+| `getAbsolutePath` (`FileSystemUtil.cpp:405-411`[^es-fs-util]), `getCWDPath` (`:205-212`) | when `getcwd` fails (cwd deleted, or 512 bytes or longer) the `""` base is resolved against `""` again forever: stack overflow, e.g. at startup through `setExePath` (Batocera study, A2) | without a cwd the base is resolved against `/`; the `getcwd` buffer is `PATH_MAX` bytes |
 | `replace` (`StringUtil.cpp:190-200`[^es-string-util]) | rescans from the start after each replacement: hangs when `with` contains `replace` (a ROM path containing `%ROM%` hangs the launch) or `replace` is empty; `replace("aab", "ab", "b")` is `"b"` | occurrences replaced once, left to right; an empty `replace` changes nothing |
 | `endsWith` (`StringUtil.cpp:212-216`[^es-string-util]) | compares the *first* occurrence with `size - end.size` (unsigned): `"custom-a.cfg.cfg"` does not end with `".cfg"` (that custom collection is ignored), `endsWith("x", "")` is false, a suffix one byte longer than the string "matches" | plain suffix test |
 | `toUpper` / `toLower` (`StringUtil.cpp`[^es-string-util]) | byte-wise `toupper` / `tolower` in the C locale (ES never calls `setlocale`), i.e. ASCII only: upper-cased text keeps its lower-case accented letters ("VIDéO", "DéVELOPPEUR" in a French menu title, an option list or a theme's `forceUppercase`) | Batocera's `toUpper` / `toLower` and its case table (640 letters: Latin, Greek, Cyrillic, Armenian, Georgian, circled and full-width), with Batocera's own encoding bugs fixed (see the [sort and filter notes](batocera-sort-filter.md)); letters outside the table, such as `ß`, are unchanged; ASCII text costs one copy as before. Every upper- or lower-casing of text goes through them (the `proper` theme function and `system.sortedBy` are Batocera's `proper`: the first character upper-cased, the rest lower-cased) |
@@ -675,7 +674,7 @@ fixed: ...")[^es-reference].
 | `ThreadPool()` (`ThreadPool.cpp:11`[^es-thread-pool]) | `hardware_concurrency() - 1` workers: none on one core, and `wait()` never returns once work is queued (ES's only caller needs more than 2 cores) | at least one worker |
 | `Scripting::fireEvent` (`Scripting.cpp:39-47`[^es-scripting]) | arguments wrapped in double quotes without escaping, script path bare: the shell expands `$`, `` ` `` and `\` in game names and paths (`Ca$h` arrives as `Ca`, a name can run commands); a space or `"` in the path breaks the command | path and arguments double-quoted with `\`, `"`, `$` and `` ` `` escaped: scripts receive them verbatim |
 | `Scripting::fireEvent` (`Scripting.cpp:19-27`[^es-scripting]) | with the binary in `~/.emulationstation`, the exe and home script folders are the same folder: its scripts run twice | each folder used once |
-| `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7[^batocera]) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
+| `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
 | `HttpReq::write_content` (`HttpReq.cpp:199-205`[^es-http-req]) | the body is appended to memory without limit: an endless answer, or a `Content-Length` of a few GB (from a scraper server or a man in the middle), runs the board out of memory, and on 32-bit the port's capacity reservation aborted | a request without options is bounded by `DEFAULT_MAX_CONTENT_SIZE` (32 MiB), like Batocera's requests with options: a longer body, or a longer declared length, fails with "Response too large" |
 
 ## Preserved quirks
@@ -719,8 +718,7 @@ fixed: ...")[^es-reference].
 
 ## Performance
 
-Wave 6 (hot spots #5 and #13 of the
-[performance baseline](../research/performance-baseline.md)): XML parsing
+XML parsing
 was 10-20 % of start-up, and the MAME names 62 % of the start-up
 allocations of the fixture home.
 
@@ -877,6 +875,5 @@ keeps one output buffer of about 64 bytes per entry while it runs.
 [^es-scripting]: Scripting.cpp
 [^es-power-saver]: PowerSaver.cpp
 [^es-http-req]: HttpReq.cpp
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^appnote]: ZIP File Format Specification (APPNOTE.TXT)
 [^python-zipfile]: Python zipfile module

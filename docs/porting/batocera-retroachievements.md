@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's RetroAchievements: the user's ow
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: viewers, resource: /porting/batocera-save-states-viewers.md, title: "Batocera save states and media viewers" }
   - { id: menus, resource: /porting/app-guis-menu.md, title: "Menus and their hooks" }
@@ -25,9 +23,9 @@ sources:
 
 # Batocera RetroAchievements
 
-Wave 3j of the Batocera features[^features]: H1-H7, re-implemented from
+Wave 3j of the Batocera features: H1-H7, re-implemented from
 Batocera's behavior[^b-ra][^b-gui][^b-game][^b-settings][^b-hasher], with
-the owner's decisions[^decisions]: profile and achievement lists
+the owner's decisions: profile and achievement lists
 everywhere, with the user's own account and web API key (no project
 credentials); unlocking during play as Batocera in emulator mode, display
 only on MiSTer unless a Main_MiSTer with RetroAchievements support is
@@ -197,7 +195,7 @@ from their behavior[^rcheevos]:
 
 ### CHD images
 
-Owner's decision[^decisions]: a pure Rust CHD reader, no C dependency,
+Owner's decision: a pure Rust CHD reader, no C dependency,
 used only while hashing. `hasher::cheevos::chd` on the `chd` crate
 (chd-rs 0.4[^chd-rs], BSD-3-Clause, `LICENSES/chd-rs.txt`), the CD
 reader rcheevos leaves to its client (RetroArch's

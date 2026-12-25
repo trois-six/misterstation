@@ -5,7 +5,6 @@ description: How MiSTerStation adds Batocera's network music sources (internet r
 tags: [batocera, music, radio, plex, jellyfin, audius, streaming, web-api]
 status: draft
 sources:
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
   - { id: b-service, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/524720a75f386ce6628a096e55312ec5d0c4826a/es-app/src/services, title: "Batocera's services folder (MusicService, RestMusicService, HttpApi)" }
   - { id: b-audio, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/524720a75f386ce6628a096e55312ec5d0c4826a/es-core/src/AudioManager.cpp, title: "Batocera AudioManager.cpp" }
@@ -237,7 +236,6 @@ Not checked against the real thing: a Plex server (the transcode
 address above all), a Jellyfin server, real `batocera-musicd` services,
 and the sound itself on a DE10-Nano (measured with the volume at 0).
 
-[^upstream]: Batocera upstream review, December 2026
 [^core-audio]: Audio porting notes
 [^b-service]: Batocera's music services
 [^b-audio]: Batocera AudioManager

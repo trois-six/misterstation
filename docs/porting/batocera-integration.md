@@ -5,8 +5,6 @@ description: "How the Batocera features built in parallel are wired together in 
 tags: [porting, batocera, integration, main, menus, views, collections, mister]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: views, resource: /porting/batocera-views.md, title: "Batocera system view and view controller" }
   - { id: gamelist, resource: /porting/batocera-gamelist.md, title: "Batocera game list views" }
   - { id: menus, resource: /porting/app-guis-menu.md, title: "Main menu porting notes" }
@@ -26,7 +24,7 @@ sources:
 
 # Batocera application-layer integration pass
 
-The Batocera waves[^features] were built by agents working on disjoint files; each
+The Batocera waves were built by agents working on disjoint files; each
 left the calls into files it did not own in its notes ("Changes needed
 elsewhere", "Integration")[^views][^gamelist][^menus][^emulator-menus][^rendering].
 This pass wires them in the application layer. Every wired feature stays
@@ -51,7 +49,7 @@ reaches it, unless stated.
 ES never saves `VSync`: it is the `--vsync` command-line option, on ES's
 "don't save" list[^es-settings]. Batocera removed it from that list and its
 menu row persists. Owner's decision: keep `es_settings.cfg` ES-compatible
-and keep the value under another key[^decisions]. The VSYNC row (OTHER SETTINGS)
+and keep the value under another key. The VSYNC row (OTHER SETTINGS)
 still shows and sets `VSync`; when it changes, `SavedVSync` (an added key,
 default on, so saved only when off) takes its value. At startup `VSync`
 takes `SavedVSync` unless `--vsync` was given (`CmdLine::vsync_given`).
@@ -194,8 +192,6 @@ manager registers `file_data::controllers::set_provider` for
   screensaver", which shifts the prompts after it. Nothing else differs
   (logos, extras and texts are drawn as before).
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^views]: Batocera system view and view controller
 [^gamelist]: Batocera game list views
 [^menus]: Main menu porting notes

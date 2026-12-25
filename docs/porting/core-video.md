@@ -365,9 +365,7 @@ video layer (its planes are copied as they are).
   `bf03d455`): Hypermax-Plus-PixN's idle system view 13.9 -> 15.0 fps on
   average (the rasterizer's upload 29 to 35 -> 15 to 17 ms a frame, the
   main thread's CPU about 6 ms less), its held carousel within its
-  spread; the 1080p decode still takes about one core. Details in
-  [the main thread's motion frame](../research/main-thread-motion-frame.md),
-  "Fourth round".
+  spread; the 1080p decode still takes about one core.
 
 ### Audio and picture sync
 
@@ -550,8 +548,7 @@ added for the bench), milliseconds per picture:
 (467x368: Hypermax-Plus-PixN's turned system video in the rasterizer's
 half-size frames.) A width multiple of 16 (464, 480) gains nothing: the
 second pass is not libswscale's NEON path. In the process, beside the UI
-(`perf-video`'s thread CPU times, the eleventh round of
-[the main thread's motion frame](../research/main-thread-motion-frame.md)),
+(`perf-video`'s thread CPU times),
 the conversion took 30 ms of the decoder thread's CPU a picture in one
 pass, 17 to 19 in two.
 

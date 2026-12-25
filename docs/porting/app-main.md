@@ -13,9 +13,8 @@ sources:
   - { id: es-input, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: InputManager.cpp }
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
   - { id: batocera-ss, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
-  - { id: baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: baseline, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
 ---
 
 # Scope
@@ -447,7 +446,7 @@ Marked `// ES bug fixed:` in the code.
 | every GUI is drawn under the screensaver | under an opaque screensaver (not dim) the GUIs, help and frame rate it hides are updated but not drawn | same pixels: the screensaver's full-screen black comes first in its drawing; up to a third of a slideshow frame's work |
 | `SDL_Delay(1)` while the window sleeps | a wait for input of at most one frame period | same responsiveness (input ends it) without 1,000 wake-ups per second |
 | `MameNames::init()` in `main`, before the systems load: `mamenames.xml`, `mamebioses.xml` and `mamedevices.xml` read and their "Parsing XML file" lines logged at every start | read on the first lookup (Batocera-style laziness): the first arcade or Neo Geo game, while its system loads, so the lines move there; never without such a system | 73 M instructions (about 0.12 s on the DE10-Nano) and 1 MB saved at the start of a setup without arcade or Neo Geo; the read stays inside the system loading (no visible delay later) |
-| ES names itself: `--help`'s first lines (`EmulationStation, a graphical front-end for ROM browsing.`, `Written by Alec "Aloshi" Lofquist.`, `Version 2.12.0rp-dev, built ...`), `Game and settings visibility in ES and behaviour of ES:`, `changed via EmulationStation UI.`, the first log line (`EmulationStation - v2.12.0rp-dev, built ...`), `EmulationStation cleanly shutting down.`, `Restarting EmulationStation` | MiSTerStation's name: `MiSTerStation, a graphical front-end for ROM browsing.`, `Ported from EmulationStation, written by Alec "Aloshi" Lofquist.`, `Version <MiSTerStation's version>, built ...` (`MISTERSTATION_VERSION_STRING`, as the main menu's footer), `... in MiSTerStation and behaviour of MiSTerStation:`, `via MiSTerStation UI.`, `MiSTerStation - v<its version>, built ...`, `MiSTerStation cleanly shutting down.`, `Restarting MiSTerStation`; the documentation link (`retropie.org.uk/docs/EmulationStation/`) and the `.emulationstation` paths kept | the owner's decision: what the user reads names MiSTerStation[^decisions]; nothing reads these lines (the log's program name is not a marker other programs look for); ES's version stays where programs read it (ScreenScraper's software name, the web API's `caps`) |
+| ES names itself: `--help`'s first lines (`EmulationStation, a graphical front-end for ROM browsing.`, `Written by Alec "Aloshi" Lofquist.`, `Version 2.12.0rp-dev, built ...`), `Game and settings visibility in ES and behaviour of ES:`, `changed via EmulationStation UI.`, the first log line (`EmulationStation - v2.12.0rp-dev, built ...`), `EmulationStation cleanly shutting down.`, `Restarting EmulationStation` | MiSTerStation's name: `MiSTerStation, a graphical front-end for ROM browsing.`, `Ported from EmulationStation, written by Alec "Aloshi" Lofquist.`, `Version <MiSTerStation's version>, built ...` (`MISTERSTATION_VERSION_STRING`, as the main menu's footer), `... in MiSTerStation and behaviour of MiSTerStation:`, `via MiSTerStation UI.`, `MiSTerStation - v<its version>, built ...`, `MiSTerStation cleanly shutting down.`, `Restarting MiSTerStation`; the documentation link (`retropie.org.uk/docs/EmulationStation/`) and the `.emulationstation` paths kept | the owner's decision: what the user reads names MiSTerStation; nothing reads these lines (the log's program name is not a marker other programs look for); ES's version stays where programs read it (ScreenScraper's software name, the web API's `caps`) |
 | `SIGTERM` becomes `SDL_QUIT` (SDL's handler) | the same with the SDL backend; the native backends install their own handler, which ends the wait for events ([main loop](#main-loop)) | without SDL, the signal killed the program without the clean shutdown |
 
 # Performance
@@ -521,6 +520,5 @@ noisy, loop counts, syscalls and `Ir` are not):
 [^es-input]: EmulationStation InputManager.cpp
 [^mister]: MiSTerStation on MiSTer FPGA
 [^batocera-ss]: Batocera screensaver and video
-[^baseline]: Performance baseline (wave 6, phase A)
+[^baseline]: Performance: what a DE10-Nano can do
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

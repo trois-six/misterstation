@@ -5,9 +5,7 @@ description: "How MiSTerStation adds Batocera's system model to SystemData (syst
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions (system variables, section 4.2)" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
   - { id: batocera-system-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp" }
   - { id: batocera-file-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp (content files)" }
   - { id: batocera-platform-id, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/PlatformId.cpp, title: "Batocera PlatformId.cpp" }
@@ -17,10 +15,10 @@ sources:
 
 # Batocera systems
 
-Wave 1 of the Batocera features[^features], system model side: Batocera's
+Wave 1 of the Batocera features, system model side: Batocera's
 behavior is the default with no switch, `es_systems.cfg` stays readable
 by ES (the new elements are additive) and RetroPie themes get exactly
-ES's variables[^decisions]. Everything is re-implemented from Batocera's
+ES's variables. Everything is re-implemented from Batocera's
 behavior[^batocera-system-data], not copied.
 
 | Item | Rust |
@@ -414,9 +412,7 @@ These change results the ES reference comparison
 * `cargo test --lib platform_id`, `file_system_util`: platform names and
   arcade boards, typed listings, the listing cache and its updates.
 
-[^features]: Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
-[^theme-format]: Batocera theme format extensions (system variables, section 4.2)
+[^theme-format]: Batocera theme format
 [^batocera-system-data]: Batocera SystemData.cpp
 [^batocera-file-data]: Batocera FileData.cpp (content files)
 [^batocera-fs]: Batocera FileSystemUtil.cpp (FileCache, preloadFileSystemCache)

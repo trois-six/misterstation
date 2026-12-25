@@ -15,15 +15,11 @@ sources:
   - { id: exfat-spec, resource: "https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification", title: "Microsoft exFAT file system specification" }
   - { id: kernel-exfat, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/exfat/nls.c", title: "Linux exfat nls.c (up-case table loading)" }
   - { id: proc-mounts, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/proc_namespace.c", title: "Linux proc_namespace.c (mounts_poll)" }
-  - { id: research, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features and MiSTer system integration" }
 ---
 
 # Scope
 
-Batocera's merged drives (features Y16 to Y19 of the
-[feature inventory](../research/batocera/features.md)) on MiSTer, decided
-on 2026-11-10[^decisions]: Batocera's user-visible behavior, MiSTer's
+Batocera's merged drives on MiSTer: Batocera's user-visible behavior, MiSTer's
 mechanisms. Not an ES file: ES has one folder per system.
 
 | Batocera | MiSTerStation |
@@ -182,7 +178,7 @@ catalogs translate them):
 # Format (`exfat.rs`, `game_drive::prepare`)
 
 MiSTer's Linux image (Buildroot 2021.02, BusyBox 1.33) has no
-`mkfs.exfat`, `sfdisk` or `fdisk` that the research found[^research];
+`mkfs.exfat`, `sfdisk` or `fdisk` that the research found;
 the partition table and the file system are written natively, which also
 keeps the shell out:
 
@@ -320,5 +316,3 @@ keeps the shell out:
 [^exfat-spec]: Microsoft exFAT file system specification
 [^kernel-exfat]: Linux exfat nls.c (up-case table loading)
 [^proc-mounts]: Linux proc_namespace.c (mounts_poll)
-[^research]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features and MiSTer system integration

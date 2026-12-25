@@ -5,8 +5,6 @@ description: How MiSTerStation adds Batocera's stacked toasts, async progress ca
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
   - { id: bato-info-popup, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiInfoPopup.cpp, title: "Batocera GuiInfoPopup.cpp" }
   - { id: bato-async, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/AsyncNotificationComponent.cpp, title: "Batocera AsyncNotificationComponent.cpp" }
@@ -19,10 +17,9 @@ sources:
 
 # Batocera notifications, busy popup, UI-thread queue and splash screens
 
-Features A5, A6, A7, A8, A16 and the mechanism of P8 of the
-[Batocera inventory](../research/batocera/features.md)[^features],
-re-implemented from Batocera's behavior with Batocera's behavior by default
-and RetroPie themes rendering as in ES[^decisions].
+Batocera's toasts, progress cards, busy popup, UI-thread queue and splash
+screens, re-implemented from Batocera's behavior with Batocera's behavior by default
+and RetroPie themes rendering as in ES.
 
 ## Module mapping
 
@@ -223,8 +220,6 @@ worker stopping when idle; the splash choice (RetroPie theme, theme
 loading screen unchanged and closed by the main loop; the reboot-required
 toast and quit.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-window]: Batocera Window.cpp
 [^bato-info-popup]: Batocera GuiInfoPopup.cpp
 [^bato-async]: Batocera AsyncNotificationComponent.cpp

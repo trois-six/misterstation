@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg l
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Batocera menus" }
   - { id: gamelist, resource: /porting/batocera-gamelist.md, title: "Batocera game list views" }
   - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera launch" }
@@ -29,10 +27,10 @@ sources:
 
 # Batocera save states and media viewers
 
-Wave 3i of the Batocera features[^features]: K1-K5 (save states) and
+Wave 3i of the Batocera features: K1-K5 (save states) and
 J1-J6 (media viewers), re-implemented from Batocera's
 behavior[^b-ssconfig][^b-ssrepo][^b-ss][^b-guiss][^b-viewer], with the
-owner's decisions[^decisions]: save states as Batocera in emulator mode;
+owner's decisions: save states as Batocera in emulator mode;
 on a MiSTer list, view, delete and copy, and a slot loaded at launch
 through the core's load-state shortcut; PDF manuals only behind a build
 feature for PC and Raspberry Pi.
@@ -427,8 +425,6 @@ game has).
   rows and SAVESTATES replacing LAUNCH (`gui_game_options`); the CBZ
   tests run on the shared zip reader.
 
-[^features]: Inventory of Batocera EmulationStation features (K1-K6, J1-J6)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^b-ssconfig]: Batocera SaveStateConfigFile.cpp
 [^b-ssrepo]: Batocera SaveStateRepository.cpp
 [^b-ss]: Batocera SaveState.cpp

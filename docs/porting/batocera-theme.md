@@ -5,8 +5,7 @@ description: "How MiSTerStation parses Batocera's theme format extensions (diale
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
 sources:
-  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: theme-format, resource: /porting/batocera-theme-format.md, title: Batocera theme format }
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: Batocera ThemeData.cpp }
   - { id: batocera-fs-util, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/FileSystemUtil.cpp, title: Batocera FileSystemUtil.cpp }
   - { id: batocera-math-expr, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/MathExpr.cpp, title: Batocera MathExpr.cpp }
@@ -23,7 +22,7 @@ sources:
 
 MiSTerStation reads Batocera's theme format[^theme-format] as a second
 **dialect** of `core::theme_data`, chosen per root theme file, as decided
-by the project owner[^decisions]. The `retropie` dialect is the strict port
+by the project owner. The `retropie` dialect is the strict port
 of ES's `ThemeData`[^es-theme-data] described in
 [the ThemeData notes](core-theme.md), unchanged. The `batocera`
 dialect re-implements Batocera's loading rules[^batocera-theme-data] from
@@ -445,8 +444,7 @@ documented deviations. With `BATOCERA_CARBON_DIR` set to a checkout of
 Batocera's carbon theme (not in the repository: it is CC BY-NC-SA),
 `batocera_carbon_smoke` loads it for a few systems and prints the times.
 
-[^theme-format]: Batocera theme format extensions: specification against RetroPie ES
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^theme-format]: Batocera theme format
 [^batocera-theme-data]: Batocera ThemeData.cpp
 [^batocera-math-expr]: Batocera MathExpr.cpp
 [^batocera-fs-util]: Batocera FileSystemUtil.cpp

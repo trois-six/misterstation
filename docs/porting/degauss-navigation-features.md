@@ -7,7 +7,7 @@ status: draft
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Personal Home, Folder Options, Folder artwork, Controllers, Start Last Game on Boot (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-releases, resource: "https://github.com/giancarloerra/Degauss/releases", title: "Degauss release notes: duplicate presses, image preparation" }
-  - { id: startup, resource: /research/startup-large-library.md, title: "Start-up with a large library" }
+  - { id: startup, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
 ---
 
 # Scope
@@ -228,4 +228,4 @@ and what the preparation gains with converted artwork.
 
 [^degauss]: Degauss README v1.3.4
 [^degauss-releases]: Degauss release notes
-[^startup]: Start-up with a large library
+[^startup]: Performance: what a DE10-Nano can do

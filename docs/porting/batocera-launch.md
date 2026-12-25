@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's per-game data and launch feature
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect" }
   - { id: batocera-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp" }
   - { id: batocera-langparser, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/LangParser.cpp, title: "Batocera LangParser.cpp" }
@@ -17,14 +15,13 @@ sources:
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: retroarch, resource: https://github.com/libretro/RetroArch/blob/v1.19.1/retroarch.c, title: "RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)" }
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera file data and launch
 
-Wave 1 of the Batocera features[^features], "file data and launch":
+Wave 1 of the Batocera features, "file data and launch":
 re-implemented from Batocera's behavior[^batocera-filedata], with
-Batocera's behavior as the default and no switch back to ES's[^decisions].
+Batocera's behavior as the default and no switch back to ES's.
 ES's files (`es_systems.cfg`, `gamelist.xml`, `es_settings.cfg`) stay
 compatible.
 
@@ -424,7 +421,7 @@ scripts; each run in one shell per thread, every case in a subshell of its own, 
 the reference ES (`tests/es_reference_launch.rs`, [reference
 comparison](../es-reference.md)): 596 generated ROM paths (No-Intro and Redump style, `$` names, a few hostile ones) x 15 templates (RetroPie's `runcommand.sh` forms, ES's examples, Batocera's `emulatorlauncher` forms, inner shells, quoted placeholders, `ssh`), 8 940 commands: 7 922 ES's byte for byte, 747 repaired, 271 refused; every one of the 1 018 run with ES's own command is an ES failure (a canary ran, or the program the template names did not get the intended arguments: only the readings the template shows count, `ssh`'s through an `sh -c "$1"` wrapper), but 31 repairs giving ES's exact arguments (a bare `%BASENAME%` pattern matching no file, `Q*bert`) and 2 `%ROM%` names with `|` or a tab inside quotes, which get ES's backslash style for the reading assumed for its escaped text; where ES's command fails, ours is run too: nothing runs and the program gets the intended arguments (or, for `%ROM%` inside double quotes, ES's backslash style), or the game is refused. The test fails on the eighth version's behavior (143 cases: `"%ROM_RAW%"` with `&`, `"%BASENAME%"`...), as `repairs_hold_at_every_depth` does (177). Run on this version, bare and in Batocera's wrapper, the earlier reviews' drivers and fuzzers (round 6 and 7 targeted cases, the builtins sweep, `vars6`, `vars7b`, `gfuzz6` x 5, `gfuzz6b` x 2, `gfuzz7` x 3, `argv7`, `boot6`, `boot7`, NUL, `panic7` x 3, `compat7`, `h1`-`h5`, `fz8` x 3, `fz8b` x 3) ran no command but the documented ones (a bare `%BASENAME%` split into `find -exec` arguments, the template's own `%OPTION: $(...)%` and `exec {a[$(...)]}>`, `ssh host emu %ROM%` outside quotes). The ninth review's depth fuzzer (`fz9`, 3 x 4 000 templates and 3 x 4 000 in its strict mode: chains of 0 to 6 readers, named shells, `eval`, `ssh`-like programs) ran nothing where ES's text did not run but through programs the template does not show: a raw value or a value outside quotes read again by them, or `%ROM%` read again by two of them in a row (one reading is assumed); its findings (a `-c` script at depth 5, options with an argument before `-c`, `${X@P}`) are refused now, and its cases are in the grid. After the tenth review's fixes: every suite above gives the same documented hits (and `d9b`'s shells fed on their standard input), `fz9` (the same 6 x 4 000) none through a shell the template shows; the review's probes run nothing through a substitution read again, a runner chain, a followed `eval` / `trap` or a declaration, their remaining hits being the flows left to the template (above); the all-ASCII depth proof (every byte 1-127 in 6 payload shapes x 46 patterns, the review's 37 and runner chains, `$SHELL -c`, `flock -c`, `env -S`, `trap`, substitutions read again, x `%ROM%`, `%ROM_RAW%`, `%BASENAME%`, `%GAMENAME%`, `%OPTION:k%`, `%STATE_FILE%`: 209 760 cases) and the same with every pair of the 24 special characters (554 760 cases), each run in dash, bash, busybox and Batocera's wrapper, ran no canary but `RS P\ %ROM%` / `%STATE_FILE%` (a value outside quotes read again by a program the template does not show) and raw or name values read by `RS` / `RJ` (the owner's trade); a program named directly gets the value but where ES's own transforms apply (the generic path, a raw value split at its blanks or globbed), the template's own unquoted `$(echo ...)`, a `~` assigned, a `'` or `<(` in a double-quoted `${...}` (bash's syntax error, nothing run, as with ES), and ES's text inside quotes left as ES wrote it.
 
-* `%OPTION:<key>%` and `%RETROARCHCONFIG%` (the RetroArch decision[^decisions])
+* `%OPTION:<key>%` and `%RETROARCHCONFIG%` (the RetroArch decision)
   belong to the options engine[^options]: inside the single pass, their
   value is `custom_features::placeholder_value` of the placeholder (for
   the game's own system). Only `%OPTION:<key>%` with a key of at least one
@@ -603,7 +600,7 @@ notes](batocera-installation.md) ("Netplay").
   of the settings); the lobby's own refusals in
   `guis/gui_net_play/tests.rs` (`hostile_rooms_are_left_out`). Each fails
   without its code.
-* **The password stays out of the log** (upstream 842be0bf[^upstream]):
+* **The password stays out of the log** (upstream 842be0bf):
   the launch log line writes the shell word after each `-netplaypass `
   as `***` (`netplay::mask_password`). Batocera replaces its plain text
   of the password; here the password reaches the command escaped or
@@ -651,7 +648,7 @@ The order follows Batocera's `launchGame`:
 * `FileData::mister_choice()`: the game's core (`get_core(true)`, E1/D9)
   and its `mister.` options (`custom_features::mister_options`, E6) as a
   `mister::launcher::GameChoice`; no RetroArch option in MiSTer
-  mode[^decisions].
+  mode.
 * `plan_with(spec, rom, style, choice, fat)`: for an MGL plan, `mgl.rs`'s
   `Mgl::set_core` replaces `<rbf>` (a core with `/` is a full reference,
   else a name in the folder of the system's core), pinned with
@@ -666,7 +663,7 @@ The order follows Batocera's `launchGame`:
   its own core keeps it whatever is chosen; every reference is pinned to
   the core's own file (see [MiSTer core builds](mister-core-variants.md)).
 * The launcher itself reads no setting: the choice is built by
-  `file_data`. `MiSTer.ini` is not touched[^decisions].
+  `file_data`. `MiSTer.ini` is not touched.
 * Cost: one listing of the core's folder (kept while unchanged) per
   launch, and of the chosen build's folder; nothing else.
 
@@ -862,8 +859,6 @@ folders.
   architecture, the output size deciding `tinyScreen`.
 * Strict reference run: the tree order, names and sorts stay ES's.
 
-[^features]: Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^theme]: Batocera theme dialect
 [^options]: Batocera options engine
 [^batocera-filedata]: Batocera FileData.cpp
@@ -874,4 +869,3 @@ folders.
 [^es-filedata]: EmulationStation FileData.cpp
 [^b43-filedata]: Batocera 43.1 FileData.cpp (getlaunchCommand)
 [^retroarch]: RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)
-[^upstream]: Batocera upstream review, December 2026

@@ -9,14 +9,13 @@ sources:
   - { id: batocera-guis, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/guis", title: "batocera-emulationstation, GuiRommSettings, GuiRommPairing, GuiRommDownload, GuiRommSaves" }
   - { id: romm-api, resource: "https://docs.romm.app/", title: "RomM documentation (REST API)" }
   - { id: romm-media, resource: "https://github.com/rommapp/romm/blob/master/backend/endpoints/roms/media.py", title: "RomM, GET /api/roms/media (14933e3c, 02310e09): its parameters and answer only" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Scope
 
 RomM[^romm-api] is a server of games one runs at home. Batocera's
 EmulationStation gained its integration in December
-2026[^batocera-romm][^batocera-guis] ([review](../research/batocera/upstream-2026-12.md)[^upstream]).
+2026[^batocera-romm][^batocera-guis].
 It is re-implemented here from its behaviour, in `src/app/romm/` and
 `src/app/guis/gui_romm_*.rs`; no code is copied, from Batocera nor from
 RomM (AGPL).
@@ -281,4 +280,3 @@ start, the interface nor the end of the program.
 [^batocera-guis]: batocera-emulationstation, the RomM GUIs
 [^romm-api]: RomM documentation (REST API)
 [^romm-media]: RomM, GET /api/roms/media
-[^upstream]: Batocera upstream review, December 2026

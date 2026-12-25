@@ -13,7 +13,6 @@ sources:
   - { id: core-input, resource: /porting/core-input.md, title: Core input porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-notifications, resource: /porting/batocera-notifications.md, title: Batocera notifications, busy popup, UI-thread queue and splash screens }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Core GUIs: porting notes
@@ -136,7 +135,7 @@ Detailed in [the Batocera notifications notes](batocera-notifications.md)[^batoc
   less four horizontal paddings are stacked in one column, all as wide
   as the widest (`menu_component::make_vertical_button_grid`, Batocera's
   `makeVerticalButtonGrid`), and the box is never narrower than its
-  buttons (upstream 96f54613[^upstream]; ES let them overflow the box).
+  buttons (upstream 96f54613; ES let them overflow the box).
   Test `buttons_that_do_not_fit_are_stacked`.
 
 ## Deliberate differences
@@ -174,4 +173,3 @@ by a fake event source and a temporary home folder:
 [^es-detect]: GuiDetectDevice.cpp
 [^es-gui-component]: GuiComponent.cpp
 [^batocera-notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
-[^upstream]: Batocera upstream review, December 2026

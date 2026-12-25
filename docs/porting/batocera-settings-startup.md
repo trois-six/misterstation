@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's system-level key/value store, pe
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: batocera-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp" }
   - { id: batocera-systemconf, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/SystemConf.cpp, title: "Batocera SystemConf.cpp" }
   - { id: batocera-paths, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Paths.cpp, title: "Batocera Paths.cpp" }
@@ -19,9 +17,9 @@ sources:
 
 # Batocera settings and startup
 
-Wave 0 of the Batocera features[^features] (items A1, A2, A3, A14, A15
+Wave 0 of the Batocera features (items A1, A2, A3, A14, A15
 and the setting keys of the later waves). Batocera's behavior is the
-default with no switch back to ES's[^decisions]; `es_settings.cfg` stays
+default with no switch back to ES's; `es_settings.cfg` stays
 ES's own while the added keys are left alone. Everything below is
 re-implemented from Batocera's behavior, not copied.
 
@@ -223,8 +221,6 @@ that Batocera removed[^es-main]. Added[^batocera-main]:
 * `tests/es_reference_settings.rs` (strict run): added keys set to their
   defaults on our side only leave `saveFile` byte-identical to ES's.
 
-[^features]: Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^batocera-settings]: Batocera Settings.cpp
 [^batocera-systemconf]: Batocera SystemConf.cpp
 [^batocera-paths]: Batocera Paths.cpp

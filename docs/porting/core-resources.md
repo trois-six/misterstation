@@ -22,9 +22,7 @@ sources:
   - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
-  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
   - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/resources/Font.cpp, title: "Batocera's Font.cpp (fallback font list)" }
-  - { id: batocera-features, resource: /research/batocera/features.md, title: Batocera feature inventory (T4) }
   - { id: fontawesome, resource: https://github.com/FortAwesome/Font-Awesome/tree/v4.7.0/fonts, title: Font Awesome 4.7.0 (SIL OFL 1.1) }
   - { id: opensans, resource: https://github.com/googlefonts/opensans, title: Open Sans Condensed (SIL OFL 1.1) }
   - { id: droid, resource: https://android.googlesource.com/platform/frameworks/base/, title: Droid Sans Fallback (Apache 2.0) }
@@ -35,7 +33,7 @@ sources:
   - { id: es-reference-sweep, resource: /es-reference.md, title: Reference comparison (theme sweep, MiSTer pass) }
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
-  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: perf-baseline, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: b43-image-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)" }
   - { id: rubik, resource: https://github.com/googlefonts/rubik, title: Rubik 2.000 (SIL OFL 1.1) }
   - { id: batocera-string-util, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/utils/StringUtil.cpp, title: "Batocera's StringUtil.cpp (isKorean)" }
@@ -224,7 +222,7 @@ ships `fontawesome-webfont.ttf`, `DroidSansFallbackFull.ttf`, a Korean, an
 Arabic and a Hebrew font in `resources/`[^batocera-font], MiSTerStation
 bundles fallback fonts, but as subsets sized for the DE10-Nano
 (`scripts/gen-fonts.py` documents the sources and regenerates them
-deterministically; licenses in `LICENSES/`)[^batocera-features]:
+deterministically; licenses in `LICENSES/`):
 
 | File (`:/fonts/`) | Source | Code points served | Code points | Size |
 |---|---|---|---|---|
@@ -480,8 +478,7 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
 
 ## Logo images
 
-ES's logo images are replaced by MiSTerStation's (the owner's decision,
-[decisions](../research/decisions.md)), under ES's file names so ES's code
+ES's logo images are replaced by MiSTerStation's, under ES's file names so ES's code
 reads them unchanged:
 
 | File | Shown by | Content |
@@ -659,7 +656,7 @@ reads them unchanged:
   `width()`/`height()`/`sourceWidth()`/`sourceHeight()` call `load()`
   whenever the size is 0, so a missing or corrupt image is read and
   decoded 5 times on the main thread (`TextureResource` asks for the four
-  sizes right after the first load; Batocera study, A11[^batocera]). A
+  sizes right after the first load; Batocera study, A11). A
   failed load is final (the loader never queues a failed texture again),
   so the getters skip `load()` after a failure: same sizes, one load.
 * **Icon font before the system fallback fonts.** For U+F000-F2FF, the
@@ -672,7 +669,7 @@ reads them unchanged:
   the whole file of every fallback face it opens, and since it clears the
   face cache after each `buildTextCache`, it reads it again (up to the 4
   MB of DroidSansFallbackFull) for every later text build that meets a
-  new glyph, once per font size[^batocera]. Fallback files (system and
+  new glyph, once per font size. Fallback files (system and
   bundled) are now opened once per path on first use and shared by every
   face and font size for the process lifetime (`SHARED_FONT_FILES`); the
   face cache itself keeps ES's semantics (opened lazily, cleared at the
@@ -907,7 +904,7 @@ Looked at and left as is:
 
 Batocera's "OPTIMIZE IMAGES VRAM USE" (`OptimizeVRAM`, on by default)
 decodes a bitmap at the size it is drawn at, not at its own
-size[^batocera]. ES keeps every image whole: scraped media of 640-1000
+size. ES keeps every image whole: scraped media of 640-1000
 px shown at 150-250 px in a grid takes 4-16 times the memory it needs.
 Here it is done so that the software renderer draws the same pixels.
 
@@ -1098,9 +1095,7 @@ rendering, a Batocera installation).
 
 ## Deferred images (the system view's assets)
 
-Owner's decision of 2026-12-14 (see the
-[start-up study](../research/startup-large-library.md), "Owner's
-decisions of 2026-12-14"): the system view's carousel logos and image
+The system view's carousel logos and image
 extras are not read when the view is built. Not in ES, which reads
 them all (the logos are non-dynamic textures, loaded at once); not
 Batocera's `AsyncImages` either, which draws nothing until an image is
@@ -1347,8 +1342,7 @@ Deliberate differences:
 * **One loader thread** (ES's), not Batocera's 2 or more: on the
   DE10-Nano's 2 cores, the UI keeps one.
 
-Default (owner's decision, [decisions](../research/decisions.md), "Running
-on a Batocera installation"): `texture_resource::async_images` is on with
+Default: `texture_resource::async_images` is on with
 a `batocera` theme and on a Batocera installation (Batocera's default),
 off with RetroPie themes elsewhere (ES's synchronous loading, the screen
 comparisons and reference tests unchanged); a value the user stored wins
@@ -1408,7 +1402,7 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `initSVGFromMemory` (`TextureData.cpp:63-66`[^es-texture-data]) | allocates `mWidth * mHeight * 4` bytes whatever the SVG's `width`/`height` (or the requested source size): the product overflows or exhausts the memory (Batocera study, A10[^batocera]) | rasters above 4096x4096 pixels (`MAX_SVG_PIXELS`, 64 MiB) are rejected like an unparsable SVG ("Error parsing SVG image.") |
+| `initSVGFromMemory` (`TextureData.cpp:63-66`[^es-texture-data]) | allocates `mWidth * mHeight * 4` bytes whatever the SVG's `width`/`height` (or the requested source size): the product overflows or exhausts the memory (Batocera study, A10) | rasters above 4096x4096 pixels (`MAX_SVG_PIXELS`, 64 MiB) are rejected like an unparsable SVG ("Error parsing SVG image.") |
 | `loadFromMemoryRGBA32` (`ImageIO.cpp:12-19`[^es-image-io]) | decodes any size: a large image (a 10000x10000 scan is 400 MB of RGBA) exhausts a small board's memory, and the OOM killer may pick Main_MiSTer or ES | decoder allocations and the RGBA result are limited to `MAX_IMAGE_BYTES` (128 MiB on 32-bit targets such as the DE10-Nano, 512 MiB elsewhere); larger images fail like corrupt ones |
 | `TextureLoader::threadProc` (`TextureDataManager.cpp:197-216`[^es-texture-data-manager]) | an exception while loading ends the loader thread, and every later asynchronous load with it | a panic marks that texture as failed and the thread goes on (when panics unwind: release builds abort on panic, so this guards debug and test builds; the limits above are the release protection) |
 | `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
@@ -1571,9 +1565,7 @@ file an ordinary image, refused by `image_io`'s own limits).
 [^nanosvg-rast]: nanosvgrast.h (as vendored by ES)
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
 [^es-reference]: Reference comparison against the real EmulationStation
-[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^batocera-font]: Batocera's Font.cpp (fallback font list)
-[^batocera-features]: Batocera feature inventory (T4)
 [^fontawesome]: Font Awesome 4.7.0 (SIL OFL 1.1)
 [^opensans]: Open Sans Condensed (SIL OFL 1.1)
 [^droid]: Droid Sans Fallback (Apache 2.0)
@@ -1584,7 +1576,7 @@ file an ordinary image, refused by `image_io`'s own limits).
 [^es-reference-sweep]: Reference comparison (theme sweep, MiSTer pass)
 [^unicode-bidi]: unicode-bidi 0.3.18
 [^locale]: Batocera UI translation, right-to-left layout and language switching
-[^perf-baseline]: Performance baseline (wave 6, phase A)
+[^perf-baseline]: Performance: what a DE10-Nano can do
 [^batocera43-font-h]: Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)
 [^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)
 [^batocera-texture-resource]: Batocera 43.1 TextureResource.cpp (AsyncImages)

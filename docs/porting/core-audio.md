@@ -5,7 +5,6 @@ description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio f
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
   - { id: b-sound, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Sound.cpp, title: Batocera Sound.cpp }
   - { id: b-favorites, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/FavoriteMusicManager.cpp, title: Batocera FavoriteMusicManager.cpp }
@@ -315,7 +314,7 @@ ALSA's default device to it.
   (12, 25, 37, 50, 62, 75, 87, 100), which maps back to the same level.
   The state is read from `Volume.dat` at `init` and then tracked, and only
   changes are sent (each command shows Main's volume OSD).
-* Batocera's mixer fallback (AU10[^features]): when the `AudioDevice`
+* Batocera's mixer fallback (AU10): when the `AudioDevice`
   element is missing, `init` logs `Unable to find mixer <name> -> Search
   for alternative mixer` and takes the first active simple element with a
   playback volume, in alsa-lib's element order (the well-known names
@@ -325,7 +324,7 @@ ALSA's default device to it.
   `SNDRV_CTL_IOCTL_ELEM_LIST` (one `ELEM_INFO` per volume control), once,
   only when the configured element is missing. ES's behavior kept
   otherwise; not used on a MiSTer.
-* Batocera's fresh reading (P5[^features]): `getVolume` handles the
+* Batocera's fresh reading (P5): `getVolume` handles the
   mixer's pending control events first, as Batocera's
   (`snd_mixer_handle_events`)[^b-volume], so a change made by another
   program is read (ES keeps the value read at load or last set). The mixer
@@ -659,7 +658,6 @@ Marked `// ES bug fixed:` in the code.
 [^template-alsa]: Template_MiSTer sys/alsa.sv
 [^template-audio-out]: Template_MiSTer sys/audio_out.sv
 [^alsa-lib-simple]: alsa-lib simple_none.c
-[^features]: Inventory of Batocera EmulationStation features
 [^b-audio-manager]: Batocera AudioManager.cpp
 [^b-sound]: Batocera Sound.cpp
 [^b-favorites]: Batocera FavoriteMusicManager.cpp

@@ -375,8 +375,7 @@ reported `Swap::Synced` without waiting, so the loop spun):
 | `menu` / menu-idle | 50 full redraws, 92 % | 62 iterations, 0 redraws, 1.0 % |
 
 The comparison itself is the software renderer's (see
-[the native backend notes](backend-native.md), "Display list
-and dirty area"): a few microseconds per frame, against a full repaint
+[its notes](software-renderer.md#what-is-repainted)): a few microseconds per frame, against a full repaint
 and swap. On a Raspberry Pi, paced by `VSync`, a static screen no longer
 costs a GPU frame and a swap every refresh period.
 

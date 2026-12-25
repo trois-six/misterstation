@@ -5,8 +5,6 @@ description: "How MiSTerStation adds Batocera's genre ids and localized genre tr
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-genres, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/Genres.cpp, title: "Batocera Genres.cpp" }
   - { id: bato-filetag, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileTag.cpp, title: "Batocera FileTag.cpp" }
   - { id: bato-mamenames, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/MameNames.cpp, title: "Batocera MameNames.cpp" }
@@ -16,14 +14,13 @@ sources:
   - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
   - { id: bato-resources, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/resources, title: "Batocera resources (genres.xml, gamesdb.xml, arcaderoms.xml)" }
   - { id: es-mamenames, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: "EmulationStation MameNames.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera reference data
 
-Wave 1c of the Batocera features[^features]: D6, D7, D33, D34 and the
+Wave 1c of the Batocera features: D6, D7, D33, D34 and the
 ROM hasher (D11, G-6, S30), re-implemented from Batocera's behavior,
-Batocera's behavior by default[^decisions]. ES's files stay compatible:
+Batocera's behavior by default. ES's files stay compatible:
 ES's MAME name files keep answering for every set they know.
 
 ## Module mapping
@@ -45,7 +42,7 @@ credited in `LICENSES/batocera-data.txt`):
 | File | Size | Content |
 |---|---|---|
 | `resources/genres.xml` | 38 KB | 149 genres (one commented out), ScreenScraper ids, one level of sub-genres, names in English, French, German, Spanish, Portuguese and Japanese, alternative names |
-| `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); Batocera's copy of upstream d9649ec3[^upstream] (2026-12-16: Hikaru, Gaelco, Star Wars Racer, Rave Racer, Aqua Jet, Wave Runner, N64 racing sequels, Halo Fireteam Raven flags; Gun Survivor 2 and `swracer` flags removed) |
+| `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); Batocera's copy of upstream d9649ec3 (2026-12-16: Hikaru, Gaelco, Star Wars Racer, Rave Racer, Aqua Jet, Wave Runner, N64 racing sequels, Halo Fireteam Raven flags; Gun Survivor 2 and `swracer` flags removed) |
 | `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical (and `cloneof`, not read); Batocera's copy of upstream e9dc3ceb (2026-12-20). It starts with a UTF-8 BOM, which the flat reader skips as pugixml does (without it the file fell back to a pugixml DOM parse). The parsed table grows with the sets (about 15 %) and is only read for arcade lookups ES's files cannot answer |
 
 The flag images of Batocera's `resources/flags` are not added here: no
@@ -113,7 +110,7 @@ scanning the system's list): for an arcade system, the `arcade` entry of
 `gamesdb.xml` when the set has one, nothing when `arcaderoms.xml` knows
 the set, otherwise (as for other systems) the flags of the system's id
 equal to its normalized name when there is one, whatever its flags
-(upstream 2d9ba704 / ea3601b7[^upstream]: a game listed in `gamesdb.xml`
+(upstream 2d9ba704 / ea3601b7: a game listed in `gamesdb.xml`
 takes only its own classification, a shorter id it contains no longer
 adds its flags), else the union of the flags of the system's ids its
 normalized name contains. Callers should cache the result per game (one
@@ -217,9 +214,8 @@ Cost, free when unused:
   `mamenames.xml`, `arcaderoms.xml` a second time, `gamesdb.xml`) to name
   what its gamelist leaves unnamed, mostly folders no database lists
   (`_alternatives`, `cores` and the 360 folders under `_alternatives`,
-  `_APB`, `_720_Degrees`...). Measured in the
-  [start-up study](../research/startup-large-library.md) ("Levers
-  applied").
+  `_APB`, `_720_Degrees`...). What it saves at start-up is in
+  [performance](../performance.md#starting).
 
 ## ROM hasher (D11, G-6, S30)
 
@@ -337,8 +333,6 @@ The genre filter and the per-genre collections use the genre ids
   `es_reference_gamelist`) still pass: every name they check is known to
   ES's files or to neither database.
 
-[^features]: Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-genres]: Batocera Genres.cpp
 [^bato-filetag]: Batocera FileTag.cpp
 [^bato-mamenames]: Batocera MameNames.cpp

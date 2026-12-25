@@ -5,8 +5,6 @@ description: "How MiSTerStation's game list views add Batocera's button layout w
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect: parsing and parsed-data API" }
   - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch" }
   - { id: b-isgl, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "Batocera ISimpleGameListView.cpp" }
@@ -19,14 +17,13 @@ sources:
   - { id: b-ilist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/IList.h, title: "Batocera IList.h" }
   - { id: es-isgl, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "RetroPie ISimpleGameListView.cpp" }
   - { id: es-basic, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/BasicGameListView.cpp, title: "RetroPie BasicGameListView.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera game list views
 
-Wave 2 of the Batocera features[^features], "game list views":
+Wave 2 of the Batocera features, "game list views":
 re-implemented from Batocera's behavior[^b-isgl][^b-basic][^b-detailed],
-Batocera's behavior by default with no switch back to ES's[^decisions].
+Batocera's behavior by default with no switch back to ES's.
 RetroPie themes render as in ES: the theme-driven additions only exist for
 Batocera-dialect themes[^theme].
 
@@ -318,11 +315,10 @@ Batocera's bindables[^b-filedata][^b-binding]:
   (`core/components/theme_ext.rs`) answers first, with `network`,
   `battery` and `batteryLevel` from `system_status`, and `ip` (the
   address Batocera's `queryIPAddress` picks, IPv4 first, refreshed when
-  the network changes: upstream 44d7861a[^upstream], see the [theme
+  the network changes: upstream 44d7861a, see the [theme
   rendering notes](batocera-theme-rendering.md)); it also answers
   `cheevos` (always false) and `cheevosUser` (always empty), which hides
-  this source's `cheevos` / `cheevosUser` (an open gap, V12 in the
-  [follow-ups](follow-ups.md)).
+  this source's `cheevos` / `cheevosUser` (a [known limit](follow-ups.md)).
 * The extras of a Batocera theme are bound on every cursor change (basic
   view: its own cursor flag; detailed, video, grid: their info panel
   update) through the registered bindings updater; nothing happens for a
@@ -401,8 +397,6 @@ JUMP TO and SELECT RANDOM GAME in the list options
   defines them as elements of their own type (not for a `<control>`),
   and for any element with a RetroPie theme.
 
-[^features]: Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^theme]: Batocera theme dialect: parsing and parsed-data API
 [^launch]: Batocera file data and launch
 [^b-isgl]: Batocera ISimpleGameListView.cpp
@@ -415,4 +409,3 @@ JUMP TO and SELECT RANDOM GAME in the list options
 [^b-ilist]: Batocera IList.h
 [^es-isgl]: RetroPie ISimpleGameListView.cpp
 [^es-basic]: RetroPie BasicGameListView.cpp
-[^upstream]: Batocera upstream review, December 2026

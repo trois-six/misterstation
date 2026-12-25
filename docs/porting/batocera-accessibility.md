@@ -5,8 +5,6 @@ description: How MiSTerStation adds Batocera's screen reader (feature T1) by dri
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-tts, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/TextToSpeech.cpp, title: "Batocera TextToSpeech.cpp" }
   - { id: bato-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: "Batocera ComponentList.cpp (saySelectedLine)" }
   - { id: bato-msgbox, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiMsgBox.cpp, title: "Batocera GuiMsgBox.cpp" }
@@ -16,14 +14,12 @@ sources:
   - { id: espeak-ng, resource: https://github.com/espeak-ng/espeak-ng/blob/1.52.0/src/espeak-ng.c, title: "espeak-ng 1.52.0 command line program" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera screen reader (text to speech)
 
-Feature T1 of the [Batocera inventory](../research/batocera/features.md)[^features]:
-the screen reader, re-implemented from Batocera's behavior[^bato-tts]
-with Batocera's default (`TTS` off)[^decisions]. Module:
+The screen reader, re-implemented from Batocera's behavior[^bato-tts]
+with Batocera's default (`TTS` off). Module:
 `core::text_to_speech` (`src/core/text_to_speech.rs`).
 
 ## Module mapping
@@ -47,7 +43,7 @@ As Batocera[^bato-list][^bato-msgbox][^bato-filedata][^bato-vc]:
 |---|---|
 | A menu opens (any GUI holding a menu is pushed) | the selected row |
 | The list cursor stops on another row | the row's label, then its value appended: a text, `ENABLED` / `DISABLED` for a switch, a slider's value and suffix (`50%`), an option list's selected name |
-| A value changes in place: a switch toggled, a slider moved (each press), an option list cycled with left / right (upstream 8b294705[^upstream]) | the new value, as the cursor says it (`ENABLED` / `DISABLED`, `55%`, the selected name), interrupting (`text_to_speech::say_value`: nothing built while the reader is off) |
+| A value changes in place: a switch toggled, a slider moved (each press), an option list cycled with left / right (upstream 8b294705) | the new value, as the cursor says it (`ENABLED` / `DISABLED`, `55%`, the selected name), interrupting (`text_to_speech::say_value`: nothing built while the reader is off) |
 | A button gets the focus (menu buttons, message box buttons) | its text, appended |
 | A message box opens | its text, then its focused button appended |
 | A toast or popup appears | its message, appended |
@@ -234,8 +230,6 @@ languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 * A static ARMv7 espeak-ng was built and run under `qemu-arm`; speech on the
   DE10-Nano itself is not verified yet.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-tts]: Batocera TextToSpeech.cpp
 [^bato-list]: Batocera ComponentList.cpp (saySelectedLine)
 [^bato-msgbox]: Batocera GuiMsgBox.cpp
@@ -245,4 +239,3 @@ languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 [^espeak-ng]: espeak-ng 1.52.0 command line program
 [^core-audio]: Audio porting notes
 [^locale]: Batocera UI translation, right-to-left layout and language switching
-[^upstream]: Batocera upstream review, December 2026

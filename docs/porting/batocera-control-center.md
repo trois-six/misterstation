@@ -5,7 +5,6 @@ description: How MiSTerStation draws Batocera's control center on a Batocera ins
 tags: [batocera, control-center, overlay, wayland, web-api, theme]
 status: draft
 sources:
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: b-app, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/controlcenter, title: "Batocera's controlcenter folder (ControlCenterApp, GuiControlCenter, CcShell, CcSpectrum, GuiTextViewer)" }
   - { id: b-themes, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/THEMES.md, title: "Batocera THEMES.md" }
   - { id: b-system, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux (controlcenter.xml, batocera-controlcenter, labwc's rules)" }
@@ -17,7 +16,7 @@ The control center is a card that slides down from the top of the screen:
 the running game, its save states and achievements, the sound, the
 brightness, the performance, the monitor, the outputs, the capture and
 the music. Batocera drew it with a GTK program; since upstream b66145a1
-and about 20 follow-ups[^upstream] EmulationStation draws it[^b-app].
+and about 20 follow-ups EmulationStation draws it[^b-app].
 MiSTerStation does the same, re-implemented from the behavior.
 
 It exists **on a Batocera installation only** (the owner's decision): it
@@ -160,7 +159,6 @@ and on X11: the transparency, the place on a second screen, the pads
 taken and given back, the pause, the restart after a theme change, a
 touch screen, the bars, the PDF and comic manuals.
 
-[^upstream]: Batocera upstream review, December 2026
 [^b-app]: Batocera's controlcenter folder
 [^b-themes]: Batocera THEMES.md
 [^b-system]: batocera.linux

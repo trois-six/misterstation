@@ -5,8 +5,6 @@ description: How MiSTerStation adds Batocera's web services (HTTP API on port 12
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
   - { id: bato-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/services/HttpServerThread.cpp, title: "Batocera HttpServerThread.cpp" }
   - { id: bato-api, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/services/HttpApi.cpp, title: "Batocera HttpApi.cpp" }
@@ -16,17 +14,16 @@ sources:
   - { id: bato-game-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGameOptions.cpp, title: "Batocera GuiGameOptions.cpp" }
   - { id: zaparoo-esapi, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/platforms/shared/esapi/esapi.go, title: "Zaparoo Core EmulationStation API client" }
   - { id: zaparoo-api, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/api/server.go, title: "Zaparoo Core API server" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: degauss-web, resource: https://github.com/giancarloerra/Degauss/blob/v1.3.5/docs/web-access.md, title: "Degauss, Web Access (v1.3.5)" }
 ---
 
 # Batocera web API and Zaparoo
 
-Features W1-W6 and M25 of the inventory[^features]. Batocera starts an
+Features W1-W6 and M25 of the inventory. Batocera starts an
 HTTP server on port 1234 at every boot, with a listener and two pool
 threads, unauthenticated, on 127.0.0.1 or, with `PublicWebAccess`, on
 every interface[^bato-http]. MiSTerStation keeps its routes and answers
-and follows the owner's decisions[^decisions]: off by default, local
+and follows the owner's decisions: off by default, local
 only by default, a token to open it to the network, destructive
 requests as a separate opt-in. On a Batocera installation (decision of
 2026-11-11) it is on by default, on 127.0.0.1, and clients of this
@@ -160,7 +157,7 @@ unless stated.
 |---|---|---|
 | `GET /` | server thread | `302` to `/index.html` |
 | `GET /index.html`, `/favicon.png`, `/{path}`, `/resources/{path}` | server thread, file streamed | `..`, empty and `.` segments refused (Batocera read any file through `/resources/../`); `/favicon.png` is `:/window_icon_256.png`, MiSTerStation's icon |
-| `GET /caps` | server thread | `{"Version": "<version>", "SortName": true, "GameSelectedOnLaunch": true}` (the sort name exists here; `/launch` fires `game-selected`, upstream c0b74d4c[^upstream]) |
+| `GET /caps` | server thread | `{"Version": "<version>", "SortName": true, "GameSelectedOnLaunch": true}` (the sort name exists here; `/launch` fires `game-selected`, upstream c0b74d4c) |
 | `GET /systems`, `/systems/{s}` | UI thread | see JSON below |
 | `GET /systems/{s}/logo` | UI thread finds the theme's `system` `logo` image, server thread sends it | |
 | `GET /systems/{s}/games` | UI thread, in parts | chunked answer, about 32 KB per part |
@@ -177,7 +174,7 @@ unless stated.
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
 | `GET /romm_sync` | the request's thread | starts a synchronization of the [RomM](batocera-romm.md) library (`?full=1`: all of it): 200, 409 when one runs, 503 when no server is paired. It says nothing of the server |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
-| `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c[^upstream]) | `404` when not found (Batocera answered `200`); a trailing newline is ignored; the games of a system that is also a group are found (upstream d1483762), by the web page's search too |
+| `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c) | `404` when not found (Batocera answered `200`); a trailing newline is ignored; the games of a system that is also a group are found (upstream d1483762), by the web page's search too |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
 | `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; on a Batocera installation Batocera's `batocera-es-swissknife --emukill` (the emulator asked to exit through `hotkeygen`, so it saves, then killed after 5 s), answered once it is done, and when it finds no `emulatorlauncher` (exit code 21) the game's processes are ended as elsewhere: `SIGTERM` to the game's shell and the processes descending from it, while a game runs |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
@@ -194,7 +191,7 @@ and updater only); none is added.
 
 ### The running game's save states and achievements
 
-Upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6 and 35402df4[^upstream]
+Upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6 and 35402df4
 (`services::running_game`; `/music*` of the same commits is in the
 [music sources](batocera-music-sources.md), `/controlcenter` in the
 [control center](batocera-control-center.md)).
@@ -522,8 +519,6 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
 * `zaparoo::tests`: health answers, probing a fake Zaparoo, escaping,
   writes (success, JSON-RPC error, unreachable), the game menu entry.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^bato-http]: Batocera HttpServerThread.cpp
 [^bato-api]: Batocera HttpApi.cpp
@@ -533,5 +528,4 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
 [^bato-game-options]: Batocera GuiGameOptions.cpp
 [^zaparoo-esapi]: Zaparoo Core EmulationStation API client
 [^zaparoo-api]: Zaparoo Core API server
-[^upstream]: Batocera upstream review, December 2026
 [^degauss-web]: Degauss, Web Access (v1.3.5)

@@ -5,8 +5,6 @@ description: How MiSTerStation adds Batocera's event scripts on top of ES's (Bat
 tags: [batocera, scripting, events, inotify, performance]
 status: draft
 sources:
-  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-scripting, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Scripting.cpp, title: "Batocera Scripting.cpp" }
   - { id: bato-platform, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/Platform.cpp, title: "Batocera Platform.cpp (ProcessStartInfo)" }
   - { id: bato-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp" }
@@ -14,18 +12,15 @@ sources:
   - { id: bato-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemScreenSaver.cpp, title: "Batocera SystemScreenSaver.cpp" }
   - { id: bato-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: "Batocera main.cpp" }
   - { id: es-scripting, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Scripting.cpp, title: "Scripting.cpp" }
-  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera event scripts
 
-Features X1-X4 of the
-[Batocera inventory](../research/batocera/features.md)[^features],
-re-implemented from Batocera's behavior on top of the port of ES's
+Batocera's event scripts, re-implemented from Batocera's behavior on top of the port of ES's
 `Scripting` (`src/core/scripting.rs`, see
 [the core utilities notes](core-utils.md)). Owner's decision:
 Batocera's event names are fired too, so existing Batocera scripts work;
-Batocera's behavior by default, with no switch[^decisions].
+Batocera's behavior by default, with no switch.
 
 ## Module mapping
 
@@ -116,8 +111,8 @@ fired as well:
 | Event | Arguments | When (Batocera) | Port call site |
 |---|---|---|---|
 | `start` | | at startup, after the "Loading system config..." splash, before the systems load (`main.cpp:583`[^bato-main]) | `es_main.rs`, see below |
-| `game-selected` | system (the game's own, not the collection), path, name | the game list's cursor stopped on a game (not while scrolling), the list is shown, the screensaver shows a game, the screensaver ends on a game list, the web API's `POST /launch` (upstream c0b74d4c[^upstream]) (`FileData.cpp:1853`[^bato-filedata], `SystemScreenSaver.cpp`[^bato-screensaver]) | game list views, screensaver, `http_api.rs`, see below |
-| `system-selected` | system | the carousel stopped on a system (after moving), the system view is entered, the screensaver ends on the system view, with the carousel's system (upstream 50d04b87[^upstream]) (`SystemView.cpp:757`[^bato-system-view]) | `system_view.rs`, `view_controller.rs`, screensaver |
+| `game-selected` | system (the game's own, not the collection), path, name | the game list's cursor stopped on a game (not while scrolling), the list is shown, the screensaver shows a game, the screensaver ends on a game list, the web API's `POST /launch` (upstream c0b74d4c) (`FileData.cpp:1853`[^bato-filedata], `SystemScreenSaver.cpp`[^bato-screensaver]) | game list views, screensaver, `http_api.rs`, see below |
+| `system-selected` | system | the carousel stopped on a system (after moving), the system view is entered, the screensaver ends on the system view, with the carousel's system (upstream 50d04b87) (`SystemView.cpp:757`[^bato-system-view]) | `system_view.rs`, `view_controller.rs`, screensaver |
 | `screensaver-start` | `ScreenSaverBehavior` | ES's event, with the behavior added (`SystemScreenSaver.cpp:104`[^bato-screensaver]) | `window_impl.rs` |
 | `update-gamelists` | | before UPDATE GAMELISTS reloads the lists | already fired (`gui_menu.rs`) |
 | `theme-changed` | new, old theme | ES's event (same arguments) | already fired |
@@ -136,7 +131,7 @@ between. The last event that ran scripts is remembered (one `String`).
 
 ES stats two folders at every event (`exists`, then lists them); Batocera
 lists three folders for every event, and forks for every cursor stop when
-scripts exist (features.md, "too heavy"[^features]).
+scripts exist (features.md, "too heavy").
 
 The port lists the folders once, at the first event (in practice
 `start`), and keeps `event name -> scripts` (only events with at least
@@ -212,8 +207,6 @@ folder, the listing following folder changes (created, made executable,
 removed), a missing folder watched on its parent, identical selections
 run once, events without scripts touching nothing.
 
-[^features]: Inventory of Batocera EmulationStation features
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-scripting]: Batocera Scripting.cpp
 [^bato-platform]: Batocera Platform.cpp (ProcessStartInfo)
 [^bato-filedata]: Batocera FileData.cpp
@@ -221,4 +214,3 @@ run once, events without scripts touching nothing.
 [^bato-screensaver]: Batocera SystemScreenSaver.cpp
 [^bato-main]: Batocera main.cpp
 [^es-scripting]: Scripting.cpp
-[^upstream]: Batocera upstream review, December 2026
