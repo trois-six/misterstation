@@ -1,8 +1,8 @@
 # Light CI of pull requests (`just ci`, plus `just docs`).
 #
 # Budget: GitHub Free, 2,000 runner minutes a month for the account's
-# private repositories, 2-vCPU Linux runners. The integrator runs the whole
-# verification list locally (`just verify`) before every push to main, so
+# private repositories, 2-vCPU Linux runners. The whole
+# verification list runs locally (`just verify`) before every push to main, so
 # this is a safety net for pull requests, kept under 5 minutes of wall
 # time, the cheap regression guards included (a few seconds; the heavy ones
 # are `just guard`): rustfmt, the unsafe allow-list, cargo-deny (deny.toml),
@@ -18,8 +18,8 @@ name: ci
 
 on:
   pull_request:
-  # Never on a push to main: the integrator pushes there ~25 times a day,
-  # each push verified locally first (`just verify`). By hand on main, the
+  # Never on a push to main: each push there is verified
+  # locally first (`just verify`). By hand on main, the
   # same run saves the dependency cache every pull request restores
   # (caches saved by a pull request are visible to it alone): run it after
   # a Cargo.lock or toolchain change, and when a week passed without a

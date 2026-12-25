@@ -276,8 +276,8 @@ def rate(text):
 
 
 def frames_per_second(stream):
-    """The stream's frame rate, rounded (the owner's command rounds
-    r_frame_rate; avg_frame_rate first, it is the real one)."""
+    """The stream's frame rate, rounded (avg_frame_rate
+    first, it is the real one, then r_frame_rate)."""
     for key in ("avg_frame_rate", "r_frame_rate"):
         r = rate(stream.get(key))
         if r is not None:
@@ -319,8 +319,8 @@ def display_size(stream):
 
 
 def encode_command(tools, src, dst, ext, stream, info, threads, audio=None):
-    """The ffmpeg command converting src into dst (the owner's command:
-    `-map 0:v:0 -map 0:a? -vf scale=... -c:v mpeg2video -q:v 5 -g 300
+    """The ffmpeg command converting src into dst
+    (`-map 0:v:0 -map 0:a? -vf scale=... -c:v mpeg2video -q:v 5 -g 300
     -bf 0 -c:a copy -movflags +faststart`). audio: None copies the audio,
     else the codec it is re-encoded to."""
     muxer, faststart, _ = CONTAINERS[ext]
@@ -416,7 +416,7 @@ def move_aside(path, dest):
 
 
 def install(tmp, dst, keep_dest=None):
-    """Puts the verified tmp in place of dst, as the study's replace on
+    """Puts the verified tmp in place of dst, safely on
     exFAT and FAT32: the original removed (or moved aside), then tmp
     renamed over a name that no longer exists, so that every step leaves a
     state the next run recognizes (`recover`). A rename over an existing
@@ -630,7 +630,7 @@ def walk_es_home(found, es_home, maps, exclude):
 
 
 def recover(tools, video, dry_run, run):
-    """The study's recovery rules for VIDEO.mstmp, left by a run that
+    """The recovery rules for VIDEO.mstmp, left by a run that
     stopped: returns (action, message)."""
     tmp = video + TMP_SUFFIX
     if not os.path.exists(video):

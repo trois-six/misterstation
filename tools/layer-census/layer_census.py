@@ -95,7 +95,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "theme-sweep"))
 import theme_sweep as ts  # noqa: E402
 
-# RetroPie's default theme, which the board campaigns measure too: the pin
+# RetroPie's default theme, which the measurements on the board use too: the pin
 # of the reference ES's (scripts/build-es-reference.sh)
 ts.THEMES.insert(0, ("carbon", "retropie", "RetroPie/es-theme-carbon",
                      "b09973e0b0c589cb11fe772c169a6ff5d588b390"))

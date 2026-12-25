@@ -1507,8 +1507,8 @@ def valgrind_smoke(ms_bin):
     """A one-second `valgrind --tool=none` start of MiSTerStation's binary
     (`--help`, with the frame log on): a binary that crashes under
     valgrind fails here, with valgrind's report, instead of every
-    callgrind scenario failing with "exited early" (rustix's vDSO parser
-    in the perf-stats clocks did, 2026-11-09 to 2026-11-16)."""
+    callgrind scenario failing with "exited early" (a vDSO parser, as
+    rustix's, can make it do so)."""
     if shutil.which("valgrind") is None:
         return
     with tempfile.TemporaryDirectory() as tmp:

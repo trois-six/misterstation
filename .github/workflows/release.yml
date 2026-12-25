@@ -11,7 +11,7 @@
 # ffmpeg-source`), published by hand after a board test. Run by hand (workflow_dispatch) on any
 # branch: the same checks, the tarballs kept as workflow artifacts.
 #
-# The menu core (misterstation-menu.rbf) is built on the owner's PC (no
+# The menu core (misterstation-menu.rbf) is built on a developer's PC (no
 # Quartus in CI) and attached to a misterstation-menu release; this
 # workflow downloads it from that release and checks the ABI fixture against
 # the same tag. While misterstation-menu is private it needs the secret

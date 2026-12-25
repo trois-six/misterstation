@@ -694,7 +694,7 @@ class GpuDriver:
 GPU = os.environ.get("SWEEP_GPU")
 # Batocera's ES confirms with "b" and cancels with "a" (`BUTTON_OK` /
 # `BUTTON_BACK` of a build without INVERTEDINPUTCONFIG); MiSTerStation keeps
-# ES's "a" / "b" outside a Batocera installation (owner's decision, see
+# ES's "a" / "b" outside a Batocera installation (see
 # docs/porting/core-input.md): the fixture's Return (a) and BackSpace (b)
 # are swapped for Batocera's ES so every program gets the same actions.
 BATOCERA_KEYS = {"Return": "BackSpace", "BackSpace": "Return"}
@@ -837,7 +837,7 @@ def cmd_run(args):
 # MiSTerStation is stopped and started only through Main's launcher
 # (/media/fat/Scripts/misterstation.sh) and only while the menu core runs
 # (/tmp/CORENAME is MENU; otherwise the pass waits). The launcher's
-# `--stop` stops whichever MiSTerStation runs, the owner's included:
+# `--stop` stops whichever MiSTerStation runs, the user's included:
 # mister-clean does not restart it. Keys: the fixture's es_input.cfg as is
 # for every theme (START on F5: on the menu core Main changes and saves its
 # background on F1, see mister_board.py). Every run also holds Down on its
@@ -881,7 +881,7 @@ def board(*args):
 
 
 def mister_menu_core():
-    """Waits until the menu core runs (the owner may be playing)."""
+    """Waits until the menu core runs (someone may be playing)."""
     while True:
         if ssh("cat /tmp/CORENAME", check=False).decode().strip() == "MENU":
             return

@@ -32,9 +32,9 @@
 # screenshots) test the port, not the distribution's FreeType version.
 #
 # FreeImage: ES is written for FreeImage 3, and does not compile with
-# FreeImage 4 (Debian replaced one by the other in December 2026). Without a
-# system FreeImage 3 (`pkg-config freeimage`), the last Debian packages of it
-# are fetched from snapshot.debian.org (amd64, checksums below) and unpacked
+# FreeImage 4, which has replaced it in Debian. Without a system
+# FreeImage 3 (`pkg-config freeimage`), the last Debian packages of it are
+# fetched from snapshot.debian.org (amd64, checksums below) and unpacked
 # under target/es-reference/freeimage3, nothing installed; without a network,
 # put both .deb files there first. The programs find it by their rpath.
 #

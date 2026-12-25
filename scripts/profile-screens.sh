@@ -1,5 +1,5 @@
 #!/bin/sh
-# Per-screen measurement harness (wave 6): runs scripted scenarios on
+# Per-screen measurement harness: runs scripted scenarios on
 # MiSTerStation and on the reference ES (target/es-reference) headless under
 # Xvfb and collects frames, CPU, allocations, pixels drawn, RSS, file system
 # syscalls, heap profiles and instruction counts.

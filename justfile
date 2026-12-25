@@ -13,7 +13,7 @@ export CARGO_INCREMENTAL := env("CARGO_INCREMENTAL", "0")
 export CARGO_ZIGBUILD_ZIG_PATH := env("CARGO_ZIGBUILD_ZIG_PATH", "python-zig")
 
 # The shipped feature sets: DE10-Nano, Raspberry Pi (PDF manuals: PC and
-# Pi only, the owner's decision), and the Pi tests under qemu (gles left
+# Pi only, for their size), and the Pi tests under qemu (gles left
 # out: its SDL2 cannot be loaded there).
 mister_features := "mister-linux-update,music,ffmpeg"
 pi_features := "gles,music,ffmpeg,pdf"
@@ -100,8 +100,8 @@ changes base="origin/main":
 
 # Ratchets (tools/guard/guard.py, baselines in tools/guard/baselines/): a
 # measure may only improve. The cheap ones are in `ci` (cargo-deny, the
-# unsafe allow-list, the baselines' format); the heavy ones here, run by the
-# integrator before a push and by the release workflow: clippy pedantic
+# unsafe allow-list, the baselines' format); the heavy ones here, run
+# locally before a push and by the release workflow: clippy pedantic
 # counts, dead code, per-frame allocations, the idle process, qemu-arm
 # instruction counts, the coverage floor with flaky reruns, a short run of
 # every fuzz target. `just guard --skip insn,coverage` leaves some out.
@@ -144,8 +144,8 @@ verify:
 verify-host: fmt clippy-host test-host test-tools
 
 # Default, no default features, the DE10-Nano features (FFmpeg aside).
-# Also what `cargo build` and `cargo build --no-default-features` used to
-# check (warnings included); the test build links the default binary.
+# Also what `cargo build` and `cargo build --no-default-features` check
+# (warnings included); the test build links the default binary.
 [doc("Clippy of the three host builds, warnings denied")]
 clippy-host: clippy-default
     cargo clippy --all-targets --no-default-features -- -D warnings

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the translation catalogs from Batocera's (feature T2).
+"""Generates the translation catalogs from Batocera's.
 
     scripts/gen-locale.py BATOCERA_ES_CHECKOUT BATOCERA_ES_43_CHECKOUT [--report]
 
@@ -22,8 +22,8 @@ menus use); a checkout of another commit is an error. It:
    in the same place); a message found nowhere stays untranslated;
    both checkouts are looked in: the one whose msgid is the closest to the
    message wins (the same text, then the same ignoring case, then the
-   map), 43.1's when both are as close (the owner's decision: Batocera
-   43.1's wording, the cabinet's, in every language), so a message the
+   map), 43.1's when both are as close (the UI reads as the
+   released Batocera 43.1 does, in every language), so a message the
    port words as 43.1 does takes 43.1's translation where 703116c6a only
    has a reworded msgid, and 703116c6a's is kept where 43.1 has none;
    a message with a context (`tr_ctx`) the extra file translates takes
@@ -78,17 +78,15 @@ LANGS = ['ar', 'ca', 'cs_CZ', 'cy_GB', 'de', 'el', 'en_GB', 'es', 'es_MX',
 
 # Batocera's checkouts the catalogs come from, in the order of the
 # arguments: the commit the port tracks first (its translations win), then
-# Batocera 43.1, the release installed on the owner's cabinet, whose
-# catalogs translate msgids the port takes from 43.1 and HEAD lacks or
-# words differently.
+# Batocera 43.1, the released version, whose catalogs translate msgids the
+# port takes from 43.1 and HEAD lacks or words differently.
 CHECKOUTS = [('703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52', '703116c6a'),
              ('2c29a330e487210a7d51ad2650bb7b280ea44c86', '43.1')]
 
-# The owner's decision (2026-11-11): Batocera 43.1's wording everywhere.
-# When both checkouts translate a message with an equally close msgid,
-# 43.1's translation wins, in every language: the UI reads as the
-# cabinet's Batocera 43.1 does. 703116c6a's is kept where 43.1 has none or
-# only a farther msgid.
+# Batocera 43.1's wording everywhere: when both checkouts translate a
+# message with an equally close msgid, 43.1's translation wins, in every
+# language, so that the UI reads as the released Batocera 43.1 does.
+# 703116c6a's is kept where 43.1 has none or only a farther msgid.
 PREFERRED_CHECKOUT = 1
 
 

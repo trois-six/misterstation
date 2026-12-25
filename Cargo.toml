@@ -65,11 +65,11 @@ mister-linux-update = ["mister-system", "dep:sevenz-rust2"]
 # (claxon), pure Rust, about 230 KB on armv7. Without it only WAV music
 # plays; the DE10-Nano build adds it.
 music = ["dep:nanomp3", "dep:lewton", "dep:claxon"]
-# PDF manuals and magazines in the image viewer (Batocera's showPdf, J1,
-# and QUICK ACCESS > VIEW USER MANUAL, J6), rendered in memory by hayro, a
+# PDF manuals and magazines in the image viewer (Batocera's showPdf
+# and QUICK ACCESS > VIEW USER MANUAL), rendered in memory by hayro, a
 # pure-Rust PDF rasterizer: in the PC (default) and Raspberry Pi
-# (scripts/build-aarch64.sh) builds, never the DE10-Nano's (owner's
-# decision; see docs/porting/batocera-save-states-viewers.md for its size).
+# (scripts/build-aarch64.sh) builds, never the DE10-Nano's (for
+# its size, see docs/porting/batocera-save-states-viewers.md).
 # Without it only CBZ and picture manuals are shown.
 pdf = ["dep:hayro"]
 # Measurement harness (scripts/profile-screens.sh): counting allocator and
@@ -117,7 +117,7 @@ chd = { version = "0.4", default-features = false, features = ["std", "want_raw_
 # sha-crypt (`/etc/shadow`) and SSH host key fingerprints: ring is already
 # linked by ureq's rustls, so this adds no code of its own.
 ring = { version = "0.17", default-features = false }
-# Right-to-left text (Batocera's T3, FriBidi there): the Unicode
+# Right-to-left text (FriBidi in Batocera): the Unicode
 # bidirectional algorithm, pure Rust, used only when an Arabic or Hebrew UI
 # language is selected.
 unicode-bidi = { version = "0.3", default-features = false, features = ["hardcoded-data", "std"] }
