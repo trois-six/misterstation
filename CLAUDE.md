@@ -37,8 +37,8 @@ compatible (`es_systems.cfg`, `es_input.cfg`, `gamelist.xml`, collections,
 settings), and RetroPie themes render as in ES: exactly with the software
 and GL renderers, while what the MiSTer's FPGA composes in hardware
 (videos, background layers) may differ by its filtering and rounding, as
-Batocera's GPU rendering does (owner's decision). Research and
-decisions: `docs/research/batocera/`, `docs/research/mister-system.md`.
+Batocera's GPU rendering does. What each feature does and why:
+`docs/porting/`.
 
 It runs in two modes, both first-class:
 
@@ -312,7 +312,7 @@ in `docs/development.md` ("Feature flags").
 # Workflow
 
 Large porting work is split across parallel subagents working in git
-worktrees on disjoint files, in dependency waves (base utilities →
+worktrees on disjoint files, in dependency order (base utilities →
 resources/theme/input → components/data model → views/guis/main). Each
 agent gets these rules; the integrator merges, checks commit messages and
 documentation conformance, and runs the full verification above.

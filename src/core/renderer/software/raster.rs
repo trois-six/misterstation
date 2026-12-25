@@ -11,13 +11,13 @@
 //! the surface shows next, and the CPU only translates the list.
 //!
 //! **What it takes**: axis-aligned quads (solid or textured, RGBA or alpha
-//! texels, clamped), of one color, blended source-over or copied; and
+//! texels, a repeated texture laid out over the periods it shows), of one color, blended source-over or copied; and
 //! turned textured triangles of one flat color, as rows of the pixels the
 //! software's affine stepping draws with their 32.32 starts
 //! (`triangle::raster_rows`): the same pixels, bit for bit. A frame with
-//! anything else (lines, untextured or gradient triangles, a repeated
-//! texture, other blend factors, a video key, more than [`MAX_QUADS`] quads
-//! or [`MAX_ROWS`] rows) or with a texture not resident yet is drawn by the
+//! anything else (lines, untextured or gradient triangles, other blend
+//! factors, a video key, more than [`MAX_QUADS`] quads or [`MAX_ROWS`]
+//! rows) or with a texture not resident yet is drawn by the
 //! CPU as before ([`Refusal`]): the rasterizer is a path of the same
 //! frames, never a different picture of the screen than the motion's rule
 //! allows.
