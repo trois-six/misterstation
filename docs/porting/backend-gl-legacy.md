@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
-description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
+description: "How the renderer for old OpenGL 1.4 and OpenGL ES 1.0 drivers maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected and where it differs."
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
 sources:
@@ -71,7 +71,7 @@ No library is linked: SDL loads `libGL` (or `libGLESv1_CM` for an ES 1.x
 context) when the `SDL_WINDOW_OPENGL` window is created, and the 23 entry
 points are fetched with `SDL_GL_GetProcAddress` after the context is made
 current. A missing one fails backend creation with
-"missing OpenGL function glXxx". No Cargo dependency was added.
+"missing OpenGL function glXxx".
 
 # API mapping
 
@@ -158,9 +158,7 @@ whose display list equals the previous one, when that one was swapped in
 and nothing invalidated the window, is neither drawn nor swapped and
 reports `Swap::Unchanged`; queued texture deletions still run.
 `setSwapInterval` reports whether `VSync` is on, and swaps report
-`Swap::Synced` with it, `Swap::Presented` without. Test
-`frames_equal_to_the_one_on_display_are_not_drawn_again` (real offscreen
-context).
+`Swap::Synced` with it, `Swap::Presented` without.
 
 ## Theme shaders (Batocera)
 
@@ -242,8 +240,8 @@ Behaviors and quirks kept on purpose:
 * ES quirk: `Renderer_GL14` requests a **core** 1.4 context. Profiles only
   exist from GL 3.2; below that the profile mask is ignored and drivers
   return a legacy context with the fixed-function
-  pipeline[^glx-create-context][^egl-create-context]. Verified: Mesa
-  returns "4.6 (Compatibility Profile)", NVIDIA "4.6.0".
+  pipeline[^glx-create-context][^egl-create-context]: Mesa returns
+  "4.6 (Compatibility Profile)", NVIDIA "4.6.0".
 * ES never sets the texture environment; `GL_MODULATE` (GL's default) is
   what makes white-texture and alpha-texture draws work.
 * GLES 1.x requires power-of-two textures unless the driver exposes an NPOT
@@ -252,73 +250,13 @@ Behaviors and quirks kept on purpose:
   incomplete textures, exactly as in ES.
 * Every frame that is drawn is a whole repaint, like ES's.
 
-# Verification
+# Checks against the software renderer
 
-Commands run in the worktree on 2026-10-31 (system `libSDL2` 2.32.74):
-
-| Command | Result |
-|---|---|
-| `cargo fmt --check`, `cargo build`, `cargo build --no-default-features` | pass |
-| `cargo test` | 414 passed |
-| `cargo test --features gl14` / `--features gles1` | 440 passed each, including 15 `gl_legacy` tests |
-| `cargo clippy --all-targets -- -D warnings`, with `--features gl14`, `--features gles1`, `--features gl,gl14,gles1` | pass |
-| `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features` | pass (the backend is not part of the MiSTer build) |
-| `scripts/test-arm.sh` | pass (413 passed; one run hit an intermittent failure of `theme_data::tests::path_resolution`, unrelated to this backend, which passed on rerun) |
-
-Unit tests (no GPU): `convertColor` against ES's formula, blend factor and
-texture type constants, viewport against `Renderer::init` for each
-rotation, projection × identity model-view × viewport placing every pixel
-where the clip transform puts it (all rotations), the rotation-0 matrix
-against `orthoProjection`, scissor conversion for each rotation,
-`GpuVertex` layout (20 bytes, offsets 0 / 8 / 16, color bytes `r g b a`),
-batching (strip merging, state splits, line handling), ARGB→RGBA
-conversion, texel sizes checked by the upload wrappers.
-
-Integration tests (SDL `offscreen` driver, EGL; serialized with the other
-SDL tests; skipped with a message when no context can be created):
-
-* `renders_like_the_software_backend_on_a_real_context`: for each
-  `ScreenRotate` with screen offsets, a frame with a gradient, opaque and
-  translucent rectangles, a tinted alpha texture, a clipped RGBA texture,
-  `OneMinusDstColor/Zero` and `One/One` blends is drawn twice and read
-  back; every window pixel is compared with the software backend's frame
-  for the same display list (outside the screen area: black). Maximum
-  channel difference observed: 1. No GL error is raised.
-* `uploads_updates_and_deletes_textures_on_a_real_context`: atlas growth
-  re-upload, two updates of an alpha atlas and one inside a row of an RGBA
-  texture uploaded as their bounding rectangles (compared with the
-  software backend), the forced plain-RGBA (GLES 1.0) upload path, a `GL_LINES`
-  draw, deferred deletion of dropped textures, no GL error.
-* `effects_and_capture_match_the_software_renderer`: for each
-  `ScreenRotate` with screen offsets, five overlapping regions of every
-  effect (one partly off the screen) over the scene: the frame with
-  effects equals the software renderer's effects applied to the GL
-  frame exactly, and is within 2 of the software backend's frame with
-  effects; `capture_shown` returns the GL frame without effects; an
-  unchanged frame is skipped, a change of effects redraws, removing them
-  deletes the texture and the next frame is clean; no GL error.
-* `effect_areas_larger_than_the_texture_limit_are_drawn_in_tiles`: with a
-  16-texel texture limit, the 64x48 area drawn in tiles gives the same
-  pixels as in one piece, also through the plain RGBA upload path.
-
-Effects (2026-11-06): both tests pass with `--features gl14` on the NVIDIA
-driver and on Mesa llvmpipe, and with `--features gles1` on the NVIDIA
-driver (Mesa has no GLES 1 here).
-
-Contexts obtained on this machine:
-
-| Feature | Driver (glvnd EGL vendor) | Context | RGBA path |
-|---|---|---|---|
-| `gl14` | NVIDIA 615.71.10 | "4.6.0 NVIDIA" | `BgraRev` |
-| `gl14` | Mesa 26.2.6, Intel ARL (`__EGL_VENDOR_LIBRARY_FILENAMES=.../50_mesa.json`) | "4.6 (Compatibility Profile)" | `BgraRev` |
-| `gl14` | Mesa llvmpipe (`LIBGL_ALWAYS_SOFTWARE=1`) | "4.6 (Compatibility Profile)" | `BgraRev` |
-| `gles1` | NVIDIA 615.71.10 | "OpenGL ES 1.1 NVIDIA" | `BgraExt` (and `Convert`, forced) |
-| `gles1` | Mesa 26.2.6 | none: `eglCreateContext` fails with `EGL_BAD_ALLOC` (Debian's Mesa is built without GLES 1); the tests skip | — |
-
-Not verified here: a genuine GL 1.4-only or GLES 1.0-only driver
-(Raspberry Pi legacy firmware, Mali-400 class GPUs), the KMS/DRM SDL
-driver, and the command-line / setting that selects
-`RendererKind::OpenGlLegacy` (not part of this backend).
+The tests draw the same display lists here and with the software backend
+on a real context (SDL's `offscreen` driver) and compare every pixel, for
+each `ScreenRotate`: channels differ by 1 at most, and the screen effects
+are bit-identical. Debian's Mesa is built without GLES 1, so `gles1` needs
+another driver (NVIDIA's gives "OpenGL ES 1.1").
 
 [^es-gl14]: ES `Renderer_GL14.cpp`
 [^es-gles10]: ES `Renderer_GLES10.cpp`

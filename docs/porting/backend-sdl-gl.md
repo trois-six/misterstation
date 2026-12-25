@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Platform backend: SDL2 window/input and OpenGL renderer"
-description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
+description: "How the SDL2 window, input and presentation layer and the OpenGL 2.1 / OpenGL ES 2.0 renderer map onto EmulationStation's code, and where they differ and why."
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
 sources:
@@ -86,10 +86,10 @@ into the display-list renderer.
 | `SDL_GetDesktopDisplayMode`; `WindowWidth/Height`, `ScreenWidth/Height`, `ScreenOffsetX/Y`, `ScreenRotate` defaults | `compute_geometry` (0 means desktop mode for the window, window size for the screen) |
 | `setupWindow()` (GL attributes) | `gl::setup_window`: GL21 = profile `CORE`, 2.1; GLES20 = profile `ES`, 2.0; RGB 8/8/8, depth 24, double buffer, accelerated visual |
 | window flags `Windowed` / `FullscreenBorderless` / `SDL_WINDOW_FULLSCREEN` \| `getWindowFlags()` | `window_flags` (`SDL_WINDOW_OPENGL` only for the GL renderer) |
-| `SDL_CreateWindow("EmulationStation", SDL_WINDOWPOS_UNDEFINED_DISPLAY(i), ...)` | the title `MiSTerStation` (the owner's decision: what the user sees names MiSTerStation; window rules match the application id, from the binary's name, as Batocera's labwc rule `identifier="emulationstation"`, not the title), same position mask (`0x1FFF0000 \| display`); the development window (`desktop_window.rs`) has the same title |
-| (ES keeps the size it asked for) | **ES bug fixed**: `fit_geometry` takes the size of the window SDL created when the window manager gave another one (GNOME shrinks a `--windowed` window as large as the desktop to its work area): the window and, unless set, the screen follow it, with a warning `Window created at WxH instead of WxH`. ES drew a frame of the asked size, so only its top-left part showed and dialogs were off-center and cut. Not covered by the reference tests (no window there) |
+| `SDL_CreateWindow("EmulationStation", SDL_WINDOWPOS_UNDEFINED_DISPLAY(i), ...)` | the title `MiSTerStation` (what the user sees names MiSTerStation; window rules match the application id, from the binary's name, as Batocera's labwc rule `identifier="emulationstation"`, not the title), same position mask (`0x1FFF0000 \| display`); the development window (`desktop_window.rs`) has the same title |
+| (ES keeps the size it asked for) | **ES bug fixed**: `fit_geometry` takes the size of the window SDL created when the window manager gave another one (GNOME shrinks a `--windowed` window as large as the desktop to its work area): the window and, unless set, the screen follow it, with a warning `Window created at WxH instead of WxH`. ES drew a frame of the asked size, so only its top-left part showed and dialogs were off-center and cut. |
 | `createContext()` + GL vendor/renderer/version/extension logs | `GlBackend::new`: `gl_create_context`, `gl_make_current`, `glow::Context::from_loader_function`, same log lines |
-| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read); the file is MiSTerStation's 256x256 icon (`assets/brand/misterstation.png`) in place of ES's (the owner's decision) |
+| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read); the file is MiSTerStation's 256x256 icon (`assets/brand/misterstation.png`) in place of ES's |
 | `setSwapInterval()`: 1, then -1, else warn | `gpu::set_swap_interval` (shared with the fixed-function backends), same fallback and message |
 | `Renderer::init` viewport switch | `gpu::viewport`, applied once with `to_gl_rect` (`setViewport`) |
 | `Renderer::init` projection (`orthoProjection` + `rotate` + `translate`)[^es-transform] | `gpu::projection` (column-major MVP) |
@@ -194,14 +194,8 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
   (`gpu::gather_region`); whole rows are uploaded straight from the
   texels. A font atlas growing by a word of new glyphs uploads a strip
   of a few KB instead of the whole 2048x512 atlas (1 MB). The software
-  renderer ignores the rectangle (its `Texture` behavior is unchanged).
-  Measured with the wave 6 harness (`MS_FEATURES=sdl,gl`, `perf-stats`
-  builds log their upload counters when the backend is dropped): the
-  `metadata-editor` scenario (typing a name on the on-screen keyboard)
-  refreshes an atlas once, 3,193 bytes uploaded instead of 1,048,576; the
-  `idle`, `menu`, `system-scroll`, `gamelist-*` and `large-gamelist`
-  scenarios add no glyph after an atlas is first drawn (their names use
-  glyphs already there), so they upload the same bytes as before. On a
+  renderer ignores the rectangle. Typing a name on the on-screen keyboard
+  refreshes an atlas once: 3,193 bytes uploaded instead of 1,048,576. On a
   Raspberry Pi, where the driver copies (and on VideoCore IV tiles) every
   uploaded texel on the CPU, a whole atlas costs a few milliseconds per
   refresh; the rectangle costs microseconds. Cost: 16 bytes per
@@ -289,9 +283,9 @@ Batocera themes' pointwise `screenshader` effects and the menu background
   The legacy GL and Vulkan backends render the same effects and read
   their frame back too (see their notes).
 * An effect region is clipped to the screen before it is placed in the
-  window (`region_gl_rect`), as the software renderer clips it: a
-  `negative` region crossing the screen edge left the black window border
-  around a smaller screen inverted (white) before this fix.
+  window (`region_gl_rect`), as the software renderer clips it: otherwise a
+  `negative` region crossing the edge of a smaller screen would turn the
+  black window border around it white.
 
 ## Software renderer over SDL
 
@@ -364,20 +358,14 @@ when `VSync` is off or the driver refused it, so the main loop paces
 those frames too instead of spinning at the GPU's speed (ES spins
 there).
 
-Cost and gain, measured with the wave 6 harness (`MS_FEATURES=sdl,gl`,
-llvmpipe in Xvfb, which has no vertical blank: the "before" swaps
-reported `Swap::Synced` without waiting, so the loop spun):
-
-| Scenario / phase | Before: frames drawn per second, CPU | After |
-|---|---|---|
-| `idle` / idle (system view) | 172 full redraws, 57 % | 62 loop iterations, 0 redraws, 0.8 % |
-| `gamelist-detailed` / list-idle | 44 full redraws, 78 % | 62 iterations, 4 redraws (the list's own animation), 2.7 % |
-| `menu` / menu-idle | 50 full redraws, 92 % | 62 iterations, 0 redraws, 1.0 % |
+A still screen drops from 44 to 172 full redraws a second (57 to 92 % of a
+CPU core, on llvmpipe without a vertical blank) to 62 loop iterations
+without a redraw (0.8 to 1 % of a core; 2.7 % in a game list, whose own
+animation redraws 4 times a second).
 
 The comparison itself is the software renderer's (see
-[its notes](software-renderer.md#what-is-repainted)): a few microseconds per frame, against a full repaint
-and swap. On a Raspberry Pi, paced by `VSync`, a static screen no longer
-costs a GPU frame and a swap every refresh period.
+[its notes](software-renderer.md#what-is-repainted)): a few microseconds
+per frame, against a full repaint and swap.
 
 # Deviations from ES
 
@@ -411,86 +399,15 @@ Behaviors kept on purpose:
 * The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
   are a separate backend, see [the legacy OpenGL notes](backend-gl-legacy.md).
 
-# Verification
+# Checks against the software renderer
 
-Commands run in the worktree on 2026-10-31:
-
-| Command | Result |
-|---|---|
-| `cargo build`, `cargo build --no-default-features` | pass |
-| `cargo check --features gl`, `cargo check --features gles` | pass (system `libSDL2` isn't needed to check) |
-| `cargo test` | pass (the backend tests need SDL linked, see below) |
-| `cargo test --features gl,sdl-bundled` / `--features gles,sdl-bundled` | 40 passed, including 24 backend tests |
-| `cargo clippy --all-targets --features <default\|sdl\|gl\|gles\|gl,sdl-bundled\|gles,sdl-bundled> -- -D warnings` | no finding in `sdl.rs` / `gl.rs`; two pre-existing findings elsewhere (`core/window.rs` dead fields, `core/utils/thread_pool.rs` `new_without_default`) fail the default run |
-
-There is no system `libSDL2` on the development machine, so the tests link
-the bundled static SDL 2.26.4 (`sdl-bundled`). With only `gl` / `gles`,
-`cargo test` can't link.
-
-Unit tests (no GPU needed):
-
-* `sdl.rs`: `MonitorID` fallback, geometry defaults, window flags,
-  clip-rectangle transform against ES's `pushClipRect` formulas for each
-  `ScreenRotate`, `window_to_screen` as its inverse, clockwise rotation,
-  keyboard / text / quit / joystick / hat / device event mapping, ignored
-  events and repaint detection, `SDL_Keymod` bit values, the window icon
-  read through `ResourceManager` (`--features sdl`).
-* `gl.rs`: `convertColor` equivalence, blend factors, viewport against
-  `Renderer::init` for each rotation, projection + viewport placing every
-  pixel where the clip transform puts it (all rotations), the rotation-0
-  matrix against `orthoProjection`, scissor conversion, `GpuVertex` layout
-  (20 bytes, ES order), strip merging with degenerate joins, batch splits
-  on texture / blend / clip / primitive changes, line concatenation and
-  odd-vertex handling, ARGB→RGBA conversion.
-
-Integration tests (feature `sdl-bundled`, serialized by a lock since SDL
-may only be initialized from one thread at a time; `SDL_Quit` clears
-hints[^sdl-core], so the video driver hint is set before every init):
-
-* `software_frames_reach_the_window_surface`: SDL `dummy` driver; a 4x3
-  frame presented with offsets for each `ScreenRotate`, every pixel checked
-  in the window surface, outside area black.
-* `create_opens_display_and_input_and_can_be_recreated`: `create()` twice
-  on the `dummy` driver, geometry from the dummy desktop mode (1024x768),
-  event source calls, `shutdown()`, recreation after `SDL_Quit`.
-* `renders_through_an_offscreen_context`: SDL `offscreen` driver (EGL);
-  draws through `GlBackend` and reads the back buffer. It checks an
-  untextured quad, an alpha-texture quad tinted by the vertex color, the
-  scissor, re-upload after `Texture::update`, RGBA uploads through the
-  context's path and through the forced GLES conversion path, and deferred
-  deletion. On this machine it ran on a real GPU: desktop GL 4.6
-  (`BgraRev` path) with `gl` and OpenGL ES 3.2 (`BgraExt` path) with
-  `gles`. It skips itself, with a message, when no EGL display is
-  available.
-
-Wave 6 (2026-11-05), with the system `libSDL2` (sdl2-compat over SDL 3)
-and its `offscreen` driver, on the NVIDIA GPU and on Mesa llvmpipe
-(`__EGL_VENDOR_LIBRARY_FILENAMES=.../50_mesa.json`), with `gl` and
-`gles`:
-
-* `gl::screen_effects::tests::effects_and_capture_match_the_software_renderer`:
-  for each `ScreenRotate`, five overlapping effect regions (grayscale with
-  and without `colorize`, negative and scanlines with saturations) over
-  flat colors and a nearest-sampled image: every window pixel equals the
-  software renderer's presented frame (difference 0 on llvmpipe with
-  `gl` and `gles` and on NVIDIA with `gl`, 1 on NVIDIA with `gles`, the
-  test's bound); the frame read back
-  equals the software renderer's clean frame; unchanged frames are still
-  skipped, changed effects are not, and the GL objects are deleted with
-  the last effect.
-* Pure helpers: scanline parity and read-back orientation against
-  `screen_rect_to_window` for every pixel and rotation, region placement,
-  quad texture coordinates, effect parameters.
-* `renders_through_an_offscreen_context` (`sdl-bundled`): partial atlas
-  uploads keep the other texels.
-* `renderer::tests::updates_are_tracked_until_a_gpu_handle_is_set`,
-  `gpu::tests::regions_gather_like_a_row_by_row_copy`.
-
-Not verified here: the system-`libSDL2` link on a RetroPie image, the
-KMS/DRM video driver (not compiled into the bundled SDL on this machine),
-on-screen X11/Wayland windows (the tests use `dummy` and `offscreen`),
-real joysticks (GUID strings, vendor/product), and frame timing on a
-Raspberry Pi.
+The tests render through real contexts (SDL's `offscreen` driver) and
+through SDL's `dummy` driver, and compare the pixels with the software
+renderer's for each `ScreenRotate`: the screen effects are bit-identical,
+except on NVIDIA's OpenGL ES driver (off by one unit at most, see "Theme
+shaders"). SDL can only be initialized from one thread at a time and
+`SDL_Quit` clears the hints[^sdl-core], so these tests take a lock and set
+the video driver hint before every start.
 
 [^es-renderer]: ES `Renderer.cpp`
 [^es-gl21]: ES `Renderer_GL21.cpp`

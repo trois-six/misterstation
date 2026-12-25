@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "Platform backend: Vulkan renderer"
-description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
+description: "How the optional Vulkan 1.0 renderer, which EmulationStation does not have, is built, and what keeps its pixels equal to those of the OpenGL and software renderers."
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
 sources:
@@ -117,7 +117,8 @@ uploaded again as after a restart (`changed_surface_format`).
   frame. When the surface has no fixed extent (Wayland), the window's
   drawable size is compared every frame. A zero-sized (minimized) window
   skips frames until it has an area again.
-* `force` is ignored, as in the GL backend: every frame is fully drawn.
+* A frame equal to the one on display is skipped, and every other frame is
+  drawn whole (see [Performance notes](#performance-notes)).
 
 ## Batching and vertices
 
@@ -318,118 +319,20 @@ Known, accepted differences:
   mip levels are smoother than GL's and Vulkan's single-level bilinear
   filter. GL and Vulkan agree.
 
-# Verification
+# Checks against the software renderer
 
-Unit tests (no GPU): color conversion, blend factor mapping, viewport for
-each rotation, projection + viewport placing every pixel center exactly
-where `screen_rect_to_window` puts it (all rotations), depth range, scissor
-(full-screen clip, placed clip for each rotation, clamping, empty), vertex
-layout, batching (merges, splits on texture / blend / clip / primitive,
-lines), pipeline keys, texture formats and sizes, texel conversion,
-sampler indices, SPIR-V header and freshness, surface format / present
-mode / extent / image count / composite alpha choice, device ranking,
-queue family choice, memory type lookup, `SDL_WINDOW_VULKAN` flags.
+`vulkan/tests.rs` draws the same display lists with this painter, on every
+Vulkan device the loader reports, and with the software backend, and
+compares every window pixel for each `ScreenRotate`: channels differ by 2
+at most on llvmpipe, Intel (anv) and NVIDIA, and the screen effects are
+bit-identical to the software renderer's applied to the same frame. When
+the Khronos validation layer is installed, any error it reports fails the
+test.
 
-Rendering tests (`vulkan/tests.rs`), run on every Vulkan device the
-loader reports; skipped without a loader or device:
-
-* `renders_like_the_software_backend_on_every_device`: display lists are
-  recorded through the renderer API (`draw_rect`, `draw_triangle_strips`,
-  `push_clip_rect`, `set_matrix`, `draw_lines`), drawn by the software
-  backend and by the painter into an offscreen `B8G8R8A8_UNORM` image read
-  back after the frame. Every window pixel is compared, for each
-  `ScreenRotate` with screen offsets inside a larger window (black
-  outside the screen area). Scenes: opaque and translucent rectangles,
-  both gradient directions; RGBA textures 1:1, magnified, tinted, tiled
-  with `REPEAT`, a 2:1 linear minification; glyphs from an alpha atlas;
-  `ComponentList`'s inverting + additive selector over text, a multiply
-  blend created on demand; nested clip rectangles; a rotated rectangle
-  (generic triangle path); grid lines (end points excluded). It also
-  checks the pipeline count (the 9 prewarmed + the multiply one) and that
-  a repeated frame is identical.
-* `atlas_updates_and_dropped_textures_follow_the_frames`: an alpha atlas
-  updated between frames is refreshed; dropped textures are destroyed a
-  few frames later; 150 textures (three descriptor pools) render and are
-  all destroyed after being dropped.
-* `textures_survive_a_backend_restart`: the same textures drawn by two
-  successive painters (devices).
-* `screen_effects_and_capture_match_the_software_backend_on_every_device`:
-  six overlapping regions of every effect (two partly off the screen)
-  over rectangles and textures, for each `ScreenRotate`: the GPU's frame
-  with effects equals the software renderer's effects applied to the
-  GPU's own clean frame exactly, and the software backend's frame with
-  effects within 2 per channel; the next frame without effects is clean;
-  nothing exists before the first effect; the copy image covers the
-  largest region and is destroyed with the effects. Captures (rotations
-  0 and 1) match the software frame within 2 and equal a frame drawn for
-  the screen alone.
-* `sdl_backend_presents_and_can_be_recreated`: the whole backend through
-  `sdl::create` on SDL's `offscreen` video driver (SDL 3 based libSDL2
-  provides Vulkan there through `VK_EXT_headless_surface`): swapchain,
-  presentation with and without VSync, destruction and re-creation; screen
-  effects (swapchain recreated copyable, a change of effects redraws, an
-  unchanged frame is skipped) and a capture compared with the software
-  frame.
-
-The rendering tests create their instances with the Khronos validation
-layer when it is installed and fail on any error-severity message (the
-debug messenger counts them; tests print every message since they have no
-logger). They hold a lock: creating and destroying instances from several
-test threads at once crashed inside the Vulkan loader (1.4.363) while it
-negotiated with the NVIDIA ICD; the backend itself only uses Vulkan from
-the main thread.
-
-## Results
-
-Run in the worktree on 2026-10-31, with glslc (shaderc 2026.4),
-spirv-val and the Khronos validation layer installed:
-
-| Command | Result |
-|---|---|
-| `cargo fmt --check` | pass |
-| `cargo build`, `cargo build --no-default-features` | pass |
-| `cargo test` | pass |
-| `cargo test --features vulkan` | pass (28 Vulkan tests); `core::settings::tests::load_backward_compatibility_and_bad_maps` failed once in one run and passed in the reruns (not related to this backend) |
-| `cargo clippy --all-targets -- -D warnings` | pass |
-| `cargo clippy --all-targets --features vulkan,gl -- -D warnings` | pass |
-| `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features` | pass (the feature is off there) |
-| `scripts/test-arm.sh` | pass |
-
-Devices the rendering tests ran on, every pixel within 2 per channel of
-the software backend (the largest difference seen is 2), no validation
-message, also with synchronization validation
-(`VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true`):
-
-| Device | Driver |
-|---|---|
-| llvmpipe (LLVM 22.1.8, 256 bits) | Mesa lavapipe (CPU) |
-| Intel Graphics (Arrow Lake) | Mesa anv 26.2.6 |
-| NVIDIA RTX PRO 2000 Blackwell Laptop GPU | NVIDIA proprietary |
-
-The SDL test ran through SDL 3.4's offscreen driver (libSDL2 2.32 is
-sdl2-compat) on the best ranked device (the NVIDIA GPU).
-
-Wave 6 (2026-11-05): with the shared `backend::gpu` helpers, partial
-atlas uploads and the format choice, the 27 Vulkan tests pass on
-llvmpipe, Intel (anv) and the NVIDIA GPU with the validation layer
-enabled and no message (largest channel difference 2, unchanged), plus
-`swapchain::tests::surface_format_avoids_srgb_encoding_and_other_color_spaces`,
-`a_new_format_is_chosen_only_when_the_choice_changes` and
-`regions_are_written_tightly_packed`. The painter replacement on a
-format change is not exercised (it needs a surface whose formats
-change).
-
-Screen effects (2026-11-06): the effects test passes on llvmpipe, Intel
-(anv) and the NVIDIA GPU with the validation layer enabled (also with
-synchronization validation) and no message, the effects bit-identical to
-the software renderer's on each device (frames within 2 of the software
-backend, as above); the SDL test runs the effects and a capture through
-a real swapchain on the NVIDIA GPU.
-
-Not verified here: on-screen X11 / Wayland / KMS windows (window resize
-and `SUBOPTIMAL` paths), a separate present queue family, big-endian hosts
-(the `R8G8B8A8` conversion path is unit tested only), Raspberry Pi v3dv,
-and frame timing.
+These tests hold a lock: creating and destroying instances from several
+threads at once crashed inside the Vulkan loader (1.4.363) while it
+negotiated with the NVIDIA driver. The backend itself uses Vulkan from the
+main thread only.
 
 # Performance notes
 
@@ -455,19 +358,17 @@ and frame timing.
   or presented: the presentation engine keeps showing the last image.
   Every drawn frame is a whole repaint, so which swapchain image comes
   next never matters. A frame that could not be presented (minimized,
-  out of date, error) is never followed by a skip. Not exercised by the
-  offscreen tests (it needs a window and a swapchain); the GL backends'
-  same logic is tested on real contexts.
+  out of date, error) is never followed by a skip.
 * `Backend::last_swap`: `Swap::Unchanged` for a skipped or unpresented
   frame, `Swap::Synced` after a FIFO present (`VSync`: the acquire and
   the frame fences pace the loop, as ES's swap does), `Swap::Presented`
   after a mailbox or immediate one (`VSync` off), which the main loop
-  paces at the refresh rate (`present_swap`, unit tested).
+  paces at the refresh rate (`present_swap`).
 
-# Open issues
+# Limits
 
-* Vulkan portability (MoltenVK) would need `VK_KHR_portability_enumeration`
-  and is not attempted.
+* Vulkan portability (MoltenVK) is not supported: it needs
+  `VK_KHR_portability_enumeration`.
 
 [^es-renderer]: ES `Renderer.cpp`
 [^es-gles20]: ES `Renderer_GLES20.cpp`
