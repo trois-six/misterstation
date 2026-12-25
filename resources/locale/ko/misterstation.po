@@ -1101,6 +1101,7 @@ msgstr "오른쪽 아날로그 스틱으로 볼륨 조절"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "오른쪽 스틱을 위/아래로 움직여 오디오 볼륨을 높이거나 낮춥니다."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "건 움직임 허용 오차"
 
@@ -2014,8 +2015,20 @@ msgstr "도움말 표시"
 msgid "ENABLE FILTERS"
 msgstr "게임 필터 활성화"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "아동 모드에서 시작 메뉴 비활성화"
+msgid "DISABLE START MENU"
+msgstr "시작 메뉴 비활성화"
+
+msgid "ALWAYS SHOW"
+msgstr "항상 표시"
+
+msgid "DISABLE IN KID MODE"
+msgstr "아동 모드에서 비활성화"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "키오스크 모드에서 비활성화"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "아동 및 키오스크 모드에서 비활성화"
 
 msgid "VRAM LIMIT"
 msgstr "VRAM 제한"

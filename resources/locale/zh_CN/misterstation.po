@@ -1104,6 +1104,7 @@ msgstr "右侧模拟摇杆改变音量"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "枪支移动容忍度"
 
@@ -2017,8 +2018,20 @@ msgstr "显示帮助"
 msgid "ENABLE FILTERS"
 msgstr "启用游戏筛选"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "儿童模式下禁用开始菜单"
+msgid "DISABLE START MENU"
+msgstr "禁用开始菜单"
+
+msgid "ALWAYS SHOW"
+msgstr "始终显示"
+
+msgid "DISABLE IN KID MODE"
+msgstr "儿童模式下禁用"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "信息亭模式下禁用"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "儿童和信息亭模式下禁用"
 
 msgid "VRAM LIMIT"
 msgstr "限制 VRAM"

@@ -979,6 +979,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Mișcă joystick-ul drept sus/jos pentru a crește sau scădea volumul audio."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERANȚA LA MIȘCAREA PUȘTII"
 

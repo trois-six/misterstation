@@ -778,6 +778,13 @@ fn has_media(file: &FileDataRef, local_art: bool, video: bool) -> bool {
     }
 }
 
+/// `isStartMenuDisabled`: START does not open the main menu in the kid or
+/// kiosk mode, as DISABLE START MENU says.
+fn is_start_menu_disabled() -> bool {
+    (ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu"))
+        || (ui_mode_controller::is_ui_mode_kiosk() && settings::get_bool("DisableKioskStartMenu"))
+}
+
 impl ViewController {
     /// `ViewController(window)`.
     fn new() -> Rc<Self> {
@@ -1734,6 +1741,9 @@ impl ViewController {
     }
 
     pub fn get_game_list_view(&self, system: &SystemDataRef) -> IGameListViewRef {
+        // bundled custom collections are displayed by the bundle's view, never by one of their own
+        let system = &collection_system_manager::get_system_to_view(system);
+
         //if we already made one, return that one
         if let Some(view) = self.find_game_list_view(system) {
             return view;
@@ -1888,10 +1898,7 @@ impl ViewController {
         }
 
         // open menu
-        if !(ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu"))
-            && config.is_mapped_to("start", input)
-            && input.value != 0
-        {
+        if !is_start_menu_disabled() && config.is_mapped_to("start", input) && input.value != 0 {
             // open menu
             window::push_gui(gui_component::make(GuiMenu::new()));
             return true;
@@ -1969,8 +1976,7 @@ impl ViewController {
     fn hold_shortcut(&self, shortcut: Shortcut, run: bool) -> bool {
         match shortcut {
             Shortcut::Menu => {
-                if ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu")
-                {
+                if is_start_menu_disabled() {
                     return false;
                 }
                 if run {
@@ -2348,6 +2354,13 @@ impl ViewController {
         let mut viewport_top_map: Vec<(SystemDataRef, i32)> = Vec::new();
         let old_views = std::mem::take(&mut *self.game_list_views.borrow_mut());
         for (system, view) in &old_views {
+            // bundled custom collections are displayed by the bundle's view, don't restore their old cursor onto it
+            if !Rc::ptr_eq(
+                &collection_system_manager::get_system_to_view(system),
+                system,
+            ) {
+                continue;
+            }
             let mut v = view.borrow_mut();
             cursor_map.push((system.clone(), v.get_cursor()));
             viewport_top_map.push((system.clone(), v.get_viewport_top()));
@@ -2445,7 +2458,7 @@ impl ViewController {
         };
 
         prompts = current.borrow_mut().get_help_prompts();
-        if !(ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu")) {
+        if !is_start_menu_disabled() {
             prompts.push(("start".to_owned(), "menu".to_owned()));
         }
 
@@ -2614,9 +2627,7 @@ impl GuiComponent for ViewControllerGui {
     /// Batocera: START's MENU prompt opens the main menu; the others are
     /// the current view's.
     fn help_prompt_action(&mut self, button: &str) -> bool {
-        if button == "start"
-            && !(ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu"))
-        {
+        if button == "start" && !is_start_menu_disabled() {
             window::push_gui(gui_component::make(GuiMenu::new()));
             return true;
         }
@@ -2681,6 +2692,7 @@ pub(crate) mod test_util {
             ("ScreenSaverControls", true),
             ("SplashScreen", false),
             ("DisableKidStartMenu", true),
+            ("DisableKioskStartMenu", false),
             ("Debug", false),
             ("UseFullscreenPaging", false),
         ] {
@@ -3407,6 +3419,18 @@ mod tests {
         assert_eq!(prompts, [("a".to_owned(), "launch".to_owned())]);
         deinit();
         settings::set_string("UIMode", "Full");
+    }
+
+    #[test]
+    fn kiosk_mode_disables_the_start_menu_when_asked() {
+        let _env = setup();
+        settings::set_bool("DisableKioskStartMenu", true);
+        assert!(!is_start_menu_disabled(), "full mode");
+        settings::set_bool("ForceKiosk", true);
+        assert!(is_start_menu_disabled());
+        settings::set_bool("DisableKioskStartMenu", false);
+        assert!(!is_start_menu_disabled(), "kid mode's setting alone");
+        settings::set_bool("ForceKiosk", false);
     }
 
     #[test]

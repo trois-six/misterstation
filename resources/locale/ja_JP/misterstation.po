@@ -1101,6 +1101,7 @@ msgstr "右アナログスティックで音量調整をします"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "右スティックを上下に動かして、音量を上げ下げします"
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "ガンコン移動公差(許容誤差範囲)"
 
@@ -2014,8 +2015,20 @@ msgstr "オンスクリーン ヘルプ"
 msgid "ENABLE FILTERS"
 msgstr "ゲームフィルタを有効"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "キッズモードでスタートメニューを無効"
+msgid "DISABLE START MENU"
+msgstr "スタートメニューを無効"
+
+msgid "ALWAYS SHOW"
+msgstr "常に表示"
+
+msgid "DISABLE IN KID MODE"
+msgstr "キッズモードで無効"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "簡易モードで無効"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "キッズモードと簡易モードで無効"
 
 msgid "VRAM LIMIT"
 msgstr "VRAM 制限(ESテーマ用)"

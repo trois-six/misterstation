@@ -254,8 +254,24 @@ msgid "USE FULL SCREEN PAGING FOR LB/RB"
 msgstr "ПРОКРУТКА LB/RB ПО ЦЕЛОМУ ЭКРАНУ"
 
 # machine translation, to review
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "ОТКЛЮЧИТЬ МЕНЮ START В ДЕТСКОМ РЕЖИМЕ"
+msgid "ALWAYS SHOW"
+msgstr "ВСЕГДА ПОКАЗЫВАТЬ"
+
+# machine translation, to review
+msgid "DISABLE IN KID MODE"
+msgstr "ОТКЛЮЧИТЬ В ДЕТСКОМ РЕЖИМЕ"
+
+# machine translation, to review
+msgid "DISABLE IN KIOSK MODE"
+msgstr "ОТКЛЮЧИТЬ В РЕЖИМЕ КИОСКА"
+
+# machine translation, to review
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "ОТКЛЮЧИТЬ В ДЕТСКОМ РЕЖИМЕ И РЕЖИМЕ КИОСКА"
+
+# machine translation, to review
+msgid "DISABLE START MENU"
+msgstr "ОТКЛЮЧИТЬ МЕНЮ START"
 
 # machine translation, to review
 msgid "SAVE METADATA"

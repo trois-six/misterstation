@@ -1109,6 +1109,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Двигайте правый стик вверх/вниз, чтобы увеличить или уменьшить громкость."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
 
@@ -2025,8 +2026,20 @@ msgstr "ЭКРАННЫЕ ПОДСКАЗКИ"
 msgid "ENABLE FILTERS"
 msgstr "ВКЛЮЧИТЬ ФИЛЬТРАЦИЮ ИГР"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "ОТКЛЮЧИТЬ МЕНЮ START В ДЕТСКОМ РЕЖИМЕ"
+msgid "DISABLE START MENU"
+msgstr "ОТКЛЮЧИТЬ МЕНЮ START"
+
+msgid "ALWAYS SHOW"
+msgstr "ВСЕГДА ПОКАЗЫВАТЬ"
+
+msgid "DISABLE IN KID MODE"
+msgstr "ОТКЛЮЧИТЬ В ДЕТСКОМ РЕЖИМЕ"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "ОТКЛЮЧИТЬ В РЕЖИМЕ КИОСКА"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "ОТКЛЮЧИТЬ В ДЕТСКОМ РЕЖИМЕ И РЕЖИМЕ КИОСКА"
 
 msgid "VRAM LIMIT"
 msgstr "ЛИМИТ VRAM"

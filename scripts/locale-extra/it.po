@@ -254,8 +254,24 @@ msgid "USE FULL SCREEN PAGING FOR LB/RB"
 msgstr "LB/RB SCORRONO DI UNA PAGINA INTERA"
 
 # machine translation, to review
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "DISATTIVA MENU START IN MODALITÀ BAMBINI"
+msgid "ALWAYS SHOW"
+msgstr "MOSTRA SEMPRE"
+
+# machine translation, to review
+msgid "DISABLE IN KID MODE"
+msgstr "DISATTIVA IN MODALITÀ BAMBINI"
+
+# machine translation, to review
+msgid "DISABLE IN KIOSK MODE"
+msgstr "DISATTIVA IN MODALITÀ KIOSK"
+
+# machine translation, to review
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "DISATTIVA IN MODALITÀ BAMBINI E KIOSK"
+
+# machine translation, to review
+msgid "DISABLE START MENU"
+msgstr "DISATTIVA MENU START"
 
 # machine translation, to review
 msgid "SAVE METADATA"

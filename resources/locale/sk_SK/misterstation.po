@@ -967,6 +967,7 @@ msgstr "Prepne funkcionalitu tlačidiel Juh a Východ"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "Ovládať MiSTerStation iba prvým joystickom"
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "Tolerancia pohybu zbrane"
 

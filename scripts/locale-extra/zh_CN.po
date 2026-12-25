@@ -241,8 +241,24 @@ msgid "USE FULL SCREEN PAGING FOR LB/RB"
 msgstr "LB/RB 整屏翻页"
 
 # machine translation, to review
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "儿童模式下禁用开始菜单"
+msgid "ALWAYS SHOW"
+msgstr "始终显示"
+
+# machine translation, to review
+msgid "DISABLE IN KID MODE"
+msgstr "儿童模式下禁用"
+
+# machine translation, to review
+msgid "DISABLE IN KIOSK MODE"
+msgstr "信息亭模式下禁用"
+
+# machine translation, to review
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "儿童和信息亭模式下禁用"
+
+# machine translation, to review
+msgid "DISABLE START MENU"
+msgstr "禁用开始菜单"
 
 # machine translation, to review
 msgid "SAVE METADATA"

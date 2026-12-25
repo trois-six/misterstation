@@ -864,8 +864,9 @@ msgstr "Switches the South and East buttons' functionality"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
-msgstr "GUN MOVE TOLERANCE"
+msgstr "GUN MOVE TOLERENCE"
 
 msgid "SAVE"
 msgstr "SAVE"

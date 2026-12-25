@@ -1106,6 +1106,7 @@ msgstr "ANALOGICO DESTRO REGOLA IL VOLUME"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Muovi l'analogico destro su/giù per alzare o abbassare il volume."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "MUOVI LA TOLLERANZA DELLA PISTOLA"
 
@@ -2023,8 +2024,20 @@ msgstr "MOSTRA AIUTO SU SCHERMO"
 msgid "ENABLE FILTERS"
 msgstr "ABILITA IL FILTRAGGIO DEI GIOCHI"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "DISATTIVA MENU START IN MODALITÀ BAMBINI"
+msgid "DISABLE START MENU"
+msgstr "DISATTIVA MENU START"
+
+msgid "ALWAYS SHOW"
+msgstr "MOSTRA SEMPRE"
+
+msgid "DISABLE IN KID MODE"
+msgstr "DISATTIVA IN MODALITÀ BAMBINI"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "DISATTIVA IN MODALITÀ KIOSK"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "DISATTIVA IN MODALITÀ BAMBINI E KIOSK"
 
 msgid "VRAM LIMIT"
 msgstr "LIMITE VRAM"

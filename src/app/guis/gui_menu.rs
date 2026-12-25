@@ -865,14 +865,34 @@ fn open_ui_settings() {
     // enable filters (ForceDisableFilters)
     add_enable_filters_row(&mut s, tr("ENABLE FILTERS"), "");
 
-    // hide start menu in Kid Mode
-    s.add_switch(
-        tr("DISABLE START MENU IN KID MODE"),
-        "",
-        "DisableKidStartMenu",
-        true,
-        None,
+    // hide start menu in Kid and/or Kiosk Mode
+    let disable_start = OptionListComponent::<String>::new(tr("DISABLE START MENU"), false);
+    let now = (
+        settings::get_bool("DisableKidStartMenu"),
+        settings::get_bool("DisableKioskStartMenu"),
     );
+    for (label, value, modes) in [
+        (tr("ALWAYS SHOW"), "none", (false, false)),
+        (tr("DISABLE IN KID MODE"), "kid", (true, false)),
+        (tr("DISABLE IN KIOSK MODE"), "kiosk", (false, true)),
+        (tr("DISABLE IN KID AND KIOSK MODES"), "both", (true, true)),
+    ] {
+        disable_start
+            .borrow_mut()
+            .add(label, value.to_owned(), now == modes);
+    }
+    s.add_with_label(tr("DISABLE START MENU"), disable_start.clone());
+    s.add_save_func(move || {
+        let selected = disable_start.borrow().get_selected();
+        settings::set_bool(
+            "DisableKidStartMenu",
+            selected == "kid" || selected == "both",
+        );
+        settings::set_bool(
+            "DisableKioskStartMenu",
+            selected == "kiosk" || selected == "both",
+        );
+    });
 
     add_batocera_ui_settings(&mut s, &flags);
 
@@ -3009,7 +3029,7 @@ pub(crate) mod tests {
             "START ON GAMELIST",
             "ON-SCREEN HELP",
             "ENABLE FILTERS",
-            "DISABLE START MENU IN KID MODE",
+            "DISABLE START MENU",
         ]);
         assert_rows(
             &top_settings_labels(),

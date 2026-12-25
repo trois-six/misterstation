@@ -249,8 +249,24 @@ msgid "USE FULL SCREEN PAGING FOR LB/RB"
 msgstr "LB/RB로 전체 화면 페이지 넘김"
 
 # machine translation, to review
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "아동 모드에서 시작 메뉴 비활성화"
+msgid "ALWAYS SHOW"
+msgstr "항상 표시"
+
+# machine translation, to review
+msgid "DISABLE IN KID MODE"
+msgstr "아동 모드에서 비활성화"
+
+# machine translation, to review
+msgid "DISABLE IN KIOSK MODE"
+msgstr "키오스크 모드에서 비활성화"
+
+# machine translation, to review
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "아동 및 키오스크 모드에서 비활성화"
+
+# machine translation, to review
+msgid "DISABLE START MENU"
+msgstr "시작 메뉴 비활성화"
 
 # machine translation, to review
 msgid "SAVE METADATA"

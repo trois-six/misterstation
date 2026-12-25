@@ -976,6 +976,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Beweeg de rechterstick omhoog of omlaag om het audiovolume te verhogen of te verlagen."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "GUN BEWEGING TOLERANTIE"
 

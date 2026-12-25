@@ -627,6 +627,7 @@ impl Settings {
         b.insert(s("SplashScreen"), true);
         st.insert(s("StartupSystem"), s(batocera_or_es("lastsystem", "")));
         b.insert(s("DisableKidStartMenu"), true);
+        b.insert(s("DisableKioskStartMenu"), false);
 
         b.insert(s("VSync"), true);
 
@@ -2072,11 +2073,11 @@ mod tests {
         assert_eq!(s.get_string("AudioDevice"), "Master");
         assert_eq!(s.get_string("FbDevice"), "/dev/fb0");
         assert!(s.get_map("RandomCollectionSystems").is_empty());
-        // ES: 46 bools, 16 ints, 24 strings, 3 maps outside the _RPI_ /
+        // ES: 47 bools, 16 ints, 24 strings, 3 maps outside the _RPI_ /
         // _OMX_ branches, plus the 3 MiSTerStation strings; _OMX_ (feature
         // `omxplayer`) adds 1 int and 3 strings
         let omx = usize::from(cfg!(feature = "omxplayer"));
-        assert_eq!(s.bool_map.len(), 46);
+        assert_eq!(s.bool_map.len(), 47);
         assert_eq!(s.int_map.len(), 16 + omx);
         assert_eq!(s.string_map.len(), 24 + 3 + 3 * omx);
         assert_eq!(s.map_int_map.len(), 3);

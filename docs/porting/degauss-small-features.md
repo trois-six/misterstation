@@ -6,9 +6,9 @@ tags: [porting, degauss, input, settings, images, themes, rotation, scrapers, mi
 status: draft
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Options (Navigation, Shortcuts, Appearance, Display), Folder Options, System and category images, Scraping with ScreenScraper (PolyForm Noncommercial: behaviour only)" }
-  - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }
-  - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h", title: "EmulationStation TextListComponent::update (the marquee)" }
-  - { id: es-ss, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.cpp", title: "EmulationStation ScreenScraperRequest::processGame (region fallbacks)" }
+  - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }
+  - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/components/TextListComponent.h", title: "EmulationStation TextListComponent::update (the marquee)" }
+  - { id: es-ss, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/ScreenScraper.cpp", title: "EmulationStation ScreenScraperRequest::processGame (region fallbacks)" }
   - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output" }
 ---
 
@@ -48,7 +48,7 @@ HOLD X, HOLD Y), NONE by default.
 | Search This Folder | SEARCH (`search`) | Y's FILTER GAMES BY TEXT | Y's search of every game |
 | Jump to Letter | NEXT LETTER (`letter`) | QUICK JUMP LETTER's R2 | - |
 | Actions | OPTIONS (`options`) | SELECT's game list options (not in kid mode) | SELECT's quick access menu |
-| Menu | MAIN MENU (`menu`) | START (not with DISABLE START MENU IN KID MODE) | same |
+| Menu | MAIN MENU (`menu`) | START (not where DISABLE START MENU hides it) | same |
 | Start Attract Mode | START SCREENSAVER (`screensaver`) | the screensaver | same |
 
 How it works (`hold_shortcuts::step`, `advance`):

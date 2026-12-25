@@ -1113,6 +1113,7 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Mueva el joystick derecho hacia arriba o hacia abajo para subir o bajar el volumen del audio."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "TOLERANCIA AL MOVIMIENTO DEL ARMA"
 
@@ -2030,8 +2031,20 @@ msgstr "MOSTRAR AYUDA EN PANTALLA"
 msgid "ENABLE FILTERS"
 msgstr "ACTIVAR FILTRADO DE JUEGOS"
 
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "DESACTIVAR MENÚ START EN MODO INFANTIL"
+msgid "DISABLE START MENU"
+msgstr "DESACTIVAR MENÚ START"
+
+msgid "ALWAYS SHOW"
+msgstr "MOSTRAR SIEMPRE"
+
+msgid "DISABLE IN KID MODE"
+msgstr "DESACTIVAR EN MODO INFANTIL"
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr "DESACTIVAR EN MODO RESTRINGIDO"
+
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "DESACTIVAR EN MODOS INFANTIL Y RESTRINGIDO"
 
 msgid "VRAM LIMIT"
 msgstr "LÍMITE DE VRAM"

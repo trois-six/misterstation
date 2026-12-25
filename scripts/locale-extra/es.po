@@ -247,8 +247,24 @@ msgid "USE FULL SCREEN PAGING FOR LB/RB"
 msgstr "PAGINAR A PANTALLA COMPLETA CON LB/RB"
 
 # machine translation, to review
-msgid "DISABLE START MENU IN KID MODE"
-msgstr "DESACTIVAR MENÚ START EN MODO INFANTIL"
+msgid "ALWAYS SHOW"
+msgstr "MOSTRAR SIEMPRE"
+
+# machine translation, to review
+msgid "DISABLE IN KID MODE"
+msgstr "DESACTIVAR EN MODO INFANTIL"
+
+# machine translation, to review
+msgid "DISABLE IN KIOSK MODE"
+msgstr "DESACTIVAR EN MODO RESTRINGIDO"
+
+# machine translation, to review
+msgid "DISABLE IN KID AND KIOSK MODES"
+msgstr "DESACTIVAR EN MODOS INFANTIL Y RESTRINGIDO"
+
+# machine translation, to review
+msgid "DISABLE START MENU"
+msgstr "DESACTIVAR MENÚ START"
 
 # machine translation, to review
 msgid "SAVE METADATA"

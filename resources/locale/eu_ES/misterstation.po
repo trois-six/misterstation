@@ -976,6 +976,7 @@ msgstr "ESKUINEKO PALANKAK BOLUMENA ALDATZEN DU"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Mugitu eskuineko palanka gora/behera bolumena igo edo jaisteko."
 
+#. Batocera 43.1: GUN MOVE TOLERENCE
 msgid "GUN MOVE TOLERANCE"
 msgstr "PISTOLAREN MUGITZE TOLERANTZIA"
 

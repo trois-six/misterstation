@@ -2068,7 +2068,19 @@ msgstr ""
 msgid "ENABLE FILTERS"
 msgstr ""
 
-msgid "DISABLE START MENU IN KID MODE"
+msgid "DISABLE START MENU"
+msgstr ""
+
+msgid "ALWAYS SHOW"
+msgstr ""
+
+msgid "DISABLE IN KID MODE"
+msgstr ""
+
+msgid "DISABLE IN KIOSK MODE"
+msgstr ""
+
+msgid "DISABLE IN KID AND KIOSK MODES"
 msgstr ""
 
 msgid "VRAM LIMIT"
