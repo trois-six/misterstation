@@ -121,7 +121,7 @@ Details: [controllers shared with Main](mister-system-input.md).
   game launched by it may have restarted the manager.
 * Moving an axis and typing allocate nothing.
 
-[^es-inputconfig]: InputConfig.cpp
-[^batocera-inputconfig]: Batocera InputConfig.cpp
-[^es-inputmanager]: InputManager.cpp
-[^es-gui-input-config]: GuiInputConfig.cpp
+[^es-inputconfig]: InputConfig.cpp[^batocera-inputconfig]:
+ Batocera InputConfig.cpp[^es-inputmanager]:
+ InputManager.cpp[^es-gui-input-config]:
+ GuiInputConfig.cpp

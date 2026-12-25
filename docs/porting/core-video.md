@@ -242,9 +242,9 @@ width is not a multiple of theirs: the buffers have 256 spare bytes
 | libVLC starts once, with the subtitle file of the first component | `VideoVlcComponent::setup_vlc` |
 | muting takes effect at the next loop, unmuting never during a playback | `handle_looping` |
 
-[^es-video-h]: VideoComponent.h
-[^vlc-input]: libVLC 3.0 LoadSlaves (src/input/input.c)
-[^vlc-subtitles]: libVLC 3.0 subtitles_Detect (src/input/subtitles.c)
-[^batocera-splash]: Batocera batocera-splash package (splash.srt)
-[^vlc-subsdec]: libVLC 3.0 text subtitle decoder (modules/codec/subsdec.c)
-[^ffmpeg]: FFmpeg 9.0.3
+[^es-video-h]: VideoComponent.h[^vlc-input]:
+ libVLC 3.0 LoadSlaves (src/input/input.c)[^vlc-subtitles]:
+ libVLC 3.0 subtitles_Detect (src/input/subtitles.c)[^batocera-splash]:
+ Batocera batocera-splash package (splash.srt)[^vlc-subsdec]:
+ libVLC 3.0 text subtitle decoder (modules/codec/subsdec.c)[^ffmpeg]:
+ FFmpeg 9.0.3
