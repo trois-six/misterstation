@@ -1,10 +1,10 @@
 use std::sync::atomic::{AtomicU16, Ordering};
 
 use super::super::tests::{Fake, answer, json as answer_json, until};
-use super::super::{self as streaming, Started};
 use super::*;
 use crate::core::audio_manager;
 use crate::core::settings;
+use crate::core::streaming::{self as streaming, Started};
 
 /// The port of the fake Plex daemon, 0 when there is none: every other
 /// service is then not installed.

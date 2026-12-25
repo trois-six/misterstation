@@ -145,7 +145,8 @@ else
     -UFREETYPE_INCLUDE_DIR_ft2build -UFREETYPE_INCLUDE_DIR_freetype2
 fi
 
-# 4. FreeImage 3: the system's, else Debian's last packages.
+# 4. FreeImage 3: the system's, else Debian's last packages. The header
+# tells the version where the package has no freeimage.pc (Ubuntu's).
 fi_version=3.18.0+ds2-11+b5
 fetch_deb() { # dir file sha1 (the name of the archive's file) sha256
   if ! echo "$4  $1/$2" | sha256sum -c --status 2>/dev/null; then
@@ -158,8 +159,10 @@ fetch_deb() { # dir file sha1 (the name of the archive's file) sha256
   fi
   dpkg-deb -x "$1/$2" "$1/root"
 }
-case "$(pkg-config --modversion freeimage 2>/dev/null || true)" in
-  3.*)
+fi_system=$(pkg-config --modversion freeimage 2>/dev/null ||
+  printf '#include <FreeImage.h>\nFREEIMAGE_MAJOR_VERSION.\n' | cc -E -P - 2>/dev/null | tail -n 1)
+case "$fi_system" in
+  3.* | "3 .")
     # forget previously configured private ones
     set -- "$@" -UFreeImage_INCLUDE_DIR -UFreeImage_LIBRARY_REL -UCMAKE_BUILD_RPATH
     ;;

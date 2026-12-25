@@ -205,7 +205,7 @@ jobs:
           # shellcheck disable=SC2086 # a list of package names
           sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES \
             vlc-plugin-base libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
-            libcec-dev glslc spirv-tools mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers \
+            libcec-dev libp8-platform-dev glslc spirv-tools mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers \
             libgl1-mesa-dri
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
