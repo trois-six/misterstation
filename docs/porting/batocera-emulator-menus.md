@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Batocera emulator and option menus (E2, E5)"
-description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS and the global defaults of GAME SETTINGS from the options engine, in ES's menu look, with MiSTer mode offering the core choice and the MGL options only, their costs and the Batocera bugs fixed."
+title: "Batocera emulator and option menus"
+description: "The menus that choose an emulator or core and set its options, for all systems, one system or one game: what they show on a MiSTer and elsewhere, where the values are stored and what differs from Batocera."
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
 sources:
@@ -15,13 +15,11 @@ sources:
 
 # Batocera emulator and option menus
 
-Wave 2f of the Batocera features: E2 (the emulator and core
-of a system, and of a game, D9) and E5 (the menus generated from the
-options engine[^options]), re-implemented from Batocera's
-behavior[^b-menu], not copied. As decided for every Batocera menu, ES's
-menu look is kept: the menus are built with the `GuiSettings`
-framework[^menus], and a theme without group styles hides the
-group headers.
+These menus choose the emulator and core of a system or a game, and set
+the options the [options engine](batocera-options.md)[^options] knows for
+them. They behave as Batocera's[^b-menu] and keep ES's look: they are
+built with the `GuiSettings` framework[^menus], and a theme without group
+styles hides the group headers.
 
 | Batocera | Rust |
 |---|---|
@@ -44,11 +42,11 @@ All values are system configuration keys (`core::system_conf`, kept in
 | ADVANCED GAME OPTIONS | `<system>["<file>"].emulator` / `.core` (`FileData::set_emulator` / `set_core`), `<system>["<file>"].<option>` |
 | GAME SETTINGS | `global.<option>` (an option whose value starts with `global.` is stored under it) |
 
-Batocera wrote EMULATOR SETTINGS to `es_settings.cfg` and its option menus
-to `batocera.conf`: both are the same store here, the one
-`SystemData::get_emulator` / `get_core` read.
+Batocera keeps EMULATOR SETTINGS in `es_settings.cfg` and the options in
+`batocera.conf`; here both are in the store `SystemData::get_emulator` and
+`get_core` read.
 
-# E2: EMULATOR SETTINGS
+# EMULATOR SETTINGS
 
 * Lists the game systems with a choice: more than one emulator, or more
   than one core in all (`has_emulator_selection`; Batocera's rule, which
@@ -61,7 +59,7 @@ to `batocera.conf`: both are the same store here, the one
   `<emulators>`), stored as the emulator and core pair. The core goes
   into the MGL (`Mgl::set_core`)[^launch].
 
-# E5: option menus
+# Option menus
 
 ## ADVANCED SYSTEM OPTIONS and ADVANCED GAME OPTIONS
 
@@ -99,8 +97,8 @@ In Batocera's order:
 5. AUTOCONFIGURE CONTROLLERS (AUTO, ON stores `0`, OFF `1`, in
    `.disableautocontrollers`) when the emulator or core has the
    `autocontrollers` flag.
-6. In a game's menu: LAUNCH THIS GAME AT STARTUP (E10,
-   `FileData::set_startup_game`, changed only when switched).
+6. In a game's menu: LAUNCH THIS GAME AT STARTUP
+   (`FileData::set_startup_game`, changed only when switched).
 
 Choosing another emulator stores it at once, saves the other rows and
 rebuilds the menu for the new emulator (Batocera reopens the menu from
@@ -143,7 +141,7 @@ emulators or options in the catalog).
   options set in it as its description ("NAME : VALUE", one per line),
   refreshed when the submenu closes.
 
-## VIDEO MODE lists (L2)
+## VIDEO MODE lists
 
 On a Batocera installation, a `videomodes` / `videomode` option of a
 system or a game, the legacy VIDEO MODE row (`videomode` flag) and the
@@ -160,10 +158,10 @@ filled the same way.
   run, a few hundred ms on a Pi). Batocera 43.1 runs the script before
   the menu opens; the list is the same once filled.
 * Once the modes are there, the selection is the one made meanwhile
-  when offered, else AUTO (Batocera's selection of a mode the script no
-  longer lists). The system and game options keep a stored mode the
-  script does not list as an entry (the system lists' fix below); the
-  legacy and global rows select AUTO, as Batocera.
+  when offered, else AUTO, as Batocera for a mode the script does not list. The
+  system and game options keep such a stored mode as an entry (see
+  [Batocera bugs fixed](#batocera-bugs-fixed)); the legacy and global
+  rows select AUTO.
 * A menu closed before the modes come drops them (the list is held
   weakly).
 * The "Current setting" line of a `videomodes` option shows the
@@ -181,8 +179,8 @@ filled the same way.
 | Emulator mode | every option but the `mister.` ones | EMULATOR |
 | MiSTer mode (`<mister>` launch on a MiSTer) | the MGL options only (`mister.` keys) | CORE |
 
-* MiSTer mode shows neither RetroArch options (decision) nor command
-  options (`%OPTION:<key>%`, which a MiSTer launch does not
+* MiSTer mode shows neither RetroArch options (no RetroArch runs there) nor
+  command options (`%OPTION:<key>%`, which a MiSTer launch does not
   use), nor AUTOCONFIGURE CONTROLLERS.
 * A MiSTer system without `<emulators>` takes the options of the
   catalog's `mister` emulator (`<emulator name="mister"><systems><system
@@ -191,10 +189,10 @@ filled the same way.
 
 ## Without a catalog
 
-No `es_features.cfg`: no options (decision E4, gate-file)[^options]. The
-menus keep the emulator choice and the startup game; GAME SETTINGS gets
+Without `es_features.cfg` there are no options[^options]: the file is what
+turns them on. The menus keep the emulator choice and the startup game; GAME SETTINGS gets
 no rows; a system without a choice of emulators has no options menu.
-Batocera showed its built-in RetroArch options there.
+Batocera shows its built-in RetroArch options there.
 
 # Cost on the DE10-Nano (estimates)
 
@@ -210,16 +208,14 @@ Batocera showed its built-in RetroArch options there.
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| Menus restyled | ES's look, group headers hidden without theme styles | menu look decision |
-| Built-in RetroArch rows (ratio, smooth, rewind, shaders, decorations, latency reduction, colorization, ...) for every system without a catalog | shown for the catalog's legacy flags only (no catalog, no options) | gate-file decision E4[^options] |
+| Menus restyled | ES's look, group headers hidden without theme styles | one look for every menu |
+| Built-in RetroArch rows (ratio, smooth, rewind, shaders, decorations, latency reduction, colorization, ...) for every system without a catalog | shown for the catalog's legacy flags only (no catalog, no options) | outside Batocera, nothing says that RetroArch is what runs the games[^options] |
 | `shaders`, `videofilters`, `decorations`, `runners` filled from Batocera's system scripts | the choices the catalog declares; a stored value stays offered (on a Batocera installation: the shader sets, video filters and decoration sets installed) | no such scripts; nothing is lost on save |
-| `videomodes` filled from `batocera-resolution` before the menu opens | on a Batocera installation, filled while the menu is open (L2); elsewhere the catalog's choices | the menu does not wait for the script |
+| `videomodes` filled from `batocera-resolution` before the menu opens | on a Batocera installation, filled while the menu is open; elsewhere the catalog's choices | the menu does not wait for the script |
 | `switchauto`: a switch with an AUTO state; `sliderauto`: a slider with AUTO | AUTO / ON / OFF and AUTO / values lists (a slider without AUTO above 256 values) | ES's switch and slider have no AUTO state |
 | Change callbacks on the emulator lists | check after input and on return on top | ES's option lists have no callback |
 | Description lines joined with `\r\n` | `\n` | the text renderer breaks lines on `\n` |
 | A two-line description in a single-line entry | multi-line entry when the description has two lines | the "Current setting" line stays visible |
-| PADTOKEY profiles, netplay, BIOS check | not here | other features (input, netplay, system integration) |
-| Translations (`pgettext("game_options", ...)`) | English | translations come with T-features |
 
 # Batocera bugs fixed
 
@@ -228,38 +224,6 @@ Batocera showed its built-in RetroArch options there.
 | `addFeatureItem`, `slider` | every slider was stored when the menu closed, moved or not: opening a system's or game's options set each slider's default at that level, hiding the global value | stored only when moved |
 | `getFeatureMenuDescription` | read `<configName>.<value>`: a global option whose value starts with `global.` was read from `global.global.<key>` and its submenu description stayed empty | reads the key the option is stored under (`storage_name`) |
 | list rows | a stored value of a system-filled list (shaders...) that the list does not offer was replaced by AUTO when the menu closed | kept as an entry |
-
-# Integration (other agents' files)
-
-All done in the [integration pass](batocera-integration.md):
-GAME SETTINGS (with a catalog) calls
-`gui_system_options::add_game_settings_options`, EMULATOR SETTINGS is
-shown when `gui_emulator_settings::systems_with_choice()` is not empty,
-ADVANCED SYSTEM OPTIONS in the list options and ADVANCED GAME OPTIONS in
-the game menu (the game menu's own copy of the options menus is gone).
-
-# Verification
-
-Unit tests (`src/app/guis/gui_system_options/tests.rs`,
-`src/app/guis/gui_emulator_settings/tests.rs`) load systems with
-`<emulators>` and a catalog and check: the rows generated (groups,
-hidden and unavailable options, submenus), the values stored for lists,
-switches, `switchauto`, untouched sliders, the inherited value of a
-system and of a game, a submenu's description before and after editing,
-the emulator choice storing and rebuilding the menu (and AUTO removing
-the keys), a game's own emulator, MiSTer mode (cores, MGL options only,
-the `mister` emulator of a system without emulators), GAME SETTINGS
-(global options, autoconfiguration switch, values saved before the
-per-system list, which lists the systems with options), no catalog,
-the legacy flag rows (order, choices, keys, a catalog `autosave`
-feature hiding AUTO SAVE/LOAD, no row without its flag);
-EMULATOR SETTINGS (systems with a choice, emulator then cores, stored
-choice reselected, MiSTer cores); VIDEO MODE lists (L2,
-`video_modes_of_a_batocera_installation`, `gui_menu::batocera` tests
-`video_modes_come_while_the_menu_is_open` and `game_settings_rows`): the
-catalog's choices elsewhere, AUTO and the stored mode before the modes
-come, then the modes, the selection kept or AUTO, a kept stored mode,
-a closed list, another screen's modes.
 
 [^options]: Batocera options engine
 [^menus]: Settings-menu framework and file browser

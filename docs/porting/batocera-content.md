@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: Batocera content installer and theme downloader (features A13, W7)
-description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
+title: "Batocera content installer and theme downloader"
+description: "How themes and other content are downloaded and installed in the background: the queue with its progress card, the theme list, the safe replacement of an installed theme, the costs and the differences from Batocera."
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
 sources:
@@ -15,8 +15,9 @@ sources:
 
 # Batocera content installer and theme downloader: porting notes
 
-Batocera's content installer and theme downloader, re-implemented from Batocera's behavior, with Batocera's behavior by
-default. Not part of RetroPie ES.
+Batocera downloads themes and other content in the background, from a
+queue shown in a progress card. MiSTerStation does the same, on every
+installation. RetroPie's EmulationStation has nothing like it.
 
 ## Module mapping
 
@@ -27,9 +28,9 @@ default. Not part of RetroPie ES.
 | `BatoceraTheme`, `ApiSystem::getThemesUrl`, `getUpdateUrl`, `getBatoceraThemesList`, `isThemeInstalled`, `installBatoceraTheme`, `uninstallBatoceraTheme`, `getGitRepositoryDefaultBranch`, `downloadGitRepository`, `unzipFile` | `app::content_installer` (`BatoceraTheme`, `get_themes_url`, `get_update_url`, `get_themes_list`, `InstalledThemes`, `install_theme`, `uninstall_theme`), `core::utils::zip` (`Options::INSTALLER`, `Archive::extract_all`) |
 | `GuiThemeInstaller`, `GuiBatoceraThemeEntry` | `app::guis::gui_theme_installer` (`open`, `ThemeEntry`, `PreviewBox`) |
 | `GuiMenu::openUpdatesSettings` (DOWNLOADS group) | `gui_theme_installer::open_updates_and_downloads`, `add_downloads_rows` |
-| `GuiMenu::checkNetwork`, `ApiSystem::getIpAddress() != "NOT CONNECTED"` | `gui_theme_installer::is_connected` -> `system_status::ip_address_connected` (`getifaddrs`, shared with the `cheevos` action; the address `queryIPAddress` picks, upstream 44d7861a) |
+| `GuiMenu::checkNetwork`, `ApiSystem::getIpAddress() != "NOT CONNECTED"` | `gui_theme_installer::is_connected` -> `system_status::ip_address_connected` (`getifaddrs`, shared with the `cheevos` action) |
 
-## The queue (A13)
+## The queue
 
 * `enqueue(kind, theme)` (UI thread) adds an item unless the same kind
   and name is queued or in progress, and starts the worker thread
@@ -50,7 +51,7 @@ default. Not part of RetroPie ES.
   `batocera-store`: see [the installation notes](batocera-installation.md),
   "Content downloader and bezel project").
 
-## Themes (W7)
+## Themes
 
 ### The list
 
@@ -163,7 +164,7 @@ tabs)[^menus].
 | REMOVE deletes the theme on the UI thread | queued like an install | the screen does not freeze while a large theme is deleted from the SD card |
 | `isThemeInstalled`: three `stat`s per theme folder and theme | each theme folder listed once | about 1200 `stat`s fewer for 100 themes on an SD card |
 | Download progress polled every 20 ms | every 200 ms | fewer wake-ups, same bar |
-| `.tmp` inside the theme folder shown by the theme selector while an install runs | Batocera's theme selector skips hidden folders | see "Changes needed elsewhere" |
+| the theme selector lists `.tmp` while an install runs | folders starting with `.` are skipped by the theme selector | the work folder is not a theme |
 | Installer window wider than the menus (`min(1.125 x height, 90 % width)`, 87.5 % high) | ES's menu size | ES's menu look |
 | Rows recolored when selected | ES's inverted selection bar over the texts; the preview is not inverted | ES's menu look |
 | Rounded preview corners | square | no rounded-image primitive |
@@ -178,40 +179,6 @@ tabs)[^menus].
 | `installBatoceraTheme` does not check the free space | a full SD card (settings and gamelists can no longer be written) | checked before the download and the extraction |
 | `unzipFile` writes members where their names say | a crafted archive writes outside the theme folder | paths kept below it, links skipped |
 | Downloads of a repository whose default branch is "main" when GitHub's API is rate-limited (60 requests an hour) | HTTP 404 | "main" tried after "master" |
-
-## Changes needed elsewhere
-
-* `src/core/theme_data.rs`, `ThemeData::get_theme_sets`: folders starting
-  with `.` are skipped (done), but only ES's two folders are listed:
-  Batocera also reads the directory layout's theme folders (`Paths`
-  `user_themes`, `themes`), so themes moved by `emulationstation.ini` are
-  not found.
-* The DOWNLOADS group of UPDATES & DOWNLOADS: done
-  (`guis/mister/updates.rs` calls `gui_theme_installer::add_downloads_rows`).
-
-## Verification
-
-Unit tests, with local HTTP servers (no network): the zip reader's
-tests moved with it to `core::utils::zip` (stored and deflated members,
-sizes, progress, paths kept inside, symbolic links skipped, corrupt
-archives and CRC errors refused, see
-[core utilities](core-utils.md)); the
-list URL defaults and system keys; the theme folders and install folder;
-the list's parsing (fields, sizes as strings, screenshot URL, installed
-states by repository, `-master` and name, hidden folders and files
-ignored, invalid lists); GitHub's API URL and answer; the list download
-and its HTTP error; a queued install end to end (files, work folder
-removed, toast, listener, queue empty); an update replacing the theme;
-a failed download keeping the installed theme (with the "main" retry);
-a repository on "main"; an archive without a theme folder; a theme
-larger than the free space (no request made); removals (by repository,
-`-master` and name; a missing theme is an error); the queue taking each
-item once, counting items and ending when empty; dropped listeners. The
-screen: UPDATES & DOWNLOADS with THEMES; the network message; the rows
-and tabs; "No items"; the list error message; installing (popup, toast,
-queued row not selectable, list refreshed when done); the theme in use
-(no REMOVE, a removal of another theme, an update reloading the views);
-the details text; row and preview sizes; the address test.
 
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^menus]: Settings-menu framework and file browser

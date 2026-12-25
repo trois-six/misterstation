@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Batocera reference data: genres, user tags, arcade and input-device game databases, ROM hashing"
-description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
+title: "Batocera reference data: genres, tags, arcade sets, controller games and ROM hashes"
+description: "The data files and tables behind genres, user tags, arcade names, light gun and wheel games, and the ROM hasher: what each file holds, when it is read and what it costs."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
 sources:
@@ -18,10 +18,12 @@ sources:
 
 # Batocera reference data
 
-Wave 1c of the Batocera features: D6, D7, D33, D34 and the
-ROM hasher (D11, G-6, S30), re-implemented from Batocera's behavior,
-Batocera's behavior by default. ES's files stay compatible:
-ES's MAME name files keep answering for every set they know.
+Batocera knows more about games than ES: a tree of localized genres, user
+tags, a larger arcade database, the games made for a light gun, a wheel, a
+trackball or a spinner, and the hashes of the ROMs. MiSTerStation has the
+same data and the same behavior. ES's MAME name files keep answering for
+every set they know, and a file is read only when something asks for what
+it holds.
 
 ## Module mapping
 
@@ -42,14 +44,14 @@ credited in `LICENSES/batocera-data.txt`):
 | File | Size | Content |
 |---|---|---|
 | `resources/genres.xml` | 38 KB | 149 genres (one commented out), ScreenScraper ids, one level of sub-genres, names in English, French, German, Spanish, Portuguese and Japanese, alternative names |
-| `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); Batocera's copy of upstream d9649ec3 (2026-12-16: Hikaru, Gaelco, Star Wars Racer, Rave Racer, Aqua Jet, Wave Runner, N64 racing sequels, Halo Fireteam Raven flags; Gun Survivor 2 and `swracer` flags removed) |
-| `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical (and `cloneof`, not read); Batocera's copy of upstream e9dc3ceb (2026-12-20). It starts with a UTF-8 BOM, which the flat reader skips as pugixml does (without it the file fell back to a pugixml DOM parse). The parsed table grows with the sets (about 15 %) and is only read for arcade lookups ES's files cannot answer |
+| `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); upstream commit d9649ec3 |
+| `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical (and `cloneof`, not read); upstream commit e9dc3ceb. It starts with a UTF-8 BOM, which the reader skips |
 
-The flag images of Batocera's `resources/flags` are not added here: no
-item of this wave uses them (the region flags are V4, wave 2), and their
-origin is not recorded in Batocera's repository.
+Batocera's flag images are not among them: their origin is not recorded in
+Batocera's repository. The region flags in `resources/flags` are SVGs of
+the flag-icons project.
 
-## Genres (D6)
+## Genres
 
 * The genres are parsed on the first call of any `genres` function
   (Batocera parses them at startup on its thread pool), into a
@@ -77,22 +79,21 @@ Cost: nothing until used; then one parse of 38 KB (a few ms on the
 DE10-Nano) and ~60 KB resident. A conversion is one or a few hash-map
 probes on an upper-cased copy of the genre.
 
-## User tags (D7)
+## User tags
 
 A constant table of nine tags (`FINISHED`, `IN PROGRESS`, `DROPPED`,
 `ON HOLD`, `SLOW`, `NOT WORKING`, `BUGGY`, `LIKED`, `DISLIKED`) with their
 icon-font glyphs[^bato-filetag]. Stored in the `tags` metadata as a comma
 list. No cost.
 
-## Arcade ROM database (D33) and input-device games (D34)
+## Arcade sets and controller games
 
 ES's `mamenames.xml`, `mamebioses.xml` and `mamedevices.xml` are still
 read at startup by `mame_names::init` exactly as ES does[^es-mamenames].
 Batocera replaced them by `arcaderoms.xml` and `gamesdb.xml`[^bato-mamenames];
 here the three lookups ES has are merged:
 
-* for a set ES's files know (in any of the three), ES's answer: the
-  differential tests against the reference ES build are unchanged. ES's
+* for a set ES's files know (in any of the three), ES's answer. ES's
   files are not entirely sorted, so ES's binary search misses some names
   they list (`tms5220` is not a device for ES): whether a name is listed
   is checked exactly, through a sorted index of the three lists built on
@@ -110,9 +111,8 @@ scanning the system's list): for an arcade system, the `arcade` entry of
 `gamesdb.xml` when the set has one, nothing when `arcaderoms.xml` knows
 the set, otherwise (as for other systems) the flags of the system's id
 equal to its normalized name when there is one, whatever its flags
-(upstream 2d9ba704 / ea3601b7: a game listed in `gamesdb.xml`
-takes only its own classification, a shorter id it contains no longer
-adds its flags), else the union of the flags of the system's ids its
+(a game listed in `gamesdb.xml` takes only its own classification, not
+that of a shorter id it contains), else the union of the flags of the system's ids its
 normalized name contains. Callers should cache the result per game (one
 `u8`). The system tables keep every id of a system that has games with
 an input device (184 more entries for the ids without one, Batocera's
@@ -126,98 +126,56 @@ notes](mister.md), "Sinden cores: the gun set up"). It is read only for
 a light gun game launched on a Sinden core; the dozen such entries are
 kept with the parsed file.
 
-Cost, free when unused:
+### When the files are read
 
-* `gamesdb.xml` is parsed on the first input-flag or arcade-name lookup
-  ES cannot answer (6 ms on the development PC, ~60 ms estimated on the
-  DE10-Nano): ~2,900 boxed ids in sorted arrays (~100 KB).
-* `arcaderoms.xml` is parsed only for arcade lookups ES's files cannot
-  answer, `is_vertical`, or an arcade system that has games of its own in
-  `gamesdb.xml`: one string arena and a sorted array of 12-byte records,
-  binary-searched: 2.8 MB resident (2.2 MB of strings, 0.6 MB of
-  records). It is read by a flat scan of the file's bytes
-  (`ArcadeRoms::read_flat`, the shape of the bundled file: a `<roms>`
-  root of empty `<rom .../>` elements, the five named references), the
-  pugixml port parsing any other content as before; the test
-  `bundled_arcade_roms_are_flat` checks both give the same sets. Before,
-  the document cost ~11 MB more at the peak and ~1 s on the DE10-Nano's
-  Cortex-A9 (0.1 s on the development PC); the flat scan keeps only the
-  3.5 MB file in memory beside the tables and does a fraction of the
-  work (estimated 0.1-0.2 s on the A9, to measure). Batocera loads it
-  for any system, into a hash map of ~8 MB.
-* Names no id can be (not in ES nor Batocera): MiSTer's `arcade` system
-  names its `.mra` files through MAME names, and most installations have
-  no gamelist for it, so every file was looked up at each start, and
-  read and parsed ES's three files (4.2 MB) and `arcaderoms.xml`
-  (3.5 MB) for stems (`Pac-Man (Midway)`, `1942 (Revision B)`) that no
-  MAME id can match: about 8 MB read from the SD card (0.4-0.8 s cold),
-  1-1.5 s of the loader's CPU before the first frame, 11 MB of peak heap
-  and ~4 MB kept (estimated, to measure with `perf-stats` on the board).
-  `get_real_name`, `is_bios`, `is_device`, `is_vertical` and the arcade
-  branch of `input_flags` now first check the name against the shape of
-  the ids of the bundled files (`ES_IDS`: `[a-z0-9_]`, at most 30 bytes;
-  `ROM_IDS`: letters, digits, `_` and `-`, at most 32 bytes; pinned with
-  the files' sizes by the test `bundled_ids_have_the_pinned_shapes`): a
-  name of another shape answers as a set the files do not list, without
-  reading them. The shape is used only when the files are the bundled
-  copies (one `stat` each, once: a copy of another size, such as a
-  user's override, is always read). `gamesdb.xml`, whose `arcade` ids
-  have spaces and capitals, is still asked (~60 ms, already read for the
-  input-device icons). Names and hidden sets are unchanged; the "Parsing
-  XML file" lines of those four files are no longer logged on such a
-  setup (ES logs them at every start, MiSTerStation already at the
-  first lookup that needs them).
-* A non-arcade lookup searches the system's sorted ids for its name,
-  then scans them (a few hundred `contains` on a short string: a few
-  microseconds) when none is equal.
-* Loading an arcade or Neo Geo system needs neither table when its
-  gamelist names its games (wave 6, phase B). The scan creates its files
-  unnamed and names those the gamelist leaves without a name afterwards
-  (`FileData::new_unnamed`, `name_if_unnamed`: same names as ES's
-  constructor gives, nothing reads them in between). Hiding BIOS and
-  device sets (`isArcadeAsset`) asks
-  `mame_names::may_be_bios_or_device` first: a set is one only if
-  `mamebioses.xml` or `mamedevices.xml` lists it, or `arcaderoms.xml`
-  sets `bios` or `device` on it, so those ~11,000 names (read once by a
-  plain scan of the three files, without a document, without logging;
-  ~150 KB) answer "certainly not" for every other file; a candidate
-  (`neogeo.zip`) is looked up in the tables as before. A file the scan
-  cannot be sure about (not UTF-8, an attribute it cannot read, a value
-  with a reference) disables the shortcut. On the `huge` home (1,334
-  named arcade and Neo Geo games): `mamenames.xml` and `gamesdb.xml` no
-  longer read (resource bytes 8.12 -> 3.78 MB, opens 17 -> 15), the
-  tables never built (live heap -5.2 MB), and the "Parsing XML file"
-  lines of the four files no longer logged at start-up (they appear at
-  the first lookup that needs a table, as before for a setup without
-  arcade systems).
-* **Known ids** (start-up study, lever 5): `build.rs` makes two Bloom
-  filters from the five bundled databases, `mame_names::known_ids`: the
-  names a lookup can find (`<mamename>`, `<bios>` and `<device>` texts,
-  every `id` of `arcaderoms.xml`, the `id`s of `gamesdb.xml`'s arcade
-  systems: about 57,000), and the BIOS and device sets (`<bios>`,
-  `<device>`, the `arcaderoms.xml` elements with a `bios` or `device`
-  attribute: about 7,000). The names are taken generously (also trimmed,
-  with references decoded); 32 and 48 bits a name and 16 hashes (262 KB
-  in the binary) give about one false "maybe" in 3 million unlisted names
-  and one in 500 million names of no BIOS or device set, which matters: a
-  library names hundreds of files through them, and one false "maybe"
-  reads the files (24 bits a name, a first try, gave one in 100,000, and
-  the board's 744 `.mra` stems hit one). When the five files at their resource paths
-  have the bundled copies' sizes (one `stat` each, once), a name the
-  filters rule out answers at once: `get_real_name` gives the name
-  itself, `is_bios`, `is_device` and `may_be_bios_or_device` are false,
-  exactly what the files answer for it. A test checks that every name the
-  program's own readers find in the bundled files is in them. On the
-  board's real library, MiSTer's `arcade` system read the three files of
-  the BIOS and device candidates for its `.mra` files (`ASO`,
-  `megaforcu`: some have an id's shape), then all five databases (8 MB:
-  `mamenames.xml`, `arcaderoms.xml` a second time, `gamesdb.xml`) to name
-  what its gamelist leaves unnamed, mostly folders no database lists
-  (`_alternatives`, `cores` and the 360 folders under `_alternatives`,
-  `_APB`, `_720_Degrees`...). What it saves at start-up is in
-  [performance](../performance.md#starting).
+The two databases and ES's three files are 9 MB together, seconds of
+reading and parsing on an SD card and a Cortex-A9. Three things keep them
+closed most of the time.
 
-## ROM hasher (D11, G-6, S30)
+* **On demand.** `gamesdb.xml` is parsed at the first controller or name
+  lookup ES cannot answer (6 ms on a PC, about 60 ms estimated on the
+  DE10-Nano; about 100 KB kept). `arcaderoms.xml` is parsed only for
+  arcade lookups ES's files cannot answer, for `is_vertical`, or for an
+  arcade system that has games of its own in `gamesdb.xml`. It is read by
+  a flat scan of its bytes (`ArcadeRoms::read_flat`) into one string arena
+  and a sorted array of 12-byte records, 2.8 MB resident. A DOM parse of
+  the same file costs about 11 MB more at the peak and 1 s on the
+  Cortex-A9; it remains the fallback for a file of another shape.
+  Batocera loads the file at startup into a hash map of about 8 MB.
+* **Known ids.** `build.rs` makes two Bloom filters from the five bundled
+  files (`mame_names::known_ids`, 262 KB in the binary): the names a
+  lookup can find (about 57,000) and the BIOS and device sets (about
+  7,000). A name they rule out answers at once, exactly as the files
+  would: MiSTer's `arcade` system looks up hundreds of `.mra` names and
+  folders (`_alternatives`, `Pac-Man (Midway)`...) that no database lists,
+  and would otherwise read all five files at each start. The filters are
+  used only when the files have the bundled copies' sizes (one `stat`
+  each, once), so a user's own copy is always read. One false "maybe"
+  reads the files, hence their size: 32 and 48 bits a name and 16 hashes
+  give about one in 3 million unlisted names, and one in 500 million for
+  BIOS and device sets, where 24 bits a name gave one in 100,000, too many
+  for a large library.
+* **Shape of the ids.** With the same condition, a name with characters or
+  a length no id of the bundled files has is answered without them.
+
+A gamelist that names its games makes most lookups unnecessary: the scan
+creates its files unnamed and names only those the gamelist leaves without
+a name (`FileData::new_unnamed`, `name_if_unnamed`), with the names ES's
+constructor gives. Hiding the BIOS and device sets asks
+`may_be_bios_or_device` first: for a name the filters let through, it reads the
+names of those sets (about 11,000, 150 KB) by a plain scan of the files,
+and only a candidate goes to the tables. A file the scan cannot be sure
+about disables this shortcut.
+
+ES logs the "Parsing XML file" lines of its files at every start;
+MiSTerStation logs them when a lookup reads them. What this saves at
+startup is in [performance](../performance.md#starting).
+
+A controller lookup of a game that is not an arcade one searches the
+system's sorted ids, then scans them when none is equal: a few
+microseconds.
+
+## ROM hasher
 
 * `get_md5` / `get_crc32` (any thread, blocking): the file streamed
   through a 64 KiB buffer; the CRC32 covers the first 64 MiB
@@ -248,15 +206,8 @@ Cost, free when unused:
 
 Cost: nothing at startup and nothing on the UI thread but the job list
 and the metadata writes; while a run is going, one worker thread on the
-DE10-Nano, bound by the SD card (~6 s per 128 MB read). Dependencies:
-`md5` (pure Rust, no dependency, ~5 KB of code), `crc32fast` and
-`flate2` (already linked through `png`, same versions). Binary size: no
-change until the hasher is called (the ARMv7 release binary is
-6,203,008 bytes, the unreferenced code being dropped by LTO); once
-wired, an estimated 20 to 30 KB (MD5, the zip reader, the run logic).
-The zip reader is now the shared `core::utils::zip` (one copy for the
-hasher, the CBZ viewer, the content installer and the MiSTer updater);
-the hasher opens archives with `Options::MINIZ`: UTF-8 names, encrypted
+DE10-Nano, bound by the SD card (~6 s per 128 MB read). Archives are read by the
+shared zip reader (`core::utils::zip`); the hasher opens them with `Options::MINIZ`: UTF-8 names, encrypted
 entries listed (their header CRC is the CRC32, their MD5 is empty).
 
 ## Batocera bugs fixed
@@ -302,36 +253,21 @@ entries listed (their header CRC is the CRC32, their MD5 is empty).
   command, only reached when it already failed) is not done.
 * The hasher stores a hash only when it changed, and journals the game
   only then.
-* Lutro, Atomiswave and Naomi have no platform id in ES's list, so their
-  archives are extracted for hashing until such ids exist.
+* The archives of Lutro, Atomiswave and Naomi are looked into for hashing;
+  Batocera hashes them whole, as other arcade sets.
 
-## Integration left to other modules
-
-Done in the [integration pass](batocera-integration.md): the MAME input flags and the vertical flag
-cached per game in `FileData` (one byte). Done since: the metadata
-editor's TAGS and GENRES rows (`gui_meta_data_ed.rs`), the ScreenScraper
-hash hook storing the computed `md5` (`screen_scraper_extensions.rs`),
-`hasher::start` from FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS and the
-RetroAchievements indexing (`retro_achievements.rs`), and
-`genres::convert_genre_to_genre_ids` on first use by the collections and
-the metadata editor.
+## Who uses it
 
 The genre filter and the per-genre collections use the genre ids
 (`genres::genre_filter_ids`, see the
 [sort and filter notes](batocera-sort-filter.md)), and `md_genre` and
 `{game:genre}` show the database's localized names
-(`genres::display_genre`).
-
-## Verification
-
-* Unit tests: `app::genres::tests` (tree, localized names, name index,
-  conversion, filters, bundled file), `app::file_tag::tests`,
-  `core::mame_names::tests` (Batocera parsing, merged lookups, input
-  flags, bundled files), `app::hasher::tests` (files, zip archives
-  built in the test, 7z listing, ScreenScraper query, background run).
-* The ES reference tests (`es_reference_data` `MameNames`,
-  `es_reference_gamelist`) still pass: every name they check is known to
-  ES's files or to neither database.
+(`genres::display_genre`). The arcade and controller flags are cached per
+game in `FileData` (one byte). The computed `md5` of a scraped ROM is
+stored by the ScreenScraper engine
+([scraper engines](batocera-scraper-engines.md)), and the hasher's runs
+are started by FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS and the
+[RetroAchievements](batocera-retroachievements.md) indexing.
 
 [^bato-genres]: Batocera Genres.cpp
 [^bato-filetag]: Batocera FileTag.cpp
