@@ -39,7 +39,7 @@ borrowed, hence these rules:
   once and is freed after the current event. Buttons keep the screen's
   number, not the screen.
 * The order stays ES's: a message box closes, then calls its function[^es-msgbox];
-   the text popup calls, then closes[^es-textedit-popup].
+  the text popup calls, then closes[^es-textedit-popup].
 * What `GuiInputConfig`'s rows change is in a shared state of its own. Calls
   to a list or a grid still in use wait for the end of the input
   (`window::defer`), before any other event.
@@ -75,7 +75,7 @@ lets them overflow the box.
   without calling the function given.
 
 [^es-gui-component]: GuiComponent.cpp[^es-msgbox]:
- GuiMsgBox.cpp[^es-textedit-popup]:
- GuiTextEditPopup.cpp[^es-detect]:
- GuiDetectDevice.cpp[^es-inputconfig-gui]:
- GuiInputConfig.cpp
+GuiMsgBox.cpp[^es-textedit-popup]:
+GuiTextEditPopup.cpp[^es-detect]:
+GuiDetectDevice.cpp[^es-inputconfig-gui]:
+GuiInputConfig.cpp

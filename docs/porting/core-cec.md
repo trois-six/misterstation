@@ -85,9 +85,9 @@ differs fails the tests instead of corrupting memory.
 * Two command codes of libCEC that ES does not name are `Unknown` in the log.
 
 [^es-cecinput]: CECInput.cpp[^es-findlibcec]:
- FindlibCEC.cmake[^rpi-userland]:
- Raspberry Pi userland vmcs_host headers[^libcec-types]:
- libCEC cectypes.h (8.1.7 installed as /usr/include/libcec/cectypes.h)[^libcec-loader]:
- libCEC cecloader.h[^libcec-cecc]:
- libCEC C API cecc.h[^libcec-types-7]:
- libCEC 7.1.1 cectypes.h
+FindlibCEC.cmake[^rpi-userland]:
+Raspberry Pi userland vmcs_host headers[^libcec-types]:
+libCEC cectypes.h (8.1.7 installed as /usr/include/libcec/cectypes.h)[^libcec-loader]:
+libCEC cecloader.h[^libcec-cecc]:
+libCEC C API cecc.h[^libcec-types-7]:
+libCEC 7.1.1 cectypes.h

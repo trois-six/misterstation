@@ -451,36 +451,36 @@ gradients use percentages, because nanosvg reads unitless box coordinates as
 pixels. It costs as much to draw as ES's logo.
 
 [^es-resource-manager]: ResourceManager.cpp[^es-reference]:
- Reference comparison against the real EmulationStation[^freetype-sys-nopng]:
- freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)[^unicode-bidi]:
- unicode-bidi 0.3.18[^nanosvg]:
- nanosvg.h (as vendored by ES)[^nanosvg-rast]:
- nanosvgrast.h (as vendored by ES)[^batocera-font-43]:
- Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)[^batocera43-font-h]:
- Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)[^batocera-font]:
- Batocera's Font.cpp (fallback font list)[^fontawesome]:
- Font Awesome 4.7.0 (SIL OFL 1.1)[^dejavu]:
- DejaVu Sans 2.37 (Bitstream Vera license, public-domain changes)[^opensans]:
- Open Sans Condensed (SIL OFL 1.1)[^vazirmatn]:
- Vazirmatn v33.003 (SIL OFL 1.1)[^droid]:
- Droid Sans Fallback (Apache 2.0)[^nanum]:
- Nanum Gothic (SIL OFL 1.1)[^fontawesome43]:
- Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)[^pyeojin]:
- Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)[^rubik]:
- Rubik 2.000 (SIL OFL 1.1)[^artflix]:
- Alekfull-ARTFLIX theme.xml (md_players)[^freetype-autofit]:
- FreeType 2.13.2 auto-hinter blue strings (afblue.dat)[^buildroot-freetype]:
- Buildroot's FreeType package (freetype.mk)[^batocera-string-util]:
- Batocera's StringUtil.cpp (isKorean)[^batocera-texture-data]:
- Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)[^batocera-texture-resource]:
- Batocera 43.1 TextureResource.cpp (AsyncImages)[^b43-image-component]:
- Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)[^es-texture-resource]:
- TextureResource.cpp[^freeimage]:
- FreeImage 3.18 (FreeImage_Rescale, FILTER_BOX)[^batocera-imageio-43]:
- Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)[^es-texture-data]:
- TextureData.cpp[^es-image-io]:
- ImageIO.cpp[^es-texture-data-manager]:
- TextureDataManager.cpp[^es-font]:
- Font.cpp[^es-image-component]:
- ImageComponent.cpp[^es-mame-names]:
- MameNames.cpp
+Reference comparison against the real EmulationStation[^freetype-sys-nopng]:
+freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)[^unicode-bidi]:
+unicode-bidi 0.3.18[^nanosvg]:
+nanosvg.h (as vendored by ES)[^nanosvg-rast]:
+nanosvgrast.h (as vendored by ES)[^batocera-font-43]:
+Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)[^batocera43-font-h]:
+Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)[^batocera-font]:
+Batocera's Font.cpp (fallback font list)[^fontawesome]:
+Font Awesome 4.7.0 (SIL OFL 1.1)[^dejavu]:
+DejaVu Sans 2.37 (Bitstream Vera license, public-domain changes)[^opensans]:
+Open Sans Condensed (SIL OFL 1.1)[^vazirmatn]:
+Vazirmatn v33.003 (SIL OFL 1.1)[^droid]:
+Droid Sans Fallback (Apache 2.0)[^nanum]:
+Nanum Gothic (SIL OFL 1.1)[^fontawesome43]:
+Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)[^pyeojin]:
+Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)[^rubik]:
+Rubik 2.000 (SIL OFL 1.1)[^artflix]:
+Alekfull-ARTFLIX theme.xml (md_players)[^freetype-autofit]:
+FreeType 2.13.2 auto-hinter blue strings (afblue.dat)[^buildroot-freetype]:
+Buildroot's FreeType package (freetype.mk)[^batocera-string-util]:
+Batocera's StringUtil.cpp (isKorean)[^batocera-texture-data]:
+Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)[^batocera-texture-resource]:
+Batocera 43.1 TextureResource.cpp (AsyncImages)[^b43-image-component]:
+Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)[^es-texture-resource]:
+TextureResource.cpp[^freeimage]:
+FreeImage 3.18 (FreeImage_Rescale, FILTER_BOX)[^batocera-imageio-43]:
+Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)[^es-texture-data]:
+TextureData.cpp[^es-image-io]:
+ImageIO.cpp[^es-texture-data-manager]:
+TextureDataManager.cpp[^es-font]:
+Font.cpp[^es-image-component]:
+ImageComponent.cpp[^es-mame-names]:
+MameNames.cpp

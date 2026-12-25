@@ -259,16 +259,16 @@ paths and names takes about a second off the start with 8,050 games.
   redirects are followed, no `User-Agent` is sent.
 
 [^es-profiling]: ProfilingUtil.cpp[^pugixml]:
- pugixml.cpp (v1.15, ES's submodule)[^glibc-strftime]:
- GNU C Library manual, Formatting Calendar Time[^es-scripting]:
- Scripting.cpp[^appnote]:
- ZIP File Format Specification (APPNOTE.TXT)[^python-zipfile]:
- Python zipfile module[^es-fs-util]:
- FileSystemUtil.cpp[^es-string-util]:
- StringUtil.cpp[^es-settings]:
- Settings.cpp[^es-time-util]:
- TimeUtil.cpp[^es-thread-pool]:
- ThreadPool.cpp[^es-http-req]:
- HttpReq.cpp[^es-log]:
- Log.cpp[^es-power-saver]:
- PowerSaver.cpp
+pugixml.cpp (v1.15, ES's submodule)[^glibc-strftime]:
+GNU C Library manual, Formatting Calendar Time[^es-scripting]:
+Scripting.cpp[^appnote]:
+ZIP File Format Specification (APPNOTE.TXT)[^python-zipfile]:
+Python zipfile module[^es-fs-util]:
+FileSystemUtil.cpp[^es-string-util]:
+StringUtil.cpp[^es-settings]:
+Settings.cpp[^es-time-util]:
+TimeUtil.cpp[^es-thread-pool]:
+ThreadPool.cpp[^es-http-req]:
+HttpReq.cpp[^es-log]:
+Log.cpp[^es-power-saver]:
+PowerSaver.cpp

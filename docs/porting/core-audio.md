@@ -73,7 +73,8 @@ paused device at the next loop[^es-power-saver] and the next sound opens it
 again, so nothing runs in a silent menu.
 
 * A WAV goes through ports of SDL 2.26's loader and converter, whose output
-  is SDL's byte for byte, down to the rounding of its SSE2 and NEON code[^sdl-audiotypecvt][^sdl-channel-converters][^sdl-resampler-filter].
+  is SDL's byte for byte, down to the rounding of its SSE2 and NEON
+  code[^sdl-audiotypecvt][^sdl-channel-converters][^sdl-resampler-filter].
 
 * Other files (Ogg Vorbis, MP3, FLAC), recognized from their first bytes,
   are decoded whole by the music decoders, as Batocera's themes
@@ -227,32 +228,32 @@ the feature `music` (230 KB of program on ARMv7). A song is estimated at 5 to
 * SDL's resampler computes its first two frames for the same time.
 
 [^sdl-wave]: SDL 2.26 SDL_wave.c[^sdl-audiocvt]:
- SDL 2.26.4 SDL_audiocvt.c[^sdl-mixer]:
- SDL 2.26 SDL_mixer.c[^es-audio-manager]:
- AudioManager.cpp[^es-power-saver]:
- PowerSaver.cpp[^sdl-audiotypecvt]:
- SDL 2.26 SDL_audiotypecvt.c[^sdl-channel-converters]:
- SDL 2.26 SDL_audio_channel_converters.h[^sdl-resampler-filter]:
- SDL 2.26 SDL_audio_resampler_filter.h[^b-sound]:
- Batocera Sound.cpp[^kernel-defconfig]:
- MiSTer kernel defconfig[^kernel-mraudio]:
- MiSTer-audio-spi.c kernel driver[^template-alsa]:
- Template_MiSTer sys/alsa.sv[^template-audio-out]:
- Template_MiSTer sys/audio_out.sv[^es-volume-control]:
- VolumeControl.cpp[^alsa-lib-simple]:
- alsa-lib simple_none.c[^b-volume]:
- Batocera VolumeControl.cpp[^alsa-lib-mixer]:
- alsa-lib mixer.c[^main-audio]:
- Main_MiSTer audio.cpp[^main-input]:
- Main_MiSTer input.cpp (MiSTer_cmd volume command)[^main-file-io]:
- Main_MiSTer file_io.cpp[^b-audio-manager]:
- Batocera AudioManager.cpp[^sdl-mixer-music]:
- SDL_mixer 2.6 music.c[^b-vc]:
- Batocera ViewController.cpp[^b-favorites]:
- Batocera FavoriteMusicManager.cpp[^b-filedata]:
- Batocera FileData.cpp[^b-screensaver]:
- Batocera SystemScreenSaver.cpp[^b-window]:
- Batocera Window.cpp[^b-menu]:
- Batocera GuiMenu.cpp[^b-selector]:
- Batocera GuiFavoriteMusicSelector.cpp[^es-sound]:
- Sound.cpp
+SDL 2.26.4 SDL_audiocvt.c[^sdl-mixer]:
+SDL 2.26 SDL_mixer.c[^es-audio-manager]:
+AudioManager.cpp[^es-power-saver]:
+PowerSaver.cpp[^sdl-audiotypecvt]:
+SDL 2.26 SDL_audiotypecvt.c[^sdl-channel-converters]:
+SDL 2.26 SDL_audio_channel_converters.h[^sdl-resampler-filter]:
+SDL 2.26 SDL_audio_resampler_filter.h[^b-sound]:
+Batocera Sound.cpp[^kernel-defconfig]:
+MiSTer kernel defconfig[^kernel-mraudio]:
+MiSTer-audio-spi.c kernel driver[^template-alsa]:
+Template_MiSTer sys/alsa.sv[^template-audio-out]:
+Template_MiSTer sys/audio_out.sv[^es-volume-control]:
+VolumeControl.cpp[^alsa-lib-simple]:
+alsa-lib simple_none.c[^b-volume]:
+Batocera VolumeControl.cpp[^alsa-lib-mixer]:
+alsa-lib mixer.c[^main-audio]:
+Main_MiSTer audio.cpp[^main-input]:
+Main_MiSTer input.cpp (MiSTer_cmd volume command)[^main-file-io]:
+Main_MiSTer file_io.cpp[^b-audio-manager]:
+Batocera AudioManager.cpp[^sdl-mixer-music]:
+SDL_mixer 2.6 music.c[^b-vc]:
+Batocera ViewController.cpp[^b-favorites]:
+Batocera FavoriteMusicManager.cpp[^b-filedata]:
+Batocera FileData.cpp[^b-screensaver]:
+Batocera SystemScreenSaver.cpp[^b-window]:
+Batocera Window.cpp[^b-menu]:
+Batocera GuiMenu.cpp[^b-selector]:
+Batocera GuiFavoriteMusicSelector.cpp[^es-sound]:
+Sound.cpp

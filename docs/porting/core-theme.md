@@ -99,5 +99,5 @@ more per system on the DE10-Nano with the former.
   system's of the same name.
 
 [^es-theme-data]: ThemeData.cpp[^es-themes-md]:
- THEMES.md[^pugixml]:
- pugixml.cpp (v1.15, ES's submodule)
+THEMES.md[^pugixml]:
+pugixml.cpp (v1.15, ES's submodule)

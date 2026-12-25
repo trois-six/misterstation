@@ -122,6 +122,6 @@ Details: [controllers shared with Main](mister-system-input.md).
 * Moving an axis and typing allocate nothing.
 
 [^es-inputconfig]: InputConfig.cpp[^batocera-inputconfig]:
- Batocera InputConfig.cpp[^es-inputmanager]:
- InputManager.cpp[^es-gui-input-config]:
- GuiInputConfig.cpp
+Batocera InputConfig.cpp[^es-inputmanager]:
+InputManager.cpp[^es-gui-input-config]:
+GuiInputConfig.cpp
