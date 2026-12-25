@@ -122,7 +122,7 @@ an input device (184 more entries for the ids without one, Batocera's
 it) returns the peripheral a non-arcade game's `<gun type="...">` names
 (`justifier`), from the longest id its normalized name contains: the
 MiSTer Sinden cores choose the game's gun with it ([MiSTer
-notes](mister.md), "Sinden cores: the gun set up"). It is read only for
+notes](mister.md#what-a-gun-launch-writes)). It is read only for
 a light gun game launched on a Sinden core; the dozen such entries are
 kept with the parsed file.
 

@@ -74,8 +74,8 @@ lets them overflow the box.
 * In `GuiDetectDevice` each input pauses the power saver; Escape leaves
   without calling the function given.
 
-[^es-gui-component]: GuiComponent.cpp[^es-msgbox]:
-GuiMsgBox.cpp[^es-textedit-popup]:
-GuiTextEditPopup.cpp[^es-detect]:
-GuiDetectDevice.cpp[^es-inputconfig-gui]:
-GuiInputConfig.cpp
+[^es-gui-component]: GuiComponent.cpp
+[^es-msgbox]: GuiMsgBox.cpp
+[^es-textedit-popup]: GuiTextEditPopup.cpp
+[^es-detect]: GuiDetectDevice.cpp
+[^es-inputconfig-gui]: GuiInputConfig.cpp

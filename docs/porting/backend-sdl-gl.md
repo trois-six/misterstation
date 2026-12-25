@@ -221,7 +221,7 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
   `MaxVRAM` accounting (`Texture::mem_usage`, `getVRAMUsage`) still
   counts the GPU's copy. The software renderer never calls
   `on_uploaded`: its texels are its texture. See the
-  [resources notes](core-resources.md), "GPU memory".
+  [resources notes](core-resources.md#textures).
 * Each backend instance has an id; a handle created by another backend (the
   platform is recreated after a game) is ignored and the texture is uploaded
   again (from its RAM copy: a released texture is rebuilt by its owner

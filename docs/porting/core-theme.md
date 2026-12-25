@@ -98,6 +98,6 @@ more per system on the DE10-Nano with the former.
 * A theme folder named `my.theme` is called `my`; the user's themes hide the
   system's of the same name.
 
-[^es-theme-data]: ThemeData.cpp[^es-themes-md]:
-THEMES.md[^pugixml]:
-pugixml.cpp (v1.15, ES's submodule)
+[^es-theme-data]: ThemeData.cpp
+[^es-themes-md]: THEMES.md
+[^pugixml]: pugixml.cpp (v1.15, ES's submodule)

@@ -318,7 +318,7 @@ into the dialect.
   system loads its theme, so shared theme files are parsed once. The
   loading pass is shared by the threads holding a scope, and each threaded
   loading worker holds one, so the workers share the parsed files too (see the
-  [theme notes](core-theme.md), "Performance"). Theme reloads
+  [theme notes](core-theme.md#loading-fast)). Theme reloads
   outside `load_config` (view controller) hold one too.
 
 # Directory listing cache

@@ -104,12 +104,12 @@ Batocera adds notifications, progress cards and work posted by other threads
   directional prompt merges with another of the same action, but up/down and
   left/right do not merge.
 
-[^es-help-style]: HelpStyle.cpp[^es-window]:
-Window.cpp[^es-slider]:
-SliderComponent.cpp[^es-ninepatch]:
-NinePatchComponent.cpp[^es-text]:
-TextComponent.cpp[^es-image]:
-ImageComponent.cpp[^es-texture-data]:
-TextureData.cpp[^es-animated]:
-AnimatedImageComponent.cpp[^es-switch]:
-SwitchComponent.cpp
+[^es-help-style]: HelpStyle.cpp
+[^es-window]: Window.cpp
+[^es-slider]: SliderComponent.cpp
+[^es-ninepatch]: NinePatchComponent.cpp
+[^es-text]: TextComponent.cpp
+[^es-image]: ImageComponent.cpp
+[^es-texture-data]: TextureData.cpp
+[^es-animated]: AnimatedImageComponent.cpp
+[^es-switch]: SwitchComponent.cpp

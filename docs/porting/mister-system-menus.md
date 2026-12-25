@@ -69,8 +69,9 @@ MiSTerStation's.
 
 Results that need no answer are toasts; pairing questions open even over
 another menu. Text is typed on Batocera's on-screen keyboard (`UseOSK`).
-Passwords are typed in clear, since the keyboard cannot hide them: the
-rows show a mask and the editor starts empty.
+Passwords show as dots, in the row and while they are typed
+([password entry](batocera-input-http.md#password-entry)), and the editor
+starts empty.
 
 # NETWORK SETTINGS (`network.rs`)
 

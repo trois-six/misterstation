@@ -88,12 +88,12 @@ changed by them.
 * Only the date part of a date and time can be edited. A text set on a date
   component is replaced by the date at the next change[^es-datetime].
 
-[^es-ilist]: IList.h[^es-list]:
-ComponentList.cpp[^es-option]:
-OptionListComponent.h[^es-datetime-edit]:
-DateTimeEditComponent.cpp[^es-textedit]:
-TextEditComponent.cpp[^es-grid]:
-ComponentGrid.cpp[^es-menu]:
-MenuComponent.cpp[^es-scroll]:
-ScrollableContainer.cpp[^es-datetime]:
-DateTimeComponent.cpp
+[^es-ilist]: IList.h
+[^es-list]: ComponentList.cpp
+[^es-option]: OptionListComponent.h
+[^es-datetime-edit]: DateTimeEditComponent.cpp
+[^es-textedit]: TextEditComponent.cpp
+[^es-grid]: ComponentGrid.cpp
+[^es-menu]: MenuComponent.cpp
+[^es-scroll]: ScrollableContainer.cpp
+[^es-datetime]: DateTimeComponent.cpp
