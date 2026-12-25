@@ -1,7 +1,6 @@
 //! Port of `es-app/src/scrapers/ScreenScraper.{h,cpp}`: the ScreenScraper
 //! (`api2/jeuInfos.php`, XML output) scraper, with Batocera's additions
-//! re-implemented from its behavior (features S5, S10 and the ROM hash of
-//! S30 of the Batocera inventory):
+//! re-implemented from its behavior:
 //!
 //! * the user's ScreenScraper account (`ScreenScraperUser` /
 //!   `ScreenScraperPass`, typed in the scraper menu) sent with every
@@ -344,11 +343,11 @@ pub const BATOCERA_SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     (Vc4000, 281),
 ];
 
-/// The platforms of ES's map Batocera's lacks that a MiSTer keeps (the
-/// owner's decision of 2026-12-18, Batocera's map on MiSTer): the Atari XE
-/// is ScreenScraper's Atari 8-bit system (43, the Atari 800's), which
-/// Batocera's map leaves out ("missing Atari XE ?"). ES's other entry
-/// Batocera's lacks, the Z-machine, is not kept: its 21 is the Game Gear.
+/// The platforms of ES's map Batocera's lacks that a MiSTer keeps (it uses
+/// Batocera's map): the Atari XE is ScreenScraper's Atari 8-bit system (43,
+/// the Atari 800's), which Batocera's map leaves out ("missing Atari XE
+/// ?"). ES's other entry Batocera's lacks, the Z-machine, is not kept: its
+/// 21 is the Game Gear.
 const MISTER_ES_PLATFORMS: &[(PlatformId, u16)] = &[(AtariXe, 43)];
 
 /// The ScreenScraper system id of `platform`: Batocera 43.1's map on a
@@ -1767,9 +1766,9 @@ mod tests {
         assert_eq!(screenscraper_platform_id(SgiIndy), None);
     }
 
-    /// On a Batocera installation, Batocera 43.1's map: the cabinet's
-    /// Amiga CD32, Amiga CDTV, EasyRPG, GX4000, MSX2 and SuperGrafx
-    /// systems are scrapable (59 SYSTEMS INCLUDED instead of 53).
+    /// On a Batocera installation, Batocera 43.1's map: its Amiga CD32,
+    /// Amiga CDTV, EasyRPG, GX4000, MSX2 and SuperGrafx systems are
+    /// scrapable (59 SYSTEMS INCLUDED instead of 53).
     #[test]
     fn batocera_installations_use_batocera_s_platform_map() {
         let _lock = crate::core::test_lock::lock();
@@ -1801,10 +1800,10 @@ mod tests {
         assert_eq!(screenscraper_platform_id(Amigacd32), None);
     }
 
-    /// On a MiSTer, Batocera's map (the owner's decision of 2026-12-18):
-    /// the systems ES's map lacks (Gamate, SuperGrafx, Atom, FM-7,
-    /// N-Gage...) are searched with their system id; the MiSTer machines'
-    /// ids and the Atari XE stay, the Z-machine's wrong 21 goes.
+    /// On a MiSTer, Batocera's map: the systems ES's map lacks (Gamate,
+    /// SuperGrafx, Atom, FM-7, N-Gage...) are searched with their system
+    /// id; the MiSTer machines' ids and the Atari XE stay, the Z-machine's
+    /// wrong 21 goes.
     #[test]
     fn mister_uses_batocera_s_platform_map() {
         let _lock = crate::core::test_lock::lock();

@@ -1,6 +1,5 @@
 //! The ArcadeDB scraper (`adb.arcadeitalia.net`, JSON), re-implemented
-//! from the behavior of Batocera's `ArcadeDBJSONScraper.{h,cpp}` (item S12
-//! of the Batocera study).
+//! from the behavior of Batocera's `ArcadeDBJSONScraper.{h,cpp}`.
 //!
 //! One HTTPS request per game, no account:
 //! `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<MAME short name>`.

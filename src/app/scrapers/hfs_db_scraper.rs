@@ -1,6 +1,5 @@
 //! The HfsDB scraper (`db.hfsplay.fr`, JSON REST API), re-implemented from
-//! the behavior of Batocera's `HfsDBScraper.{h,cpp}` (item S13 of the
-//! Batocera study).
+//! the behavior of Batocera's `HfsDBScraper.{h,cpp}`.
 //!
 //! * Authentication: the user's own HfsDB account (`HfsDBUser` /
 //!   `HfsDBPass`; Batocera builds its developer login in instead). A token

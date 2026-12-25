@@ -1,5 +1,5 @@
 //! The MiSTer Game Artwork Databases as a scraper (MiSTerStation addition,
-//! Degauss parity, the owner's decision of 2026-12-14).
+//! Degauss parity).
 //!
 //! The databases (`chipster6502/MiSTer_artwork_pack`, installed by
 //! Update_All's *Extra Content > Game Artwork DBs*, by MiSTerStation's

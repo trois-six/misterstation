@@ -1,23 +1,21 @@
 //! Batocera's additions to the ScreenScraper scraper, re-implemented from
-//! the behavior of Batocera's `ScreenScraper.{h,cpp}` (items S5 to S9 and
-//! the S30 hook of the Batocera study), as functions the ScreenScraper
-//! request (`screen_scraper.rs`) calls:
+//! the behavior of Batocera's `ScreenScraper.{h,cpp}`, as functions the
+//! ScreenScraper request (`screen_scraper.rs`) calls:
 //!
-//! * S5, user account: `ScreenScraperUser` / `ScreenScraperPass` are sent
+//! * User account: `ScreenScraperUser` / `ScreenScraperPass` are sent
 //!   with every request (`&ssid=...&sspassword=...`); the account's
 //!   `<maxthreads>` (`ssuserInfos.php`) is the number of games scraped at
 //!   once, fetched by a non-blocking [`ThreadCountRequest`].
-//! * S6, queries: `api.screenscraper.fr`; a ROM search sends `romtype`,
+//! * Queries: `api.screenscraper.fr`; a ROM search sends `romtype`,
 //!   `romtaille` and the ROM's MD5 (and cached CRC), hashed on a thread of
-//!   its own (the S30 hook, `screen_scraper::ScreenScraperRomRequest`); a
-//!   name typed by the user searches with `jeuRecherche.php`
-//!   ([`game_search_url`]).
-//! * S7, region and language: the ROM's region tags and the UI language
+//!   its own (`screen_scraper::ScreenScraperRomRequest`); a name typed by
+//!   the user searches with `jeuRecherche.php` ([`game_search_url`]).
+//! * Region and language: the ROM's region tags and the UI language
 //!   choose the names, descriptions, dates and media
 //!   ([`RegionLanguage`]).
-//! * S8, PREFERRED REGION (`ScraperRegion`) for media
+//! * PREFERRED REGION (`ScraperRegion`) for media
 //!   ([`RegionLanguage::media_languages`], [`find_media`]).
-//! * S9, extra metadata: game id, family, genre in the UI language with
+//! * Extra metadata: game id, family, genre in the UI language with
 //!   genre ids, adult games not for kids, arcade board, players, rating
 //!   ([`apply_game_metadata`]).
 //!
@@ -27,15 +25,14 @@
 //! once (up to 128 MiB, ~6 s per 128 MB from an SD card; ROMs over 1 MiB
 //! with a cached MD5 are not read again) on a short-lived worker thread,
 //! then caches the MD5 in the game's metadata. The account query is one
-//! small request when a batch starts. Parsing works on the answer's tree,
-//! as before.
+//! small request when a batch starts. Parsing works on the answer's tree.
 //!
 //! # Differences from Batocera
 //!
 //! * Batocera hashes the ROM inside `generateRequests` (on the UI thread
 //!   for a manual search) and fetches `<maxthreads>` with a blocking
 //!   `HttpReq::wait()`; both run off the polling thread here.
-//! * FastScrap (S33, website media URLs with a forged referer) is not
+//! * FastScrap (website media URLs with a forged referer) is not
 //!   taken: `ensure_url` only completes the URLs.
 
 use crate::app::genres::{self, GENRE_ADULT};
@@ -52,14 +49,14 @@ use crate::core::utils::{string_util, time_util};
 use super::scraper_engine::engine_url;
 use super::screen_scraper::ScreenScraperConfig;
 
-/// S6: Batocera's `API_URL_BASE` (the API's own host).
+/// Batocera's `API_URL_BASE` (the API's own host).
 pub const API_URL_BASE: &str = "https://api.screenscraper.fr/api2";
 
-/// S5: the settings holding the user's account.
+/// The settings holding the user's account.
 pub const USER_SETTING: &str = "ScreenScraperUser";
 pub const PASSWORD_SETTING: &str = "ScreenScraperPass";
 
-// S5: user account -----------------------------------------------------------
+// User account -----------------------------------------------------------
 
 /// The user's account, when both fields are set.
 pub fn user_credentials() -> Option<(String, String)> {
@@ -70,7 +67,7 @@ pub fn user_credentials() -> Option<(String, String)> {
 
 /// The developer login, software name and output of every request
 /// (Batocera's `SCREENSCRAPER_DEV_LOGIN` and `VERSIONED_SOFT_NAME`: ES's
-/// credentials and software name, kept by the maintainer's decision).
+/// credentials and software name, kept).
 pub fn dev_login_query(config: &ScreenScraperConfig) -> String {
     let scramble = |input: &[u8]| {
         String::from_utf8_lossy(&string_util::scramble_bytes(input, config.api_dev_key))
@@ -252,7 +249,7 @@ impl AsyncHandle for ThreadCountRequest {
     }
 }
 
-// S6: URLs --------------------------------------------------------------------
+// URLs --------------------------------------------------------------------
 
 /// `ScreenScraperRequest::ensureUrl`: spaces escaped, the server
 /// placeholder replaced.
@@ -261,7 +258,7 @@ pub fn ensure_url(url: &str) -> String {
         .replace("#screenscraperserveur#", "https://www.screenscraper.fr/")
 }
 
-// S7 and S8: region and language ---------------------------------------------
+// Region and language ---------------------------------------------
 
 /// The region and languages a game's texts and media are chosen with
 /// (Batocera's `region`, `language` and `romlang` of `processGame`).
@@ -365,10 +362,10 @@ impl RegionLanguage {
         [&self.region, "wor", "us", "ss", "eu", "jp"]
     }
 
-    /// S8: the language and region media are looked up with
-    /// ([`find_media`]): the ROM's language and region, or, with a
-    /// PREFERRED REGION (`ScraperRegion`), that region first, then the
-    /// ROM's language. ScraperRegion applies only to medias.
+    /// The language and region media are looked up with ([`find_media`]):
+    /// the ROM's language and region, or, with a PREFERRED REGION
+    /// (`ScraperRegion`), that region first, then the ROM's language.
+    /// ScraperRegion applies only to medias.
     pub fn media_languages(&self) -> (String, String) {
         let region_override = settings::get_string("ScraperRegion");
         if region_override.is_empty() {
@@ -446,7 +443,7 @@ pub fn find_media<'a>(
     })
 }
 
-// S9: metadata ----------------------------------------------------------------
+// Metadata ----------------------------------------------------------------
 
 /// `node.text().get()`: `""` for a null node.
 fn text(node: Option<&Element>) -> &str {

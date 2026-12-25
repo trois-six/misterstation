@@ -1,8 +1,7 @@
-//! Batocera's background scraper (`ThreadedScraper`, feature S26 of the
-//! Batocera inventory), re-implemented from its behavior: SCRAPE NOW
-//! scrapes the chosen games in the background while the user goes on
-//! using the frontend. Each game gets the configured scraper's first
-//! result, its media downloaded, merged into its metadata
+//! Batocera's background scraper (`ThreadedScraper`), re-implemented from
+//! its behavior: SCRAPE NOW scrapes the chosen games in the background
+//! while the user goes on using the frontend. Each game gets the configured
+//! scraper's first result, its media downloaded, merged into its metadata
 //! ([`MetaDataList::import_scraped_metadata`]) and saved to the gamelist
 //! recovery journal; a progress card shows the game being scraped, a
 //! toast says when it is over. Errors that stop every request (bad login,

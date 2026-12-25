@@ -6,12 +6,11 @@
 //! member). The C++ exceptions thrown by the `get*OrThrow` helpers are
 //! `Err(String)` (the `what()` text).
 //!
-//! Batocera's additions, re-implemented from its behavior (feature S11 of
-//! the Batocera inventory): the media the scraper settings ask for
-//! (screenshot, title screen, clear logo, fan art, box back) besides the
-//! box, from `/v1/Games/Images`. Lean: one request for all the results of
-//! a search (`games_id=1,2,3`; Batocera sends one per result), and only
-//! when the settings ask for one of these media.
+//! Batocera's additions, re-implemented from its behavior: the media the
+//! scraper settings ask for (screenshot, title screen, clear logo, fan art,
+//! box back) besides the box, from `/v1/Games/Images`. Lean: one request
+//! for all the results of a search (`games_id=1,2,3`; Batocera sends one
+//! per result), and only when the settings ask for one of these media.
 
 use std::cell::RefCell;
 use std::time::Instant;

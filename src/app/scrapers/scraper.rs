@@ -1,7 +1,7 @@
 //! Port of `es-app/src/scrapers/Scraper.{h,cpp}`: the scraper search
 //! handles, the registry of scraping sources, and the download of the
 //! scraped media; with Batocera's scraper core re-implemented from its
-//! behavior (features S1-S4, S15-S23 of the Batocera inventory).
+//! behavior.
 //!
 //! # Ownership
 //!
@@ -1097,11 +1097,10 @@ pub fn reads_local_files(name: &str) -> bool {
     LOCAL_SCRAPERS.iter().any(|s| s.name == name)
 }
 
-/// MiSTerStation (the owner's decision of 2026-12-18): the engines a
-/// manual search leaves out unless chosen. Libretro's first search of a
-/// system downloads that system's database (up to 15 MB), which a manual
-/// search should not do on its own; MiSTer Artwork reads the card and is
-/// included like Batocera's engines.
+/// MiSTerStation: the engines a manual search leaves out unless chosen.
+/// Libretro's first search of a system downloads that system's database (up
+/// to 15 MB), which a manual search should not do on its own; MiSTer
+/// Artwork reads the card and is included like Batocera's engines.
 pub const MANUAL_OPT_IN: [&str; 1] = [libretro_scraper::NAME];
 
 /// The setting listing the engines of [`MANUAL_OPT_IN`] the user ticked in
@@ -1617,7 +1616,7 @@ pub struct ImageDownloadHandle {
     local: bool,
 }
 
-/// Batocera's ScreenScraper media URL tweak (B12): an image to be resized
+/// Batocera's ScreenScraper media URL tweak: an image to be resized
 /// to a width (or height) is asked at that size, so the server scales it
 /// (`&maxwidth=W`, or `&maxheight=H`; both for a box). Maps are left at
 /// their size.
@@ -1639,7 +1638,7 @@ fn sized_media_url(url: &str, path: &str, max_width: i32, max_height: i32) -> St
     }
 }
 
-/// Batocera's file extension of a `Content-Type` (S22): `image/x` is
+/// Batocera's file extension of a `Content-Type`: `image/x` is
 /// `.x` (`.jpg` for `jpeg`, `.svg` for `svg+xml`), `video/x` is `.x`
 /// (`.mov` for `quicktime`). Parameters (`; charset=...`) are ignored.
 pub fn content_type_extension(content_type: &str) -> Option<String> {
@@ -1845,9 +1844,9 @@ fn image_request(url: &str, save_path: &str, max: (i32, i32), fit: bool, local: 
 /// `Err` ES's text of a failed write.
 ///
 /// MiSTerStation: the resize and the write (temporary file, sync, rename)
-/// run on the download's thread, not in the UI's update (quality review
-/// L16): the UI never waits on the card, and a written image is still
-/// durable before it replaces the previous one.
+/// run on the download's thread, not in the UI's update: the UI never waits
+/// on the card, and a written image is still durable before it replaces the
+/// previous one.
 fn save_image(
     save_path: &str,
     content_type: Option<&str>,
@@ -2067,7 +2066,7 @@ fn encode_image(image: &DynamicImage, format: ImageFormat) -> Option<Vec<u8>> {
     ok.then(|| out.into_inner())
 }
 
-/// Batocera's `resizeImage` on an image in memory (B12: no file is read
+/// Batocera's `resizeImage` on an image in memory (no file is read
 /// back): `Ok(None)` when there is nothing to do (no maximum, an empty
 /// image, an image already within the maximum, or a format that cannot be
 /// written back: the downloaded file is kept as is), `Ok(Some(data))` the

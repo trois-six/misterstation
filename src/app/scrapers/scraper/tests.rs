@@ -160,8 +160,8 @@ fn registry_and_settings() {
     settings::set_string("Scraper", "TheGamesDB");
 }
 
-/// Libretro is asked by a manual search only when ticked or selected (the
-/// owner's decision of 2026-12-18); every other engine as in Batocera.
+/// Libretro is asked by a manual search only when ticked or selected; every
+/// other engine as in Batocera.
 #[test]
 fn libretro_joins_manual_searches_only_when_chosen() {
     let _home = home();
@@ -869,8 +869,8 @@ fn resolving_from_search_params() {
     );
 }
 
-/// Quality review L16: an image is resized and written (temporary file,
-/// sync, rename) by its download's thread, never in the UI's update.
+/// An image is resized and written (temporary file, sync, rename) by its
+/// download's thread, never in the UI's update.
 #[test]
 fn images_are_written_by_the_download_thread() {
     let _home = home();

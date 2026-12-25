@@ -1,8 +1,7 @@
-//! The Libretro scraper (MiSTerStation addition, Degauss parity, the
-//! owner's decision of 2026-12-14): libretro's databases
-//! (`libretro/libretro-database`, CC BY-SA 4.0) for the names and
-//! metadata, libretro's thumbnails (`libretro-thumbnails`, box art,
-//! screenshots, title screens) for the pictures. No account.
+//! The Libretro scraper (MiSTerStation addition, Degauss parity):
+//! libretro's databases (`libretro/libretro-database`, CC BY-SA 4.0) for
+//! the names and metadata, libretro's thumbnails (`libretro-thumbnails`,
+//! box art, screenshots, title screens) for the pictures. No account.
 //!
 //! A system's database (`rdb/<Database>.rdb`, read by `libretro_rdb`) is
 //! downloaded the first time a scrape asks for it, to

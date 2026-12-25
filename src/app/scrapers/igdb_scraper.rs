@@ -1,6 +1,5 @@
 //! The IGDB scraper (`api.igdb.com/v4`, JSON), re-implemented from the
-//! behavior of Batocera's `IGDBScraper.{h,cpp}` (item S14 of the Batocera
-//! study).
+//! behavior of Batocera's `IGDBScraper.{h,cpp}`.
 //!
 //! * Authentication: the user's own Twitch application (`IGDBClientID` /
 //!   `IGDBSecret`, created on dev.twitch.tv): an app access token from
