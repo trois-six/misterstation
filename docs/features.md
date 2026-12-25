@@ -4,7 +4,7 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T13:30:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -58,12 +58,20 @@ tracks the remaining waves.
 | Draws on the MiSTer Linux framebuffer at an exact integer scale of the video mode | Ported |
 | Launches cores through MGL files and `/dev/MiSTer_cmd`, arcade games as `.mra` | Ported |
 | Survives Main_MiSTer's restart, waits for the menu core, takes the screen back | Ported |
-| `es_systems.cfg` for 94 MiSTer systems, compatible with ES themes | Ported |
+| `es_systems.cfg` for 195 MiSTer systems, compatible with ES themes ([guide](MISTER.md#es_systemscfg)); its updates without a release ([guide](MISTER.md#systems-catalogue-updates)) | Ported |
 | Volume through Main_MiSTer, Linux audio through `/dev/MrAudio` | Ported |
 | Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](porting/mister-game-drives.md)) | Ported |
 | The MiSTer's Linux side from SYSTEM SETTINGS: Wi-Fi, Bluetooth pairing, network shares, `MiSTer.ini` video and audio options, updates of the cores, Main_MiSTer and the Linux image ([MiSTer guide](MISTER.md)) | Ported |
 | MiSTerStation's menu core: the interface and a video layer composed in the FPGA, videos converted and scaled there, the software path where a theme needs effects the core lacks ([notes](porting/mister-fpga.md)) | Ported, tested on the DE10-Nano |
-| The menu core loaded by MiSTerStation when `misterstation-menu.rbf` is installed; 1920x1080 by default with it, 960x540 on the official menu core | Ported, board test to come |
+| The menu core loaded by MiSTerStation when `misterstation-menu.rbf` is installed; 1920x1080 by default with it, 960x540 on the official menu core | Ported, tested on the DE10-Nano |
+| Picture on an analog screen through the official menu core, screen rotation and offsets ([guide](MISTER.md#the-analog-output-crt-output)) | Ported, not tested on a real CRT |
+| Core builds (nightlies, Dual SDRAM, RetroAchievements...) chosen per system or game ([guide](MISTER.md#core-builds-and-retroachievements)) | Ported |
+| Physical discs in an optical drive ([guide](MISTER.md#physical-discs)) | Ported, not tested with a real drive |
+| Zips of several games, arcade games without their ROMs hidden (both off by default), personal folders ([guide](MISTER.md#multi-game-zips-and-arcade-roms)) | Ported |
+| Artwork and texts from databases on the card ([guide](MISTER.md#scraping-from-local-databases)) | Ported |
+| Menu music from internet radios, Audius, Plex and Jellyfin ([guide](MISTER.md#menu-music-from-the-network)) | Ported; radios and Audius tested on the DE10-Nano, not yet a real Plex or Jellyfin server |
+| The games of a RomM server ([guide](MISTER.md#romm)) | Ported, tested on the DE10-Nano with a stand-in server |
+| Offline updates from the card or a USB drive ([guide](MISTER.md#offline-updates)) | Ported |
 
 # Batocera features
 

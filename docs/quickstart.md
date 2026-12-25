@@ -4,7 +4,7 @@ title: Quickstart — Build and Run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T13:30:00Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -23,8 +23,8 @@ sources:
 > [Installing MiSTerStation on a MiSTer](install-mister.md). This page is
 > for building it.
 
-> **Status:** every EmulationStation module is ported; validation on
-> real hardware and the review and performance pass remain, see the
+> **Status:** every EmulationStation module is ported, and
+> tested on a DE10-Nano and on a Raspberry Pi 4; what remains is in the
 > [roadmap](roadmap.md).
 
 # Requirements

@@ -69,7 +69,7 @@ On a Batocera installation, MiSTerStation takes Batocera's conventions:
 ## Batocera's experience on MiSTer
 
 On a MiSTer, games start as FPGA cores instead of emulators: MGL files
-for consoles and computers, `.mra` for arcade games. 95 systems are
+for consoles and computers, `.mra` for arcade games. 195 systems are
 configured out of the box. When the core returns to the menu,
 MiSTerStation takes the screen back.
 
@@ -80,6 +80,11 @@ SETTINGS. You never need Main_MiSTer's menu or its scripts for:
   Batocera merges its storage);
 - `MiSTer.ini` video and audio options;
 - updates of the cores, Main_MiSTer and the Linux image.
+
+Games can also come from a [RomM](https://romm.app) server at home,
+downloaded when they are launched, and the menu music from internet
+radios, Audius, Plex or Jellyfin. Both are off until you set them up, and
+everything else works without a network.
 
 MiSTerStation also has its own menu core, a fork of the MiSTer menu core
 (`misterstation-menu.rbf`) that composes the screen in the FPGA:

@@ -2,6 +2,7 @@
 
 ## 2026-12-25
 
+* **Update**: [Features](features.md), [Quickstart](quickstart.md), [Development](development.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): the entry pages brought up to date (195 systems, what was added since November, what is tested, the menu core's licence).
 * **Update**: [Web API](porting/batocera-web-api.md): `/launch` and the search find the games of a system that is also a group.
 * **Creation**: [Installing MiSTerStation on a MiSTer](install-mister.md): a release installed from the SD card and Main's Scripts menu (`install_misterstation.sh`); the [quickstart](quickstart.md) is about building.
 * **Update**: [Development](development.md): the menu core's licence and the address of its sources in the MiSTer tarball (`MENU_SOURCE`), the menu core required on a `v*` tag.

@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T13:30:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -139,8 +139,9 @@ The feature sets of the builds that ship:
   binary by `tools/third-party-notices/third_party_notices.py`, with the
   Rust standard library's `COPYRIGHT-library.html` from the toolchain
   (below, "Release packaging").
-* The menu core (`misterstation-menu.rbf`, MiSTer tarball): its licence
-  is not settled yet (a TODO in `scripts/package-release.sh`).
+* The menu core (`misterstation-menu.rbf`, MiSTer tarball): GPL-2.0 or
+  later, as the MiSTer menu it is a fork of (`LICENSES/menu-core.txt`,
+  see "Release packaging").
 
 # 3. Checks
 
