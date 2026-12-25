@@ -1,7 +1,7 @@
 ---
 type: Integration Guide
 title: MiSTerStation on MiSTer FPGA
-description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
+description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd and comes back when the user returns to the menu core, and what it adds on a MiSTer (systems catalogue, CRT output, menu core, physical discs, game drives, core builds, updates without a network).
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
 sources:
@@ -15,21 +15,19 @@ sources:
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/cfg.cpp", title: "Main_MiSTer cfg.cpp (MiSTer.ini options and defaults)" }
   - { id: main-osd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/osd.cpp", title: "Main_MiSTer osd.cpp (OsdEnable/OsdDisable keyboard focus)" }
   - { id: main-sxmlc, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/sxmlc.c", title: "Main_MiSTer sxmlc.c (XML parser: entity decoding)" }
-  - { id: main-st, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/st/st_tos.cpp", title: "Main_MiSTer st_tos.cpp (tos_mgl_load)" }
   - { id: main-audio, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/audio.cpp", title: "Main_MiSTer audio.cpp (set_volume)" }
   - { id: kernel-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb kernel framebuffer driver" }
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData::launchGame" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData::loadSystem" }
   - { id: es-systems-md, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/SYSTEMS.md", title: "EmulationStation SYSTEMS.md" }
-  - { id: zaparoo-catalog, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/catalog/catalog.json", title: "Zaparoo MiSTer core catalog (rbf, folders, MGL slots)" }
   - { id: zaparoo-mgl, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/mgl/mgl.go", title: "Zaparoo MGL generator" }
-  - { id: mrext-systems, resource: "https://github.com/wizzomafizzo/mrext/blob/main/pkg/games/systems.go", title: "mrext system table" }
   - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
   - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }
   - { id: discs-notes, resource: porting/mister-physical-discs.md, title: "Physical discs on MiSTer porting notes" }
   - { id: library-notes, resource: porting/degauss-library-features.md, title: "Degauss's library features porting notes" }
   - { id: navigation-notes, resource: porting/degauss-navigation-features.md, title: "Degauss's navigation features porting notes" }
-  - { id: music-notes, resource: /porting/batocera-music-sources.md, title: "Batocera music sources" }
+  - { id: music-notes, resource: porting/batocera-music-sources.md, title: "Batocera music sources" }
+  - { id: systems-notes, resource: porting/mister-systems.md, title: "The MiSTer systems catalogue porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -50,10 +48,11 @@ installation consists of:
 |---|---|
 | `misterstation` (built for `armv7-unknown-linux-musleabihf`) | `/media/fat/misterstation/misterstation` |
 | `resources/` | `/media/fat/misterstation/resources/` |
-| `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg` |
+| `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg`, with its SHA-256 in `es_systems.cfg.installed.sha256` beside it |
 | `resources/mister/misterstation.sh` | `/media/fat/Scripts/misterstation.sh` |
 | `tools/convert-videos/convert_videos.py`, the video conversion tool run on a computer ([guide](video-conversion.md)) | `/media/fat/misterstation/tools/convert_videos.py` |
 | `tools/offline-update/prepare_offline_update.py`, the offline update folder's tool run on a computer ([below](#offline-updates)) | `/media/fat/misterstation/tools/prepare_offline_update.py` |
+| `LICENSE`, `LICENSES/`, `THIRD-PARTY-NOTICES*` | `/media/fat/misterstation/licenses/` |
 | MiSTerStation's menu core (optional, built from its own repository) | `/media/fat/misterstation/misterstation-menu.rbf` |
 
 `resources/mister/install.sh [--autostart]` does all of the above. It
@@ -94,8 +93,9 @@ home without touching the install: `MS_DIR` (the home folder, default
 `$MS_DIR/misterstation`) and `MS_ARGS` (default `--video fbdev --renderer
 software`). It passes `--home "$MS_DIR"` as well as setting `HOME`: like
 ES, MiSTerStation takes the binary's folder as its home, before `HOME`,
-when that folder holds `.emulationstation/es_systems.cfg`, so an `MS_BIN`
-from the install with another `MS_DIR` ran on the install's home.
+when that folder holds `.emulationstation/es_systems.cfg`. With `HOME`
+alone, the installed binary would keep the installed home whatever
+`MS_DIR` says.
 
 # Owning the screen
 
@@ -234,9 +234,9 @@ core (details in the [display and CRT notes](porting/mister-crt.md)[^crt-notes])
   is in `misterstation/crt-output.txt` and `crt-output.ini` on the SD
   card until then), and Main restarts its menu core again.
 * While it is on, MiSTerStation does not load its own menu core
-  (`misterstation-menu.rbf`, below): only the official one shows the
-  console on the analog output for now. So videos and backgrounds are
-  drawn by the CPU, as without the core.
+  (`misterstation-menu.rbf`, below), which has nothing on the analog
+  output: the official one shows the console there. So videos and
+  backgrounds are drawn by the CPU.
 * With HDMI connected too, the TV shows the same picture scaled by Main:
   at 15 kHz it looks squashed (1920x720 on 1080p). Scrolling can tear on
   the CRT (its timing is not the HDMI one MiSTerStation waits for).
@@ -262,14 +262,14 @@ the resolution:
 * each time MiSTerStation takes the screen (at startup, back from a
   game, F9 from Main's menu) on the official menu, it asks Main to load
   that file (`load_core`), waits for Main to restart, and takes the
-  screen again: about a second more than without the core (estimated);
+  screen again: about a second more than without the core;
 * it finds the core by its status block in DDR, with a frame counter
   that moves; the official `menu.rbf` is never replaced or written, so
   the updaters keep it and it stays the fallback;
 * a file that does not bring the core up (a corrupt or older copy,
   another core) is not loaded again until it is replaced: MiSTerStation
   logs a warning and goes on with the official menu, drawing everything
-  itself as always. Without the file nothing changes.
+  itself. Without the file nothing changes.
 
 Do not copy a file you are not sure of: a bitstream that fails to
 configure the FPGA makes Main quit, as it would from its own menu, and
@@ -283,7 +283,7 @@ With the core:
   picture is softer until the motion ends;
 * videos played with the FFmpeg build go to the core's video layer: the
   CPU no longer converts, scales or redraws them, and they are scaled
-  bilinearly to the TV's resolution (smoother than before);
+  bilinearly to the TV's resolution;
 * what a theme draws over a video (bezels, texts, subtitles, menus) stays
   over it;
 * a theme's large backgrounds are shown by the core while they move,
@@ -312,8 +312,8 @@ the [compositor notes](porting/mister-fpga.md)[^fpga-notes].
   the menu background, F7, F9 to F11) only reach it while the OSD is
   visible: `user_io_kbd` passes a key to the menu only then, and
   otherwise to the core[^main-user-io][^main-menu]. With MiSTerStation
-  shown the OSD is hidden, so F1 can be one of its keys (checked on the
-  board: no `MENU.CFG` written in `/media/fat/config`).
+  shown the OSD is hidden, so a keyboard mapping may use them; F12 should
+  stay free.
 
 ## Sinden light guns
 
@@ -321,14 +321,11 @@ MiSTerStation runs the `sinden-driver` program while a Sinden is plugged
 (`/media/fat/misterstation/sinden-driver`, installed and updated by START
 UPDATE from sinden-ui's releases, or fetched once when a Sinden is
 plugged and it is missing; see the [Sinden notes](porting/sinden.md)).
-It needs nothing from the kernel but usbfs: since driver 0.4.0 the gun's
-camera is captured in userspace over `/dev/bus/usb/BBB/DDD`, so the
-official MiSTer kernel, which has no media support, serves it as it is,
-with no kernel module (two guns need driver 0.4.1 or later). On a kernel
-that has `uvcvideo` (a custom one), the driver detaches it from the gun's
-camera while it runs. The camera's kernel modules earlier versions
-fetched for the stock kernel (`linux_modules/`, the
-`misterstation_kernel_modules` database) are no longer used.
+The driver captures the gun's camera itself over usbfs
+(`/dev/bus/usb/BBB/DDD`), so the official MiSTer kernel, which has no
+media support, needs no module. Two guns need driver 0.4.1 or later. On a
+kernel that has `uvcvideo` (a custom one), the driver detaches it from the
+gun's camera while it runs.
 
 # The command FIFO (`command.rs`)
 
@@ -423,6 +420,92 @@ What happens on the MiSTer side:
   button) or a menu-core load. Either way Main runs `fpga_load_rbf("menu.rbf")`,
   restarts, and writes `CORENAME=MENU`[^main-user-io][^main-menu].
 
+# Game files
+
+## Game drives
+
+As with Batocera's merged drives, a system's games are those of its
+`<path>` and of its `folder=` names on the merged USB drives and the
+network shares, in Main's `findPrefixDir` order: `/media/usbN/<f>`,
+`/media/usbN/games/<f>`, `/media/network[/games]/<f>`,
+`/media/fat/cifs[/games]/<f>`, then `<path>` (the SD card)[^main-file-io].
+The first copy of a game wins (the one the core's file browser opens),
+each storage keeps its own `gamelist.xml`, and a USB drive is merged when
+the user says YES to the GAME DRIVE DETECTED box (a blank drive gets NEW
+DRIVE DETECTED and can be formatted as exFAT). See the
+[game drives notes](porting/mister-game-drives.md).
+
+## Archived games
+
+The console, handheld and CD systems list `.zip`, `.7z` and `.gz` files.
+What happens depends on what Main can read by itself:
+
+| File | What is done |
+|---|---|
+| a cartridge in a zip | launched through the zip (`<game>.zip/<rom>`), nothing extracted |
+| a CHD image | launched as it is |
+| a 7z, a gzip or a zipped disc of at most 64 MiB | extracted to `/tmp` at each launch, removed after the game; the archive is not changed |
+| a larger one | extracted once, on the first launch, into a folder of the archive's name that replaces the archive; its metadata, collections, options and memory card follow it |
+
+An extraction shows its progress; a large one can be cancelled. RAR is not
+supported, and Jaguar CD discs are not unpacked. Where several systems
+share a folder, one of them lists its zips (Game Boy for Game Boy Color
+and Mega Duck, NES for FDS...). See the
+[archived games notes](porting/mister-unpack.md).
+
+## Neo Geo
+
+The Neo Geo lists `.neo` files and the ROM sets, zipped (MAME) or as
+folders (Darksoft), that the core's `romsets.xml` names, titled by it, as
+Main's file browser does ([ROM sets](porting/mister.md#neo-geo-rom-sets)).
+Two systems share the folder, its games and its gamelist: "SNK Neo Geo"
+(`neogeo`) starts every game as a console (AES BIOS), "SNK Neo Geo MVS"
+(`neogeomvs`) as an arcade board (MVS BIOS). The core's saved settings are
+not changed ([AES and MVS](porting/mister.md#neo-geo-console-aes-and-arcade-mvs)).
+With `uni-bios.rom` in the folder and UniBIOS chosen in the core's menu,
+UniBIOS replaces both.
+
+**A MAME or FBNeo zip starts the BIOS alone**, from Main's own menu too:
+the core's `romsets.xml` names the set but does not list its files, which
+Main needs for that layout. The ways out:
+
+* use Darksoft sets, or `.neo` files built from the zips. Encrypted sets
+  (Garou, The King of Fighters '98 and later, Metal Slug 3...) need this
+  decrypted form;
+* or keep the zips in a folder of their own (for example
+  `games/NEOGEO/MAME`) with a `romsets.xml` that lists each set's files,
+  which Main reads first for that folder.
+
+## Multi-game zips and arcade ROMs
+
+Two switches of UI SETTINGS > GAMELIST OPTIONS, shown on a MiSTer and
+off by default, change what the game lists show; the lists reload when
+the menu closes (rules and limits in the
+[library features notes](porting/degauss-library-features.md)[^library-notes]):
+
+* **SHOW MULTI-GAME ZIPS AS FOLDERS**: a zip holding several games of
+  the system (`Pack.zip` with `Alex Kidd.sms` and `Hand/Sonic.gg`) opens
+  as a folder of those games. Each is launched through the zip
+  (`Pack.zip/Hand/Sonic.gg`), nothing extracted, and has its own gamelist
+  entry. A zip holding one game is listed as that game, by its name
+  inside the zip; it uses the zip's gamelist entry until it is changed,
+  played or scraped. This applies to the cartridge systems listing zips,
+  and to the Neo Geo's zips that are not ROM sets; not to the CD systems.
+  Members Main cannot open are left out and named in the log. DELETE GAME
+  is not offered for a game in a zip, and the ADVANCED GAME OPTIONS set
+  for the zip do not follow. Turning the switch off lists the zips again
+  with their own entries.
+* **HIDE ARCADE GAMES WITHOUT ROMS**: an `.mra` at the top of `_Arcade`
+  is hidden when none of the ROM zips one of its parts needs is where
+  Main looks for it (`games/mame`, `games/hbmame` and the other places
+  Main searches, on the SD card, USB drives and shares). MRAs in
+  sub-folders (`_Alternatives`...), MRAs carrying their ROMs and MRAs
+  that cannot be read stay visible. Nothing is deleted.
+
+The library index keeps the result, so the next starts read nothing
+more. Added or removed games and ROM zips are seen at the next start; a
+zip or MRA replaced under the same name, after UPDATE GAMELISTS.
+
 ## Physical discs
 
 A game disc in a USB optical drive is played by its system's core, or
@@ -437,13 +520,12 @@ SYSTEM SETTINGS > STORAGE > PHYSICAL DISCS:
 | AUTO-LAUNCH | launched at once (also a disc already there when MiSTerStation starts) |
 
 * Discs recognized: PlayStation, Saturn, Mega CD, PC Engine CD, PC-FX,
-  Neo Geo CD, 3DO, CD-i, played by the systems `psx`, `saturn`,
-  `segacd`, `pcenginecd`, `pcfx`, `neogeocd`, `3do`, `cdimono1` of
-  `es_systems.cfg` (with the system's core and core build choices). Audio
-  CDs and other discs are ignored. Everything works offline: the console,
-  serial and title come from the disc itself; the name shown is the
-  game of the system's list with the same RetroAchievements hash, else
-  "PlayStation disc SLUS-00594".
+  Neo Geo CD, 3DO, CD-i, each played by its system of `es_systems.cfg`,
+  with that system's core and core build. Audio CDs and other discs are
+  ignored. Everything works offline: the console, serial and title come
+  from the disc itself; the name shown is the game of the system's list
+  with the same RetroAchievements hash, else "PlayStation disc
+  SLUS-00594".
 * A disc is offered once while it stays in the drive. Take it out and
   put it back to be asked again.
 * LAUNCH: MiSTerStation reads the disc and shows it to Main as
@@ -462,120 +544,6 @@ SYSTEM SETTINGS > STORAGE > PHYSICAL DISCS:
   discs, and switching discs of a multi-disc game from Main's OSD.
 * Cost: nothing while OFF. While a disc game runs: two threads and
   4.6 MiB of cache, the drive capped at 4x.
-
-## Multi-game zips and arcade ROMs
-
-Two switches of UI SETTINGS > GAMELIST OPTIONS, shown on a MiSTer and
-off by default, change what the game lists show; the lists reload when
-the menu closes (details in the
-[library features notes](porting/degauss-library-features.md)[^library-notes]):
-
-* **SHOW MULTI-GAME ZIPS AS FOLDERS**: a zip holding several games of
-  the system (`Pack.zip` with `Alex Kidd.sms` and `Hand/Sonic.gg`) opens
-  as a folder of those games, its own folders included; each game is
-  launched through the zip (`Pack.zip/Hand/Sonic.gg`), as Main's own file
-  browser does, nothing extracted. A zip holding one game is listed as
-  that game, by its name inside the zip (`Game.zip` holding `Game (USA).sms`
-  shows `Game (USA)`), launched the same way. It applies to the cartridge
-  systems listing zips and to the
-  Neo Geo for the zips its `romsets.xml` does not name (a named zip stays
-  a ROM set); not to the CD systems, whose zipped discs are unpacked.
-  Members Main cannot open (encrypted, an unusual compression, a zip in
-  the zip, names that are not UTF-8 or differ only by case...) are left
-  out and named in the log. The games keep their gamelist entries by
-  their full path (`./Pack.zip/Hand/Sonic.gg`) and can be scraped; DELETE
-  GAME is not offered for them. A one-game zip's game uses the zip's
-  gamelist entry (name, pictures, favorite) until it is changed, played
-  or scraped: it then gets an entry of its own
-  (`./Game.zip/Game (USA).sms`), and the zip's entry is left as it was.
-  Custom collections naming the zip show its game. The game's own
-  options (ADVANCED GAME OPTIONS) set for the zip do not follow.
-  Turning the switch off lists the zips again with their own entries.
-* **HIDE ARCADE GAMES WITHOUT ROMS**: an `.mra` at the top of `_Arcade`
-  is hidden when none of the ROM zips one of its parts needs is where
-  Main looks for it (`games/mame`, `games/hbmame` and the other places
-  Main searches, on the SD card, USB drives and shares). MRAs in
-  sub-folders (`_Alternatives`...), MRAs carrying their ROMs and MRAs
-  that cannot be read stay visible. Nothing is deleted and no zip is
-  opened; turning it off shows every game again.
-
-Both read files when the lists are built (each zip's directory, each
-MRA). The library index keeps the result, so the next starts read
-nothing more; adding or removing games or ROM zips is seen at the next
-start, a zip or MRA replaced under the same name after UPDATE GAMELISTS
-(or any other change of that folder).
-
-## Personal folders, folder options and controllers
-
-These options are off until you turn them on, and work on every
-installation (details in the
-[navigation features notes](porting/degauss-navigation-features.md)[^navigation-notes]):
-
-* **Your own folders** (GAME COLLECTION SETTINGS > PERSONAL HOME): turn it
-  on, then in any game list press SELECT and choose ADD TO A PERSONAL
-  FOLDER to add the game, the folder or the system. The folders show in
-  the system view. EDIT HOME orders, hides, renames and removes; SAVE
-  applies it. Your games and gamelists are not touched, and turning the
-  option off keeps your folders for later.
-* **Folder pictures** (GAMELIST OPTIONS > FOLDER ARTWORK FROM A SINGLE
-  GAME): a folder without a picture shows its game's, when its games have
-  only one.
-* **Names and folders of one list** (SELECT > VIEW OPTIONS): FOLDER
-  POSITION puts the folders before or after the games, GAME NAME DISPLAY
-  hides the `(USA)` and `[!]` tags or keeps only the region or the disc.
-  The choice is for the folder open; GAMELIST OPTIONS has the one for all.
-* **Test a controller** (CONTROLLER SETTINGS > TEST CONTROLLERS): shows
-  what every controller sends. Hold B or START for two seconds to leave,
-  or press Escape.
-* **A worn button pressing twice**: OTHER SETTINGS > IGNORE DUPLICATE
-  PRESSES.
-* **The game launched at startup**: ASK BEFORE THE STARTUP GAME, under
-  STOP LAUNCHING THIS GAME AT STARTUP, leaves three seconds to cancel.
-* **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK, on by
-  default): reads the next games' pictures while the list is at rest. Turn
-  it off to save about 10 MB of memory.
-
-## Menu music from the network
-
-The menu music can come from an internet radio, Audius, or your own Plex
-or Jellyfin server (SOUND SETTINGS > MUSIC SOURCE; details in the
-[music sources notes](porting/batocera-music-sources.md)[^music-notes]).
-Nothing uses the network until you choose a source. The music stops when
-a core starts and comes back with the menu.
-
-* **Internet radio and Audius** need no account: choose the source, then
-  a PLAYLIST.
-* **Plex**: open the address shown on a phone or a computer and enter the
-  code. After that the music plays without the internet.
-* **Jellyfin**: the server is searched on your network, or type its
-  address. Approve the code in Jellyfin (Quick Connect), or sign in with
-  a password. If your server uses `https` with its own certificate, turn
-  ACCEPT ANY CERTIFICATE on.
-* **MUSIC PLAYER** (SOUND SETTINGS or QUICK ACCESS) shows what plays, with
-  pause, next, previous, the source and the volume.
-
-If the source does not answer, a message says so and the local music
-plays. Choose the source again, or press PLAY in MUSIC PLAYER, to retry.
-"THE DATE AND TIME MUST BE SET" means the MiSTer has no correct clock,
-which `https` addresses need.
-
-**Your own stations** work without the directory, and without the
-internet for a station of your network. Create
-`.emulationstation/music-sources/stations.m3u` and choose the playlist
-MY STATIONS:
-
-```text
-#EXTM3U
-#EXTINF:-1,My station
-http://192.168.1.10:8000/stream.mp3
-#EXTINF:-1,Another one
-https://example.org/radio.ogg
-```
-
-MP3, AAC, Ogg Vorbis, Opus and FLAC streams play; HLS (`.m3u8`) does not.
-
-Accounts are kept in `music-sources/` too. The SD card has no file
-permissions, so remove them (UNLINK ACCOUNT) before giving the card away.
 
 # es_systems.cfg
 
@@ -617,20 +585,18 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
-The shipped `resources/mister/es_systems.cfg` has 195 systems: consoles,
-handhelds, computers, engines, and arcade via `.mra` in `/media/fat/_Arcade`:
-every core of the official distribution and of Update_All's databases
-that has a game library, and the libraries Degauss knows (see
-[MiSTer system libraries](research/mister-system-libraries.md) for the
-diff, what is left out and why). A system appears only when its games
-folder exists. It uses RetroPie names, platforms and themes (`nes`,
-`megadrive`, `pcengine`, `c64`, `arcade`, ...), so themes such as carbon
-apply, Batocera's names for the machines RetroPie lacks (`atom`, `bk`,
-`camplynx`, `fm7`, `fmtowns`, `ngage`, `x1`...), and MiSTerStation's
-names for the others (`jupace`, `pc6001`, `sgiindy`...). Slots were
-checked against each core's `CONF_STR` and the Zaparoo
-catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
-uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
+The shipped `resources/mister/es_systems.cfg` has 195 systems: the cores
+of the official distribution and of Update_All's databases that have a game
+library, and arcade via the `.mra` files of `/media/fat/_Arcade`. A system
+appears only when its games folder exists. The names, platforms and themes
+are RetroPie's (`nes`, `megadrive`, `c64`...), so themes such as carbon
+apply, then Batocera's for the machines RetroPie lacks (`atom`, `fm7`,
+`x1`...), then MiSTerStation's own (`jupace`, `pc6001`, `sgiindy`...). How
+each slot is checked against its core, and what is left out and why, is in
+the [catalogue notes](porting/mister-systems.md)[^systems-notes].
+
+Every system also lists the `.mgl` files of its games folder (one system
+per shared folder, as for zips), loaded as they are.
 
 The systems, their games folders (under `/media/fat`, also searched
 on merged USB drives and network shares) and their cores:
@@ -833,21 +799,19 @@ on merged USB drives and network shares) and their cores:
 | MiSTer Favorites | `misterfavorites` | `_@Favorites` | `(direct)` |
 | MiSTer Cores | `mistercores` | `/media/fat` | `(direct)` |
 
-Main's Cores menu is more systems, so that its menu is never needed
-(see [cores, MGL files and favorites](porting/mister-mgl.md)):
-**MiSTer Cores** (`mistercores`, Main's root: the installed cores of
-`_Console`, `_Computer`, `_Other`, `_Utility`, `_Unstable`..., the
-`_Console` MGL profiles and the user's own `_` folders of MGLs, the
-folders of the other systems left to them), **MiSTer Favorites**
-(`misterfavorites`, Main's `_@Favorites`, each entry shown with the
-name and artwork of the game it names), and the ao486 MGL collections
-as game systems with Batocera's theme folders: **MS-DOS** (`dos`,
-`_DOS Games`, scraped as PC (DOS) games) and **Windows** (`windows`,
-`_Win 3.1 Games`, `_Win 95 Games` and `_W95 Games` in one list, scraped
-as Windows 3.x and Windows games: platforms `windows` and `windows3x`).
-They
-load the chosen `.rbf`, `.mra` or `.mgl` itself, as Main's menu does;
-the cores and favorites use `ignore` as their platform (no scraping).
+Four of these systems (and `arcade`) stand for Main's own Cores menu, so
+that it is never needed. They load the chosen `.rbf`, `.mra` or `.mgl` itself (see
+[cores, MGL files and favorites](porting/mister-mgl.md)):
+
+* **MiSTer Cores** (`mistercores`): the installed cores of `_Console`,
+  `_Computer`, `_Other`, `_Utility`, `_Unstable`..., the `_Console` MGL
+  profiles and the user's own `_` folders of MGLs. Not scraped.
+* **MiSTer Favorites** (`misterfavorites`): Main's `_@Favorites`, each
+  entry shown with the name and artwork of the game it names. Not scraped.
+* **MS-DOS** (`dos`: `_DOS Games`) and **Windows** (`windows`: `_Win 3.1
+  Games`, `_Win 95 Games` and `_W95 Games` in one list): the ao486 MGL
+  collections, with Batocera's theme folders, scraped as PC, Windows 3.x
+  and Windows games.
 
 ## Systems catalogue updates
 
@@ -875,17 +839,12 @@ file without a revision) or ES_SYSTEMS_CUSTOM.CFG.
 * **INSTALL FROM A FILE**: the same file and its `.sha256`, copied to a
   `misterstation-offline-update` folder at the root of the SD card or of
   a USB drive (see [Offline updates](#offline-updates)); no network.
-* Before anything is written, the file's SHA-256 must be the one of its
-  `.sha256` (as for a MiSTerStation release: releases are not signed),
-  the whole file must parse, every system must pass the checks the
-  shipped catalogue's tests run (unique names, ES's required elements,
-  known platforms, a valid `<mister>` whose every extension reaches a
-  slot, slot numbers Main can match, delays of 1 to 3 seconds, cores in
-  the distributions' folders, the archives of a folder listed by one
-  system), its `catalogue-format` must be one this MiSTerStation reads,
-  its `min-misterstation` not newer than it, and its revision newer than
-  the catalogue in use. The question before installing names the
-  systems it adds and those it no longer lists.
+* Nothing is written before the file passes its checks: the SHA-256 of
+  its `.sha256` (releases are not signed), the whole file valid by the
+  rules of the shipped catalogue, a format and a `min-misterstation` this
+  MiSTerStation meets, and a revision newer than the catalogue in use.
+  The question before installing names the systems it adds and those it
+  no longer lists.
 * After installing, MiSTerStation offers to reload the systems now;
   otherwise the new catalogue is used from the next start.
 * **RESTORE THE PREVIOUS CATALOGUE** puts back the catalogue the
@@ -895,31 +854,36 @@ file without a revision) or ES_SYSTEMS_CUSTOM.CFG.
 
 The installed catalogue is
 `/media/fat/misterstation/.emulationstation/mister-catalogue/es_systems.cfg`,
-the previous one `es_systems.cfg.previous` beside it. When the systems
-load, it is used instead of `.emulationstation/es_systems.cfg` (the
-built-in catalogue, or your own file) only while it is newer than that
-file and this MiSTerStation can read it: a newer `es_systems.cfg` takes
-over by itself. Installing a MiSTerStation release (START LOCAL MEDIA
-UPDATE or `install.sh`) replaces `es_systems.cfg` when it is still the
-one a release installed (its SHA-256 is recorded in
-`es_systems.cfg.installed.sha256` beside it), and keeps it when you edited
-it (or it predates that record: the release's is then written as
-`es_systems.cfg.new`); it also replaces an installed catalogue
-with the release's when the release's revision is newer (the installed
-one becomes the previous one); an installed catalogue as new or newer
-than the release's stays. A damaged installed catalogue
-never stops MiSTerStation: `es_systems.cfg` is loaded instead and the
-reason is written to the log (and shown in SYSTEMS CATALOGUE).
-Batocera's `es_systems_custom.cfg`, when you have one, replaces every
-catalogue as before, and the `es_systems_*.cfg` overlays apply on top of
-the catalogue in use: keep your own systems and changes in an overlay
-(`es_systems_mine.cfg`) so that catalogue updates leave them alone.
+the previous one `es_systems.cfg.previous` beside it. Which file the
+systems come from, when they load:
+
+1. `es_systems_custom.cfg` (Batocera's), when there is one: it replaces
+   every catalogue;
+2. the installed catalogue, when it is newer than `es_systems.cfg` and
+   this MiSTerStation can read it. A damaged one never stops
+   MiSTerStation: the next file is used, and the reason is in the log and
+   in SYSTEMS CATALOGUE;
+3. `.emulationstation/es_systems.cfg`: the built-in catalogue, or your own
+   file.
+
+The `es_systems_*.cfg` overlays apply on top. Keep your own systems and
+changes in one (`es_systems_mine.cfg`): catalogue updates leave it alone.
+
+Installing a MiSTerStation release (START LOCAL MEDIA UPDATE or
+`install.sh`):
+
+* replaces `es_systems.cfg` when it is still the one a release installed
+  (by the SHA-256 in `es_systems.cfg.installed.sha256`). An edited one, or
+  one without that record, is kept, and the release's is written as
+  `es_systems.cfg.new`;
+* replaces an installed catalogue when the release's revision is newer;
+  the installed one becomes the previous one.
 
 The file is an ordinary `es_systems.cfg` whose `<systemList>` carries
 three attributes ES ignores:
 
 ```xml
-<systemList catalogue-format="1" catalogue-revision="3" min-misterstation="0.2.0">
+<systemList catalogue-format="1" catalogue-revision="3" min-misterstation="0.1.0">
 ```
 
 `catalogue-format` changes only when an older MiSTerStation would
@@ -927,10 +891,157 @@ misread the file; `catalogue-revision` grows by one at every published
 change; `min-misterstation` is the oldest MiSTerStation that runs it.
 How a revision is published: [development notes](development.md#release-packaging).
 
-Cost: one `stat` of the installed catalogue each time the systems load;
-when there is one, the start of it and of `es_systems.cfg` (their
-`<systemList>` tags), and the catalogue is parsed instead of
-`es_systems.cfg`. Nothing else is read, polled or kept.
+Apart from that automatic check, nothing of this runs by itself: loading the systems costs one `stat` more,
+and the first lines of the two files when a catalogue is installed. More in
+the [notes](porting/mister.md#catalogue-updates-without-a-release).
+
+# Core builds and RetroAchievements
+
+A system's core may exist in several builds: the `<core>`s of the
+catalogue, and those Update_All's databases install (RetroAchievements in
+`_RA_Cores/Cores`, nightlies in `_Unstable`, Dual SDRAM in `_Console (Dual
+SDRAM)` or `*_DualSDRAM_*`, Y/C in `_YCConsole`, LLAPI in `_LLAPI`).
+CORE VERSION chooses one, for a system (MAIN MENU > EMULATOR SETTINGS) or
+a game (ADVANCED GAME OPTIONS). CORE PREFERENCE (EMULATOR SETTINGS)
+chooses what AUTO launches: STANDARD FIRST or RETROACHIEVEMENTS FIRST,
+the other build when the preferred one is missing, never an unstable
+build. A build chosen and then removed fails the launch (CORE IS MISSING)
+instead of starting another one.
+
+RetroAchievements needs odelot's RetroAchievements Main_MiSTer as
+`MiSTer_RA`, and `[RA_*] main=MiSTer_RA` in `MiSTer.ini`:
+
+1. Install it, in one of two ways:
+   * OPTIONAL DATABASES > RETROACHIEVEMENTS CORES (Update_All's database),
+     then START UPDATE;
+   * RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS
+     (release v1.19.0 and its cores), from the network or from
+     `misterstation-offline-update/retroachievements/` on the SD card or a
+     USB drive (`Main_Mister-v1.19.0.zip` and the cores' `.rbf` files, or
+     `prepare_offline_update.py --retroachievements`). ROLL BACK puts the
+     previous Main back.
+2. Enter the account in RETROACHIEVEMENT SETTINGS (written to
+   `/media/fat/retroachievements.cfg`).
+3. Choose the RETROACHIEVEMENTS build or preference.
+
+Details: [core builds notes](porting/mister-core-variants.md).
+
+# Favorites
+
+Favorites are shared with Main. Favoriting a game, from any place that can,
+writes its entry in Main's `_@Favorites` (the game's MGL, or a link to an
+`.mra`, `.mgl` or `.rbf`), so that Main's menu lists it. When
+`_@Favorites` has `_` folders, a menu asks which one gets it.
+Un-favoriting removes the entries naming the game, and the games Main's
+favorites name are favorites here. A game Main cannot start from where it
+is (a 7z, a zipped disc image) stays a favorite of MiSTerStation only. See
+[cores, MGL files and favorites](porting/mister-mgl.md).
+
+# Themes
+
+RetroPie themes and Batocera themes both work. With the `ThemeDialect`
+setting at `auto` (the default), a theme showing any Batocera-only
+construct is read as a Batocera theme, and a plain ES theme such as carbon
+as ES reads it ([dialect selection](porting/batocera-theme.md)).
+
+No theme is shipped: the licences of the usual ones differ from
+MiSTerStation's (carbon is CC BY-NC-SA). They are downloaded from the menu or
+copied to the themes folder.
+
+Speed on the DE10-Nano depends on the menu core. With
+[MiSTerStation's own](#misterstations-menu-core-fpga-compositor), at
+1920x1080, a held carousel runs at 57 to 60 frames per second with carbon,
+45 to 54 with Batocera's carbon, 32 with art-book-next and 20 to 24 with
+Hypermax-Plus-PixN ([more themes](porting/mister-fpga.md#what-it-gives)).
+
+With the official menu core the CPU draws everything. At 1280x720 (the
+default size, 960x540, has 44 % fewer pixels):
+
+* **smooth** (carousel at 20 to 53 frames per second): simple, clean-look,
+  nbba, pixel-metadata, retrorama, carbon-2021, minimal, art-book, eudora,
+  switch, canvas, knulli;
+* **slow carousel** (9 to 19): ComicBook, Batocera's carbon, Alekfull-NX,
+  iconic, tft, art-book-next. Alekfull-ARTFLIX has a fast carousel but an
+  animated background at 13;
+* **too heavy**: Hypermax-Plus-PixN (about 5 on its system view; its
+  "Animation off" subset stops the continuous animations).
+
+At 1920x1080 on the official core every theme measured is below 12. Videos
+cost CPU time too: [convert them](video-conversion.md) first.
+
+# Folders, music and RomM
+
+## Personal folders, folder options and controllers
+
+Except the last one, these options are off until you turn them on. They work on every
+installation (details in the
+[navigation features notes](porting/degauss-navigation-features.md)[^navigation-notes]):
+
+* **Your own folders** (GAME COLLECTION SETTINGS > PERSONAL HOME): turn it
+  on, then in any game list press SELECT and choose ADD TO A PERSONAL
+  FOLDER to add the game, the folder or the system. The folders show in
+  the system view. EDIT HOME orders, hides, renames and removes; SAVE
+  applies it. Your games and gamelists are not touched, and turning the
+  option off keeps your folders for later.
+* **Folder pictures** (GAMELIST OPTIONS > FOLDER ARTWORK FROM A SINGLE
+  GAME): a folder without a picture shows its game's, when its games have
+  only one.
+* **Names and folders of one list** (SELECT > VIEW OPTIONS): FOLDER
+  POSITION puts the folders before or after the games, GAME NAME DISPLAY
+  hides the `(USA)` and `[!]` tags or keeps only the region or the disc.
+  The choice is for the folder open; GAMELIST OPTIONS has the one for all.
+* **Test a controller** (CONTROLLER SETTINGS > TEST CONTROLLERS): shows
+  what every controller sends. Hold B or START for two seconds to leave,
+  or press Escape.
+* **A worn button pressing twice**: OTHER SETTINGS > IGNORE DUPLICATE
+  PRESSES.
+* **The game launched at startup**: ASK BEFORE THE STARTUP GAME, under
+  STOP LAUNCHING THIS GAME AT STARTUP, leaves three seconds to cancel.
+* **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK, on by
+  default): reads the next games' pictures while the list is at rest. Turn
+  it off to save about 10 MB of memory.
+
+## Menu music from the network
+
+The menu music can come from an internet radio, Audius, or your own Plex
+or Jellyfin server (SOUND SETTINGS > MUSIC SOURCE; details in the
+[music sources notes](porting/batocera-music-sources.md)[^music-notes]).
+Nothing uses the network until you choose a source. The music stops when
+a core starts and comes back with the menu.
+
+* **Internet radio and Audius** need no account: choose the source, then
+  a PLAYLIST.
+* **Plex**: open the address shown on a phone or a computer and enter the
+  code. After that the music plays without the internet.
+* **Jellyfin**: the server is searched on your network, or type its
+  address. Approve the code in Jellyfin (Quick Connect), or sign in with
+  a password. If your server uses `https` with its own certificate, turn
+  ACCEPT ANY CERTIFICATE on.
+* **MUSIC PLAYER** (SOUND SETTINGS or QUICK ACCESS) shows what plays, with
+  pause, next, previous, the source and the volume.
+
+If the source does not answer, a message says so and the local music
+plays. Choose the source again, or press PLAY in MUSIC PLAYER, to retry.
+"THE DATE AND TIME MUST BE SET" means the MiSTer has no correct clock,
+which `https` addresses need.
+
+**Your own stations** work without the directory, and without the
+internet for a station of your network. Create
+`.emulationstation/music-sources/stations.m3u` and choose the playlist
+MY STATIONS:
+
+```text
+#EXTM3U
+#EXTINF:-1,My station
+http://192.168.1.10:8000/stream.mp3
+#EXTINF:-1,Another one
+https://example.org/radio.ogg
+```
+
+MP3, AAC, Ogg Vorbis, Opus and FLAC streams play; HLS (`.m3u8`) does not.
+
+Accounts are kept in `music-sources/` too. The SD card has no file
+permissions, so remove them (UNLINK ACCOUNT) before giving the card away.
 
 ## RomM
 
@@ -943,142 +1054,6 @@ files go where the cores expect them, never over a file of yours. Saves
 are not synchronized on a MiSTer. Once paired, the list of games is
 refreshed at each start, in the background; ROMM > SYNCHRONIZE AT START
 turns it off. See the [porting notes](porting/batocera-romm.md).
-
-## Core builds and RetroAchievements
-
-The other builds of a system's core that Update_All's databases install
-(RetroAchievements in `_RA_Cores/Cores`, unstable nightlies in
-`_Unstable`, Dual SDRAM in `_Console (Dual SDRAM)` or `*_DualSDRAM_*`,
-Y/C in `_YCConsole`, LLAPI in `_LLAPI`) and the `<core>`s of a system
-are found when a menu needs them (MAIN MENU > EMULATOR SETTINGS, a
-game's ADVANCED GAME OPTIONS: CORE VERSION) or a game is launched. CORE
-PREFERENCE (EMULATOR SETTINGS) chooses what AUTO launches: STANDARD
-FIRST or RETROACHIEVEMENTS FIRST, the other build when the preferred one
-is missing, never an unstable build. A build chosen and then removed
-fails the launch (CORE IS MISSING) instead of starting another one.
-
-RetroAchievements on MiSTer needs odelot's RetroAchievements Main_MiSTer
-as `MiSTer_RA` and `[RA_*] main=MiSTer_RA` in `MiSTer.ini`: either
-OPTIONAL DATABASES > RETROACHIEVEMENTS CORES (Update_All's database,
-then START UPDATE), or RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH
-RETROACHIEVEMENTS (release v1.19.0 and its cores, from the network or
-from `misterstation-offline-update/retroachievements/` on the SD card or
-a USB drive: `Main_Mister-v1.19.0.zip` and the cores' `.rbf` files, or
-`prepare_offline_update.py --retroachievements`; ROLL BACK puts the
-previous Main back). Then enter the account in RETROACHIEVEMENT
-SETTINGS (written to `/media/fat/retroachievements.cfg`) and choose the
-RETROACHIEVEMENTS build or preference. Details:
-[core builds notes](porting/mister-core-variants.md).
-Every system also lists the `.mgl` files of its games folder (one system
-per shared folder, as for zips), loaded as they are.
-
-Favorites are shared with Main: favoriting a game in MiSTer mode (the
-favorite button, the game menu, the metadata editor, the web API) writes
-its entry in Main's `_@Favorites` (the game's MGL, or a link to an
-`.mra`, `.mgl` or `.rbf` with the arcade cores' `cores` link), so that
-Main's menu lists it; when `_@Favorites` has `_` folders, a menu asks
-which one gets it (`_@Favorites` itself by default, as Degauss asks); un-favoriting it removes the entries naming it,
-and the games Main's favorites name are favorites here. A game Main
-cannot start from where it is (a 7z, a zipped disc image) stays a
-favorite of MiSTerStation only.
-
-Themes: RetroPie themes and Batocera themes both work. With the
-`ThemeDialect` setting at `auto` (the default), a theme showing any
-Batocera-only construct, including the ones ES silently ignores (a `menu`
-view, `<customView>`, an included file of format version 7, `$system`
-theme music...), is parsed as a Batocera theme on MiSTer, and a plain ES
-theme such as carbon keeps ES's parse; forcing `ThemeDialect` to
-`batocera` is not needed (see the
-[dialect selection](porting/batocera-theme.md)).
-
-Theme speed on the DE10-Nano (theme sweep's MiSTer pass of 2026-11-15,
-[reference comparison](es-reference.md), "MiSTer pass"; at 1280x720 with
-the software renderer; 960x540, the default on the official menu core,
-draws 44 % fewer pixels):
-
-* **Smooth** (carousel 20 to 53 frames per second, game lists drawn in
-  under 25 ms per frame): simple, clean-look, nbba, pixel-metadata,
-  retrorama, carbon-2021, minimal, art-book, eudora, switch, canvas, and
-  for their game lists cyber, epicnoir and ckau-book (vertical carousels
-  and a text list, not measured).
-* **Slow carousel** (9 to 19 frames per second): ComicBook, carbon
-  (Batocera's), Alekfull-NX, iconic, tft, art-book-next; Alekfull-ARTFLIX
-  has a fast carousel but an animated system background at 13 frames per
-  second and a grid drawn in 64 ms per frame.
-* **Too heavy for the DE10-Nano**: Hypermax-Plus-PixN (system view at 5
-  frames per second, 190 ms per frame, its game lists animate
-  continuously at 40 to 50 ms per frame) and knulli (a 0.4 s frame at
-  every screen change, 70 ms per frame while a game list scrolls). Both
-  have faster loops since (rotated images and full-screen gradients,
-  the same pixels), measured on the board at 1280x720 on 2026-11-15
-  with the themes' videos playing: Hypermax's system view 199 ms per
-  frame instead of 355 (about 5 frames per second: its 1920x1080
-  background video is decoded meanwhile), knulli's screen changes 85 to
-  105 ms instead of 420 to 430, its carousel 30 ms per frame instead of
-  286 and its list scrolling 10 ms instead of 68.
-  Hypermax's own "Animation off" subset stops its system view's
-  continuous animations.
-* At 1920x1080 every theme measured is below 12 frames per second on the
-  carousel (carbon-2021 11, art-book-next 10, carbon 7, Hypermax 2.4) and
-  knulli's screen changes take about a second.
-
-On the menu core, while MiSTerStation is shown, Main reacts only to F12
-(and the menu key): it hides the framebuffer and opens the OSD. F1, F7
-and F9 to F11 reach Main's menu only while the OSD is visible
-(`user_io_kbd`)[^main-user-io][^main-menu], so a keyboard mapping may use
-them; F12 should stay free.
-
-Game drives (Batocera's merged drives): a system's games are those of its
-`<path>` and of its `folder=` names on the merged USB drives and the
-network shares, in Main's `findPrefixDir` order: `/media/usbN/<f>`,
-`/media/usbN/games/<f>`, `/media/network[/games]/<f>`,
-`/media/fat/cifs[/games]/<f>`, then `<path>` (the SD card)[^main-file-io].
-The first copy of a game wins (the one the core's file browser opens),
-each storage keeps its own `gamelist.xml`, and a USB drive is merged when
-the user says YES to Batocera's GAME DRIVE DETECTED box (a blank drive
-gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
-[game drives notes](porting/mister-game-drives.md).
-
-Archived games: the console, handheld and CD systems list `.zip`, `.7z`
-and `.gz` (one file: `Game.nes.gz`). Main loads a cartridge from a zip
-itself (the MGL names `<game>.zip/<rom>`), and CHD images as they are.
-Anything else Main cannot read (a 7z, a gzip) or cannot read at a usable
-speed (a zipped disc image) is extracted: a game of at most 64 MiB to
-`/tmp` at each launch (a progress popup; the archive is never changed,
-and the copy is removed once the game is over), a larger one in place on
-its first launch (a progress popup, cancellable), into a folder of the
-archive's name that replaces the archive, its metadata, collections,
-options and PSX/CD-i memory card following it. RAR is not supported.
-The Neo Geo and arcade systems never list archives as such: the Neo
-Geo lists its ROM sets, zipped (MAME) or as folders (Darksoft), that the
-core's `romsets.xml` names, titled by it, as Main's file browser does
-(see [Neo Geo ROM sets](porting/mister.md#neo-geo-rom-sets)).
-Two systems share that folder, its games and its gamelist: "SNK Neo
-Geo" (`neogeo`) starts every game as a console (AES BIOS), "SNK Neo Geo
-MVS" (`neogeomvs`) as an arcade board (MVS BIOS), through the core's
-`System Type` option in the MGL; the core's saved settings are not
-changed, and `uni-bios.rom` in the folder, with UniBIOS chosen in the
-core's menu, replaces both BIOSes (see
-[AES and MVS](porting/mister.md#neo-geo-console-aes-and-arcade-mvs)).
-The core's `romsets.xml` (Darksoft's catalogue, replaced by every core
-update) has no file lists: Main loads a set it names from a Darksoft
-folder, but a MAME or FBNeo zip it names (the sets Batocera and RetroPie
-use) loads the BIOS alone and the game never starts, in Main's own menu as
-from MiSTerStation, whose launch goes through the same loader. Use
-Darksoft sets or `.neo` files built from the zips; or keep the zips in a
-folder of their own (for example `games/NeoGeo/MAME`) with a
-`romsets.xml` that lists each set's files in MAME's layout, which Main
-reads first for that folder. Encrypted sets (CMC sprites, encrypted
-program ROMs: Garou, The King of Fighters '98 and later, Metal Slug 3...)
-need their decrypted Darksoft or `.neo` form. MiSTerStation lists these
-zips as Main does and ships no such catalogue (owner's decision,
-2026-12-15); found on the board with six FBNeo zips (only the BIOS
-loaded with the core's catalogue; Metal Slug, Blue's Journey and NAM-1975
-started in both modes with file lists written for the test).
-Where other systems share a folder, one of them lists its zips (Game Boy for
-Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
-system whose folder it is); Jaguar CD discs are not unpacked. See the
-[archived games notes](porting/mister-unpack.md).
 
 # Scraping from local databases
 
@@ -1107,10 +1082,9 @@ account (see [Degauss's artwork sources](porting/degauss-artwork-scrapers.md)):
   selected source or ticked in SCRAPER > INCLUDED SCRAPERS; MiSTer
   Artwork is asked by default.
 
-On MiSTer, ScreenScraper uses Batocera's list of its systems: the
-Gamate, Mega Duck, Super Cassette Vision, Atom, FM-7, N-Gage, CD-i and
-the other systems ES's list lacks (28 of the catalogue) are searched
-among their own system's games.
+On a MiSTer, ScreenScraper uses Batocera's list of its systems, which has
+many that ES's lacks: the Gamate, Mega Duck, Super Cassette Vision, Atom,
+FM-7, N-Gage, CD-i...
 
 When SCRAPE NOW ends, each gamelist it changed is written once, checked
 first, the previous one kept next to it as
@@ -1159,33 +1133,22 @@ would not start. No password or key is printed.
 
 The Batocera-style system menus (network, Wi-Fi, Bluetooth, services,
 storage, updates, `MiSTer.ini`, information) manage MiSTer Linux from
-MiSTerStation itself, without scripts. The design is in the
-[system integration study](research/mister-system.md); the code is in
-`src/app/mister/system/`, with
-[porting notes](porting/mister-system.md).
+MiSTerStation itself, without scripts. The code is in
+`src/app/mister/system/`; the [porting notes](porting/mister-system.md)
+also describe the Linux system it works on.
 
-* Build: the cargo feature `mister-system`, enabled for the DE10-Nano
-  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf
-  --no-default-features --features mister-system`). Desktop builds do not
-  contain it.
-* Run time: always shown in MiSTer mode, with no setting to turn them off
-  (Batocera's behavior: the user never needs Main's menu or scripts for
-  the system side). Outside MiSTer mode, and in builds without the
-  feature, the main menu has no SYSTEM SETTINGS. The `MiSTerSystemMenus`
-  setting of earlier versions is ignored when `es_settings.cfg` still
-  holds it, and left out of the next save.
+* Build: the cargo feature `mister-system`, which `mister-linux-update`
+  (the Linux image update, part of the DE10-Nano build) enables. Desktop
+  builds do not contain it.
+* Run time: SYSTEM SETTINGS always shows in MiSTer mode, with no setting
+  to hide it, since the user should never need Main's menu or scripts.
+  Elsewhere, and in builds without the feature, it does not exist.
 * Cost: nothing runs until a system menu opens. An open menu has at most
-  one worker thread that sleeps until the kernel or a daemon reports an
-  event (NETWORK SETTINGS: the Wi-Fi worker, which also keeps the network
-  status from its netlink socket), plus the busy popup's thread while an
-  operation (a load, a write) runs; no timer, no polling, no SD writes
-  until the user applies a change. A closed Wi-Fi menu's worker lives on
-  until it has saved and detached from `wpa_supplicant` (bounded
-  requests).
-* Done (wave 1, read-only): system information, the `MiSTer.ini` parser
-  (Main's exact rules and option table, alternative INIs), network status
-  with netlink change events, the worker, the read-write remount of the
-  root and the atomic writer.
+  one worker thread, asleep until the kernel or a daemon reports an event,
+  plus the busy popup's thread while an operation runs. There is no timer
+  and no polling, and nothing is written to the SD card until the user
+  applies a change. After NETWORK SETTINGS closes, its Wi-Fi worker lives
+  on until it has saved and detached from `wpa_supplicant`.
 
 # Offline updates
 
@@ -1203,8 +1166,8 @@ network and the clock does not matter. The details are in the
 ```text
 misterstation-offline-update/              at the root of the SD card or a USB drive
   mirror/<host>/<path>                     the files, by their download address
-  misterstation-<version>-mister.tar.gz    optional: a MiSTerStation release
-  misterstation-<version>-mister.tar.gz.sha256
+  misterstation-mister-<version>.tar.gz    optional: a MiSTerStation release
+  misterstation-mister-<version>.tar.gz.sha256
   update_all.pyz                           optional: the list of optional databases
   mister-catalogue-<revision>.cfg          optional: a systems catalogue (SYSTEMS CATALOGUE)
   mister-catalogue-<revision>.cfg.sha256
@@ -1235,7 +1198,7 @@ on the SD card too):
    python3 prepare_offline_update.py /path/to/USBDRIVE --ini downloader.ini
    ```
 
-   Options: `--misterstation misterstation-<version>-mister.tar.gz` adds a
+   Options: `--misterstation misterstation-mister-<version>.tar.gz` adds a
    MiSTerStation release (its `.sha256` is copied too, or computed);
    `--catalogue mister-catalogue-<revision>.cfg` adds a systems
    catalogue (its `.sha256` is copied too, or computed; UPDATES >
@@ -1269,21 +1232,7 @@ database). On a Batocera installation,
 START LOCAL MEDIA UPDATE is Batocera's: a `boot.tar.xz` at the root of a
 drive (or in its `batocera/` folder).
 
-# Testing on the device
-
-Unit tests cover everything that does not need hardware: FIFO syntax and
-behaviour, byte-exact MGL output, spec parsing and slot choice, rbf date
-resolution, the CORENAME watcher, and the shipped config. Still to check
-on a MiSTer:
-
-* that F9 from the uinput keyboard shows the fb, including after the menu's
-  `osd_timeout` swallowed the first key (`acquire` retries);
-* the `EVIOCGRAB` probe and its race with Main's own `input_switch`;
-* the `res_count` / offload ordering before `fb_cmd1`;
-* `KD_GRAPHICS` on tty1 against MiSTer's getty;
-* absolute MGL paths on the installed Main version;
-* the Scripts-menu dismissal sequence on tty2;
-* slot indexes for less common cores.
+# Typing without a keyboard
 
 Without a keyboard or pad on the board, `scripts/mister-ssh-keyboard.py`
 types into the MiSTer over SSH. It creates a uinput keyboard and sends
@@ -1295,8 +1244,6 @@ EmulationStation's "hold a button" prompts:
 scp scripts/mister-ssh-keyboard.py root@mister:/media/fat/misterstation/
 ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 ```
-* switching INI files in a core launched through an MGL (Main reloads
-  the MGL), and `/tmp/misterstation` empty once the menu core is back.
 
 [^fpga-notes]: MiSTer FPGA compositor porting notes
 [^crt-notes]: MiSTer display rows and CRT output porting notes
@@ -1311,15 +1258,13 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 [^main-cfg]: Main_MiSTer cfg.cpp
 [^main-osd]: Main_MiSTer osd.cpp
 [^main-sxmlc]: Main_MiSTer sxmlc.c
-[^main-st]: Main_MiSTer support/st/st_tos.cpp
 [^main-audio]: Main_MiSTer audio.cpp
 [^kernel-fb]: MiSTer_fb kernel driver
 [^es-filedata]: EmulationStation FileData.cpp
 [^es-systemdata]: EmulationStation SystemData.cpp
 [^es-systems-md]: EmulationStation SYSTEMS.md
-[^zaparoo-catalog]: Zaparoo MiSTer core catalog
 [^zaparoo-mgl]: Zaparoo MGL generator
-[^mrext-systems]: mrext systems.go
 [^library-notes]: Degauss's library features porting notes
 [^music-notes]: Batocera music sources
+[^systems-notes]: The MiSTer systems catalogue porting notes
 [^navigation-notes]: Degauss's navigation features porting notes

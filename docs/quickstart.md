@@ -1,6 +1,6 @@
 ---
 type: Guide
-title: Quickstart — Build and Run MiSTerStation
+title: Quickstart: build and run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
@@ -13,7 +13,7 @@ sources:
     title: Development
 ---
 
-# Quickstart — Build and Run MiSTerStation
+# Quickstart: build and run MiSTerStation
 
 > Part of the [MiSTerStation documentation](index.md).
 > See also: [Features](features.md) · [Development](development.md) · [MiSTer FPGA](MISTER.md)
@@ -21,10 +21,6 @@ sources:
 > **To use a release on a MiSTer**, nothing has to be built: see
 > [Installing MiSTerStation on a MiSTer](install-mister.md). This page is
 > for building it.
-
-> **Status:** every EmulationStation module is ported, and
-> tested on a DE10-Nano and on a Raspberry Pi 4; what remains is in the
-> [roadmap](roadmap.md).
 
 # Requirements
 
@@ -76,8 +72,8 @@ Copy the ARMv7 binary, `resources/` and `resources/mister/` to the MiSTer,
 or unpack the release tarball there (`just package-mister
 [misterstation-menu.rbf]` builds it in `dist/`, see
 [Development](development.md)), then run `install.sh` over SSH
-(`--autostart` to start at boot). It needs
-`fb_terminal=1` in `MiSTer.ini`. The whole procedure, and how MiSTerStation
+(`--autostart` to start at boot). `fb_terminal` must not be `0` in
+`MiSTer.ini` (Main's default, `1`, is right). The whole procedure, and how MiSTerStation
 shares the screen with the menu core, is in
 [MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
 

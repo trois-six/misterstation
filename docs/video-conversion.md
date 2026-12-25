@@ -1,13 +1,14 @@
 ---
 type: User Guide
 title: Converting videos for the MiSTer
-description: How to convert the game and theme videos of a MiSTer SD card or USB drive on a computer (Linux, Windows or macOS) with tools/convert_videos.py, so that the DE10-Nano plays them with less CPU, what the tool changes, how much space it takes and how it recovers from an interruption.
+description: How to convert the game and theme videos of a MiSTer SD card or USB drive on a computer (Linux, Windows or macOS) with tools/convert_videos.py, so that the DE10-Nano plays them with less CPU, what the tool changes and why it chose MPEG-2, how much space it takes and how it recovers from an interruption.
 tags: [mister, de10-nano, video, ffmpeg, mpeg2, tools, user-guide]
 status: draft
 sources:
-  - { id: decisions, resource: research/decisions.md, title: "Owner's decisions: \"Video re-encoding\" (2026-11-28: converted on another computer, MPEG-2 q5, the settings confirmed on the board)" }
-  - { id: study, resource: research/mister-video-reencoding.md, title: "Re-encoding videos on the MiSTer: a measurement study (formats, decode costs, sizes, the replace on exFAT and FAT32)" }
   - { id: tool, resource: ../tools/convert-videos/convert_videos.py, title: "MiSTerStation tools/convert-videos/convert_videos.py" }
+  - { id: exfat-rename, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/exfat/namei.c", title: "Linux 6.18 fs/exfat/namei.c (__exfat_rename)" }
+  - { id: vfat-rename, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/fat/namei_vfat.c", title: "Linux 6.18 fs/fat/namei_vfat.c (vfat_rename)" }
+  - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
 ---
 
 # Converting videos for the MiSTer
@@ -16,17 +17,17 @@ The DE10-Nano has no GPU: MiSTerStation decodes the videos of game lists,
 themes and the screensaver on its CPU. The usual H.264 videos cost it a
 lot, and a 1080p one cannot play in real time. Converted to MPEG-2, the
 same videos take about half the CPU at 640x480, and 88 % less from
-1080p[^study].
+1080p ([measurements](#why-mpeg-2)).
 
-The conversion runs on a computer, never on the MiSTer[^decisions]. The
-tool is `convert_videos.py`. It ships in the MiSTer release (`tools/` in
+The conversion runs on a computer, never on the MiSTer
+([why](#why-not-on-the-mister)). The tool is `convert_videos.py`. It ships in the MiSTer release (`tools/` in
 the archive), and `install.sh` copies it to
 `/media/fat/misterstation/tools/convert_videos.py`. On a computer reading
 the SD card, that is `misterstation/tools/convert_videos.py` on the card.
 
 # What it does
 
-Each video is re-encoded in place:
+Each video is re-encoded in place[^tool]:
 
 | | |
 |---|---|
@@ -36,9 +37,8 @@ Each video is re-encoded in place:
 | Name and container | kept: `gamelist.xml` files and themes keep working |
 | Files | `.mp4`, `.m4v`, `.mov`, `.mkv`, `.avi` |
 
-These are the settings the owner confirmed on the board: the NeoGeo
-theme's 157 videos converted on a PC in 39 s, their decoding from 71 % to
-42 % of a core[^decisions].
+As an example, the 157 videos of the NeoGeo theme take 39 s to convert on
+a PC, and decoding them on the board goes from 71 % to 42 % of a core.
 
 Files it leaves alone:
 
@@ -61,11 +61,11 @@ the most:
 
 | Source | Size after |
 |---|---|
-| H.264 at 640x480 (most theme and game videos) | 3 to 7 times larger (the NeoGeo theme: 243.5 MB to 801 MB) |
+| H.264 at 640x480 (most theme and game videos) | 3 to 6 times larger (the NeoGeo theme: 243.5 MB to 801 MB) |
+| H.264 at 1280x720, scaled to 960x540 | larger, less than 1.5 times |
 | H.264 at 1920x1080, scaled to 960x540 | about the same (0.84 times) |
 
-These multiples come from the study[^study]. Check the free space of the
-card first. If the drive fills up, the tool stops, keeps the originals
+Check the free space of the card first. If the drive fills up, the tool stops, keeps the originals
 it has not replaced, and says so. A FAT32 drive cannot hold a file over
 4 GB: such a video fails and keeps its original.
 
@@ -148,7 +148,8 @@ Each video goes through these steps:
 On exFAT and FAT32, the file systems of SD cards and USB drives, renaming
 a file over another one is two writes. A cut between them can leave two
 entries for one name. Deleting first and then renaming over a name that
-is gone leaves a state the next run recognizes at every step[^study].
+is gone leaves a state the next run recognizes at every
+step[^exfat-rename][^vfat-rename].
 On Windows, a file held by another program (an antivirus, Explorer's
 thumbnails, a player) is retried for about 15 seconds before the video
 fails.
@@ -167,6 +168,54 @@ again on the same folders. Before converting, it looks at every
 Ctrl+C stops the conversions in progress, deletes their unfinished files
 and keeps their originals. A replace already started is finished first.
 
+# Why MPEG-2
+
+The cost of a video on the DE10-Nano is its decoding. The table gives it in
+cores (1.0: one of the two Cortex-A9 fully busy), for 30 frames per second,
+with the player's own settings (two decoder threads, H.264's loop filter
+skipped) while Main_MiSTer runs on the other CPU:
+
+| Source | H.264 as it is | MPEG-2 q5 | MPEG-4 Part 2 q4 | H.264, x264 `superfast` |
+|---|---|---|---|---|
+| 640x480, typical | 0.35 | **0.17** | 0.20 | 0.33 |
+| 640x480, high bitrate | 0.49 | **0.30** | 0.33 | 0.46 |
+| 1280x720, size kept | 1.01 | **0.38** | 0.49 | 0.96 |
+| 1920x1080, scaled to 960x540 | 2.25 | **0.28** | 0.35 | 0.67 |
+
+* **MPEG-2** is the cheapest at the same size and quality. MPEG-4 Part 2
+  costs 8 to 28 % more to decode.
+* **H.264 with fast settings** gains little: what makes it fast to decode
+  is mostly the absence of the loop filter, which the player already
+  skips.
+* **q5** is a middle ground: q4 costs 4 to 10 % more CPU and more space, q6
+  saves 4 to 5 %. At q5 the picture stays close to the source (38 to 46 dB
+  of PSNR).
+* **A key frame every 10 seconds** rather than FFmpeg's usual 12 frames:
+  the files would be about 40 % larger.
+* **960x540** is a quarter of 1080p's pixels. The original 1080p video
+  decodes at half of real time; at 960x540 in MPEG-2, almost four times
+  faster than real time.
+* **The audio is copied**: AAC and MP2 cost the same to decode, about 4 %
+  of a core.
+
+The table leaves out the step after the decoder. With MiSTerStation's menu
+core, a picture of at most about 349,000 pixels (640x480 included) goes to
+the FPGA as it is; a 960x540 one is first reduced by the CPU, which costs
+about another half of a core[^fpga-notes]. So a 640x480 video remains the
+cheapest to play.
+
+# Why not on the MiSTer
+
+* It is slow. One core encodes a 640x480 video at about half of real time
+  (54 s for a 30 s video), and a 1080p one, scaled to 960x540, at about a
+  tenth (more than 4 minutes for 30 s). The NeoGeo theme would take about 3
+  hours, against 39 s on a PC.
+* It would disturb the games. Large writes to the SD card delay the reads
+  of a running core by up to 48 ms, whatever the priority of the writer,
+  and a CD game reads its disc image all the time.
+* The FFmpeg in MiSTerStation has only decoders, which keeps the program
+  small.
+
 # Notes
 
 * The tool converts what it finds. With `--es-home`, that is the videos
@@ -179,5 +228,7 @@ and keeps their originals. A replace already started is finished first.
 * With `--jobs` at its default, each conversion uses one thread. A single
   large video converts faster with `--jobs 1`, which gives it every CPU.
 
-[^decisions]: Owner's decisions, "Video re-encoding"
-[^study]: Re-encoding videos on the MiSTer: a measurement study
+[^tool]: tools/convert-videos/convert_videos.py
+[^exfat-rename]: Linux 6.18 fs/exfat/namei.c
+[^vfat-rename]: Linux 6.18 fs/fat/namei_vfat.c
+[^fpga-notes]: MiSTer FPGA compositor porting notes
