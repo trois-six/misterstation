@@ -4,7 +4,7 @@ title: Batocera music sources
 description: How MiSTerStation adds Batocera's network music sources (internet radio, Plex, Jellyfin, Audius) to the menu music, natively on MiSTer and through batocera-musicd on Batocera, with the codecs, the failure rules, the costs and the differences from Batocera.
 tags: [batocera, music, radio, plex, jellyfin, audius, streaming, web-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:15:00Z }
 sources:
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
@@ -192,12 +192,24 @@ starts; no thread, file, connection or allocation.
 | Ring | 705 KB, fixed |
 | Decoder and network buffers | about 100 KB (estimate); one FFmpeg decoder for AAC or Opus |
 | Track list | 500 tracks at most, about 150 KB (estimate) |
-| CPU, MP3 or Vorbis | 5 to 8 % of one Cortex-A9 core (the estimate of the [audio notes](core-audio.md)[^core-audio]) |
-| CPU, HE-AAC | not measured; about 10 % of a core expected |
-| CPU, TLS | negligible at 128 kbit/s (estimate) |
+| CPU, Vorbis | 5 to 8 % of one Cortex-A9 core (the estimate of the [audio notes](core-audio.md)[^core-audio]) |
 | Network | 16 KB/s at 128 kbit/s |
 
-None of these is measured on the DE10-Nano yet.
+Measured on the DE10-Nano on 2026-12-25 (61910d0c, volume at 0), over 12 s
+each; the position advanced with the clock every time. CPU is a share of
+one core; the audio device's thread takes 2 to 3 % more.
+
+| Source | Music thread | Private memory at most (57.5 MB without music) | First second played after |
+|---|---|---|---|
+| MP3 128 kbit/s, local server | 3 % | 59.6 MB | 0.9 s |
+| AAC 64 kbit/s, local server | 3 % | 60.3 MB | 1.3 s |
+| Internet station listed as AAC+, 64 kbit/s, HTTPS | 7 % | 64.0 MB | 1.8 s |
+| Internet station from Top voted | 5 % | 62.2 MB | 2.1 s |
+| Audius, trending | 4 % | 63.7 MB | 3.7 s |
+
+A game launched during the music ends its thread; back in the menu the
+station played again after 3.6 s. A server stopped while it played: one
+more try, then the source gave up, the interface answering all along.
 
 ## Deviations
 
@@ -224,7 +236,7 @@ have theirs.
 
 Not checked against the real thing: a Plex server (the transcode
 address above all), a Jellyfin server, real `batocera-musicd` services,
-and the CPU, the sound and the Wi-Fi of a DE10-Nano.
+and the sound itself on a DE10-Nano (measured with the volume at 0).
 
 [^upstream]: Batocera upstream review, December 2026
 [^core-audio]: Audio porting notes

@@ -4,7 +4,7 @@ title: "Porting notes: RomM (Batocera's integration of the RomM game server)"
 description: How MiSTerStation re-implements Batocera's RomM integration (pairing, the server's games in the lists, downloads, media cache, collections, play time, BIOS files, save sync on Batocera only), for Batocera and for the MiSTer, with what is asked of the server, the files, the costs, the deviations, the gaps and the tests.
 tags: [porting, batocera, romm, network, downloads, collections, saves, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:15:00Z }
 sources:
   - { id: batocera-romm, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/romm", title: "batocera-emulationstation, es-app/src/romm (7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52)" }
   - { id: batocera-guis, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/guis", title: "batocera-emulationstation, GuiRommSettings, GuiRommPairing, GuiRommDownload, GuiRommSaves" }
@@ -138,19 +138,35 @@ game); without that copy nothing is replaced.
 
 # Costs
 
-Estimated, not measured on the DE10-Nano yet:
+By design:
 
 | | Cost |
 |---|---|
 | Integration off | one setting read at start and by load of the lists |
 | Synchronization | a page of about 1 MB of JSON, 12 bytes per game of the library, 16 bytes per media kept; priority 19 |
-| 10,000 games | about 100 requests the first time, 5 to 10 MB of snapshots |
 | Loading the lists | the snapshots read once, one record at a time |
-| Listed games of the server | what a game of ES costs with its texts: about 1 to 2 KB each |
 | Media cache | AUTOMATIC: a tenth of the card, 10 GB at most; 5 GB or a tenth of the card stay free |
 
+Measured on the DE10-Nano on 2026-12-25 (61910d0c), with a stand-in for
+the server running on the board itself: 10,000 games of 9.5 KB of JSON
+each, on 10 platforms. The stand-in shares the two cores and has no
+network delay, so a real server's time differs; the CPU and memory are
+MiSTerStation's own.
+
+| | Measured |
+|---|---|
+| First synchronization | 28.5 s, 18 s of CPU in its thread (1.8 ms a game) |
+| Memory during it | 66 MB private at most, 56 MB at rest without RomM |
+| Snapshots | 6.9 MB |
+| Synchronization at start, nothing new | 2 s, 0.7 s of CPU |
+| Update of 50 games | 1.1 s, 0.7 s of CPU |
+| First synchronization with 300 covers | 39 s |
+| APPLY LIBRARY CHANGES | 1.4 s |
+| Start, caches dropped | 2.6 s, 2.0 s without RomM |
+| Lists loaded | 78 to 82 MB private: about 2.5 KB a game |
+
 With tens of thousands of games on the server, the lists themselves are
-the cost on a MiSTer: about 50 MB for 30,000 games. SYSTEMS hides the ones
+the cost on a MiSTer: about 75 MB for 30,000 games. SYSTEMS hides the ones
 not wanted, whose games are then not loaded.
 
 # Deviations
@@ -198,8 +214,13 @@ them. The QR codes were read back with `zbarimg` (12 lengths from 5 to
 420 characters).
 
 What needs a real server: the pairing with RomM 4 and 5, a large library,
-the save channels. What needs the board: the time and the memory of a
-synchronization and of a load of 10,000 games.
+the save channels.
+
+Checked on the DE10-Nano with the stand-in of "Costs": a game of the
+server launched from the lists is downloaded (same bytes), starts in its
+core, and is then listed once, with its texts in the `gamelist.xml`; a
+server that is away, or that accepts and never answers, holds neither the
+start, the interface nor the end of the program.
 
 [^batocera-romm]: batocera-emulationstation, es-app/src/romm
 [^batocera-guis]: batocera-emulationstation, the RomM GUIs

@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-25
+
+* **Update**: [RomM](porting/batocera-romm.md) and [music sources](porting/batocera-music-sources.md): the time, CPU and memory measured on the DE10-Nano (a library of 10,000 games, five streams), and what was checked there.
+
 ## 2026-12-24
 
 * **Update**: [MiSTer porting notes](porting/mister.md), "The system catalogue", and [MiSTer system libraries](research/mister-system-libraries.md): the exact MGL indices Main 20261203 requires (catalogue revision 2), the correction of the earlier files, and the ColecoVision's cartridges, which no index reaches, run by the Adam core.
