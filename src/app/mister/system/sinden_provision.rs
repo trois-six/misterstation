@@ -1,23 +1,21 @@
 //! What a Sinden needs before MiSTerStation serves it: the driver's
 //! program (not part of ES nor Batocera).
 //!
-//! The owner's decision of 2026-11-27: **no internet means no driver, so
-//! no Sinden support**. When a Sinden is plugged (`core::sinden`, from the
-//! gun manager's scan) and the driver's program is missing or not runnable,
-//! `core::sinden` hands one job to [`PROVISION`], on **a thread of its
-//! own** (`sinden-provision`: never the UI thread, and not the shared
-//! background worker either, which loading screens the user waits on
-//! queue behind; once per plug): the program is downloaded by the
-//! updater's step (`update::sinden_driver`: `driver.lock`, SHA-256, size
-//! bound, `--version`, atomic rename). The result goes back to the UI
-//! thread, which starts the driver (or disables the Sinden with one
-//! warning).
+//! **No internet means no driver, so no Sinden support**. When a Sinden is
+//! plugged (`core::sinden`, from the gun manager's scan) and the driver's
+//! program is missing or not runnable, `core::sinden` hands one job to
+//! [`PROVISION`], on **a thread of its own** (`sinden-provision`: never the
+//! UI thread, and not the shared background worker either, which loading
+//! screens the user waits on queue behind; once per plug): the program is
+//! downloaded by the updater's step (`update::sinden_driver`:
+//! `driver.lock`, SHA-256, size bound, `--version`, atomic rename). The
+//! result goes back to the UI thread, which starts the driver (or disables
+//! the Sinden with one warning).
 //!
 //! Nothing else is needed: since driver 0.4.0 the driver captures the
 //! gun's camera itself over usbfs (`/dev/bus/usb/BBB/DDD`), with no V4L2
 //! and no `uvcvideo`, so the stock MiSTer kernel (no media support) serves
-//! it as it is. The camera's kernel modules MiSTerStation used to fetch and
-//! load for that kernel are gone (the owner's decision of 2026-12-18).
+//! it as it is.
 //!
 //! The thread is spawned when a plug needs a fetch and ends with the job:
 //! none exists while idle. At most one runs: a plug while one runs joins

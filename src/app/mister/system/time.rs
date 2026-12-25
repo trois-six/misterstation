@@ -165,11 +165,11 @@ pub fn save_to_rtc(device: &Path) -> io::Result<()> {
 
 /// Whether an `ntpd` process runs (`/proc/<pid>/comm`).
 ///
-/// Performance (wave 6, I): the `ntpd` of `S49ntp` writes its pid to
+/// Performance: the `ntpd` of `S49ntp` writes its pid to
 /// `/var/run/ntpd.pid`; when that process is an `ntpd`, two small reads
 /// answer. Otherwise (no pid file, a stale one, an `ntpd` started
-/// without `-p`), `/proc` is scanned as before, reading only `comm` and
-/// stopping at the first `ntpd`: the same answer either way.
+/// without `-p`), `/proc` is scanned, reading only `comm` and stopping at
+/// the first `ntpd`: the same answer either way.
 pub fn ntpd_running(roots: &Roots) -> bool {
     let mut buf = [0u8; 80];
     let from_pid_file = std::fs::read_to_string(roots.map(super::services::NTPD_PID))

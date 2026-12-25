@@ -273,7 +273,7 @@ impl Launcher {
     }
 
     /// [`Self::prepare`] with the game's choices (Batocera's per-game and
-    /// per-system core and options, E1/D9/E6), see [`plan_with`].
+    /// per-system core and options), see [`plan_with`].
     pub fn prepare_with(
         &self,
         spec: &MisterSpec,
@@ -377,8 +377,8 @@ impl Launcher {
         }
     }
 
-    /// Prepares the startup game (Batocera's LAUNCH THIS GAME AT STARTUP,
-    /// E10): its MGL is written to `file`, a lasting place (the MGL folder
+    /// Prepares the startup game (Batocera's LAUNCH THIS GAME AT STARTUP):
+    /// its MGL is written to `file`, a lasting place (the MGL folder
     /// is emptied on every launch and `/tmp` does not survive a reboot).
     /// Returns the path [`Self::launch_target`] loads at boot.
     pub fn prepare_startup(
@@ -649,7 +649,7 @@ pub fn installed_main_version() -> Option<String> {
 }
 
 /// A game's choices for its MGL (Batocera's per-game and per-system core
-/// and options, E1/D9/E6).
+/// and options).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GameChoice {
     /// The core choice (`mgl::Mgl::set_core`): `""` or `auto` keeps the
@@ -857,7 +857,7 @@ pub fn prepare_startup(
     Launcher::default().prepare_startup(spec, rom, choice, file)
 }
 
-/// Runs the startup game at boot (E10), before MiSTerStation takes the
+/// Runs the startup game at boot, before MiSTerStation takes the
 /// screen: `load_core` of `target`, then a wait until the user is back on
 /// the menu core. Main_MiSTer's own `bootcore=` does the same for a core
 /// alone; both may be set, Main's runs first.
@@ -881,7 +881,7 @@ pub fn wait_until_menu_after(outcome: &LaunchOutcome) -> Result<WaitResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Save states: loading a slot at launch (Batocera's save-state picker, K3)
+// Save states: loading a slot at launch (Batocera's save-state picker)
 //
 // MGL cannot ask a core to load a save state. Main_MiSTer maps the game's
 // `savestates/<core>/<rom>_<n>.ss` files into the core's memory when the

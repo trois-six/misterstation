@@ -242,7 +242,7 @@ impl std::hash::Hasher for Prehashed {
 
 /// The hashed lookup of a large [`Map`]: its members' positions by the
 /// hash of their name. The names are not copied (the index of a store's
-/// `files` used to hold a second copy of every path).
+/// `files` would hold a second copy of every path).
 #[derive(Clone)]
 struct Index {
     hasher: std::hash::RandomState,
@@ -609,15 +609,15 @@ const MAX_DEPTH: usize = 256;
 ///
 /// Downloader bug fixed: the parsed values had no bound but the input's
 /// size (64 MiB, [`super::fetch::MAX_IN_MEMORY`]), and each value takes
-/// many times its text (`0,` is 2 bytes, a [`Json`] 48 on armv7 then, 16
-/// now), so a database or a drive's store of 64 MiB of `[0,0,...` (65 KB
-/// zipped) became about 1.5 GB of values and the OOM killer picked
-/// MiSTerStation or Main_MiSTer. Real documents take less than 3 times
-/// their text on x86-64, less on armv7 (Distribution's `db.json`: 325 KB,
-/// 32 k values and keys, in 2026-12; an installed Distribution's store:
-/// 4.9 MB of text, 20 k files, 13 MB of values on x86-64): the limit
-/// leaves the largest many times that and keeps a broken database far
-/// from the board's ~500 MB shared with Main_MiSTer.
+/// many times its text (`0,` is 2 bytes, a [`Json`] 16 on armv7), so a
+/// database or a drive's store of 64 MiB of `[0,0,...` (65 KB zipped)
+/// became hundreds of MB of values and the OOM killer picked MiSTerStation
+/// or Main_MiSTer. Real documents take less than 3 times their text on
+/// x86-64, less on armv7 (Distribution's `db.json`: 325 KB, 32 k values and
+/// keys; an installed Distribution's store: 4.9 MB of text, 20 k files, 13
+/// MB of values on x86-64): the limit leaves the largest many times that
+/// and keeps a broken database far from the board's ~500 MB shared with
+/// Main_MiSTer.
 const MAX_PARSED_BYTES: usize = if cfg!(target_pointer_width = "64") {
     256 << 20
 } else {
@@ -1398,7 +1398,7 @@ mod tests {
 
     #[test]
     fn parsed_values_are_bounded() {
-        // SEC-6: values far denser than their text are refused at the
+        // Values far denser than their text are refused at the
         // limit, whatever their shape
         let zeros = format!("[{}0]", "0,".repeat(100_000));
         let arrays = format!("[{}[0]]", "[0],".repeat(40_000));

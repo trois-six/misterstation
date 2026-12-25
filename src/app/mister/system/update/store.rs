@@ -4,9 +4,9 @@
 //! each database installed, so it can update and remove them later. The
 //! native updater must keep it exactly as Downloader would, otherwise the
 //! next Downloader run trusts a wrong store and deletes or re-downloads
-//! files (decisions, "Updates"). Format, as found on MiSTer cards and as
-//! Downloader 2.4 writes it (`Scripts/.config/downloader/`, all paths
-//! relative to `base_system_path`, `/media/fat`):
+//! files. Format, as found on MiSTer cards and as Downloader 2.4 writes it
+//! (`Scripts/.config/downloader/`, all paths relative to
+//! `base_system_path`, `/media/fat`):
 //!
 //! * `downloader.json` (older versions: `downloader.json.zip`, read and
 //!   removed once the JSON is written): `{"dbs": {db_id: store},

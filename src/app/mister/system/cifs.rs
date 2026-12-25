@@ -481,7 +481,7 @@ impl MountSys for SysMount {
             .transpose()
             .map_err(|_| invalid())?;
         match fstype {
-            // a bind mount: no type and no data (NULL), as before
+            // a bind mount: no type and no data (NULL)
             None if flags == ms::BIND && dat.is_none() => mount_bind(source, target)?,
             // the kernel ignores the type of a bind, move or remount
             fstype => mount(

@@ -2,9 +2,9 @@
 //!
 //! The DE10-Nano has no RTC unless an add-on board is fitted: MiSTer
 //! Linux boots at 1970 and `ntpd -g` steps the clock once it reaches a
-//! server (study, "Hostname, MAC address, DNS, time"). Until then every
-//! certificate looks "not yet valid" and TLS fails, which Downloader
-//! reports as network problems. The updater instead waits for the clock:
+//! server. Until then every certificate looks "not yet valid" and TLS
+//! fails, which Downloader reports as network problems. The updater instead
+//! waits for the clock:
 //!
 //! * a clock at or after [`MIN_PLAUSIBLE`] (this release's date) is
 //!   usable: certificates are valid for years, so a clock set by NTP or an

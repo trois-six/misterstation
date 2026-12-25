@@ -407,8 +407,8 @@ fn usb_root(roots: &Roots) -> Option<PathBuf> {
 
 /// Main's storage state.
 ///
-/// Performance (wave 6, I): `device.bin` is read and the USB drives
-/// checked once; Main's root is derived from them as
+/// Performance: `device.bin` is read and the USB drives checked once;
+/// Main's root is derived from them as
 /// [`main_root_dir`](super::main_root_dir) does (the first mounted USB
 /// drive when `device.bin` is not 0, else the SD card), instead of
 /// reading and checking them again.

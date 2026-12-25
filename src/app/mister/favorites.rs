@@ -1,8 +1,8 @@
 //! `mister::favorites`: not an ES file (MiSTer platform layer).
 //!
 //! Main_MiSTer's favorites, the `_@Favorites` folder at Main's root, shared
-//! both ways with ES's favorite flag, as Degauss does (the owner's decision
-//! of 2026-12-15, see `docs/porting/mister-mgl.md`):
+//! both ways with ES's favorite flag, as Degauss does (see
+//! `docs/porting/mister-mgl.md`):
 //!
 //! * favoriting a game of a MiSTer system ([`favorite_changed`]: ES's
 //!   favorite action, the game menu, the metadata editor, the web API)

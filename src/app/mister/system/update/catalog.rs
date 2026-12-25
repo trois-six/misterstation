@@ -652,13 +652,13 @@ pub const RETROACHIEVEMENTS_DB_ID: &str = "theypsilon/RetroAchievementsDB_MiSTer
 pub type IniEdit = (&'static str, &'static str, &'static str);
 
 /// The databases offered although Update_All edits `MiSTer.ini` when it
-/// enables them, with that edit, reviewed here (the owner's decision of
-/// 2026-12-16: the RetroAchievements cores): enabling one also writes its
-/// lines (`[RA_*] main=MiSTer_RA`: the cores launched as `RA_<core>` start
-/// the RetroAchievements Main, MiSTerStation's own Main staying the menu's),
-/// removing it removes them when they still hold that value. Update_All's
-/// list must still write exactly these lines, else the database is not
-/// offered (see `ua_catalog`). Ids lowercased.
+/// enables them, with that edit, reviewed here (the RetroAchievements
+/// cores): enabling one also writes its lines (`[RA_*] main=MiSTer_RA`: the
+/// cores launched as `RA_<core>` start the RetroAchievements Main,
+/// MiSTerStation's own Main staying the menu's), removing it removes them
+/// when they still hold that value. Update_All's list must still write
+/// exactly these lines, else the database is not offered (see `ua_catalog`).
+/// Ids lowercased.
 pub static INI_EDITS: &[(&str, &[IniEdit])] = &[(
     "theypsilon/retroachievementsdb_mister",
     &[("RA_*", "main", "MiSTer_RA")],

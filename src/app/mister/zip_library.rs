@@ -1,14 +1,13 @@
 //! `mister::zip_library`: not an ES file (MiSTer platform layer).
 //!
-//! Multi-game zips as folders (Degauss parity, the owner's decision of
-//! 2026-12-14; re-implemented from Degauss's documented behaviour, its
-//! "ZIP libraries" notes, not from its code). Main_MiSTer opens a file
-//! inside a zip through a path that goes through the archive
-//! (`<archive>.zip/<folder>/<game>`, `FileIsZipped` and miniz's
-//! `mz_zip_reader_locate_file`, which compares the requested name with the
-//! stored bytes without regard to ASCII case), so a zip holding several
-//! games is shown as a folder whose games are launched through that path,
-//! nothing extracted.
+//! Multi-game zips as folders (Degauss parity; re-implemented from
+//! Degauss's documented behaviour, its "ZIP libraries" notes, not from its
+//! code). Main_MiSTer opens a file inside a zip through a path that goes
+//! through the archive (`<archive>.zip/<folder>/<game>`, `FileIsZipped` and
+//! miniz's `mz_zip_reader_locate_file`, which compares the requested name
+//! with the stored bytes without regard to ASCII case), so a zip holding
+//! several games is shown as a folder whose games are launched through that
+//! path, nothing extracted.
 //!
 //! With `MiSTerZipFolders` on (GAMELIST OPTIONS, off by default: the
 //! zips are opened only when the user asks for it), the scan of a system
@@ -18,8 +17,8 @@
 //! * two games or more (members a `<slot>` of the system loads): the zip
 //!   is a folder, its internal folders taken from the members' paths;
 //! * one: the game is listed in the zip's folder by its member path
-//!   (`Game.zip/inner.ext`, Degauss's rule, the owner's decision of
-//!   2026-12-22), the zip's gamelist entry its own while it has none;
+//!   (`Game.zip/inner.ext`, Degauss's rule), the zip's gamelist entry its
+//!   own while it has none;
 //! * none: the zip stays what it was (a game launched through its member,
 //!   `unpack::launch_path`) in a system listing zips, and is left out in
 //!   one that does not (the Neo Geo, for the zips its `romsets.xml` does

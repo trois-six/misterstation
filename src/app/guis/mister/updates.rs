@@ -1711,7 +1711,7 @@ mod tests {
     }
 
     /// The automatic check's switch, on by default, and its last report
-    /// shown when the screen opens (feature Y12).
+    /// shown when the screen opens.
     #[test]
     fn the_automatic_check_shows_its_switch_and_report() {
         use crate::app::mister::system::update::auto_check;

@@ -33,8 +33,8 @@
 //! Only where the motion frames can use the rasterizer (the two pages'
 //! conditions) and with the console held. Any step that fails (no PL310 at
 //! its address, a mode the driver does not take, the console not ready
-//! for it, a mapping refused) leaves `/dev/mem`, as before, for the rest
-//! of the process.
+//! for it, a mapping refused) leaves `/dev/mem` for the rest of the
+//! process.
 
 use std::cell::RefCell;
 use std::fs::File;

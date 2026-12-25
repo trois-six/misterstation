@@ -390,7 +390,7 @@ fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
         Some((640, 480))
     );
     assert_eq!(layer_picture_size(640, 480, None), Some((640, 480)));
-    // magnified: as is; too large for a buffer: fitted as before
+    // magnified: as is; too large for a buffer: fitted into it
     assert_eq!(
         layer_picture_size(320, 240, Some((960, 720))),
         Some((320, 240))

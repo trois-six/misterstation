@@ -26,7 +26,7 @@
 //! * **Only pictures that stay**: the renderer asks for an upload only once
 //!   the same picture was the bottom image for several frames of a motion
 //!   (a held carousel's systems' pictures, a new one every step, are never
-//!   uploaded: uploading each picture at once was tried on the DE10-Nano,
+//!   uploaded: uploading each picture at once would be, on the DE10-Nano,
 //!   eight of them in three seconds, for nothing); the upload thread runs
 //!   at the lowest priority, on the time the frames leave. A tiled picture
 //!   is asked for at once and made while the screen rests

@@ -623,8 +623,8 @@ impl Compositor {
     /// `owner`'s video, everything else as it was (the page shown, the
     /// other layers). A video's pictures then reach the screen at their
     /// own pace, not only once per rendered frame (the UI's loop held on
-    /// several refreshes, by its pacing or by slow frames, took one
-    /// picture per frame and dropped the others). The slot comes back
+    /// several refreshes, by its pacing or by slow frames, would take one
+    /// picture per frame and drop the others). The slot comes back
     /// (`Err`) when the last table does not show `owner`'s video (the next
     /// rendered frame places it), the layer is another player's, the
     /// picture would not show, or the compositor was released.

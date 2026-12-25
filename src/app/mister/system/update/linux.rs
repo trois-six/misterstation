@@ -1,9 +1,8 @@
 //! The Linux image and bootloader update (cargo feature
 //! `mister-linux-update`).
 //!
-//! What Downloader does (study, "Updates", `linux_updater.py` and the
-//! release's `updateboot`), done natively and with every dangerous step
-//! guarded:
+//! What Downloader does (`linux_updater.py` and the release's
+//! `updateboot`), done natively and with every dangerous step guarded:
 //!
 //! 1. The release offered by the first database with a `linux` entry
 //!    (`url`, `hash`, `size`, `version`) is installed when its version
@@ -237,8 +236,8 @@ fn uboot_partition(setup: &LinuxSetup, sys: &dyn System) -> u32 {
 /// command line, the root file system being the loop-mounted
 /// `linux/linux.img`), so `/proc/mounts` names its source `/dev/root`,
 /// not `/dev/mmcblk0p1`: a source of another name is the first partition
-/// when the mount's device number is that partition's (seen on the board,
-/// 2026-12-18: the check refused every MiSTer).
+/// when the mount's device number is that partition's (without that, the
+/// check would refuse every MiSTer).
 pub fn check_boot_disk(
     setup: &LinuxSetup,
     sys: &dyn System,
@@ -634,7 +633,7 @@ mod loop_mount {
         let img = OpenOptions::new().read(true).write(true).open(image)?;
         block::loop_set_fd(&loop_dev, &img)?;
         // from here on every error goes through LOOP_CLR_FD (an early
-        // return used to leak the loop device)
+        // return would leak the loop device)
         let result = (|| {
             std::fs::create_dir_all(mount_point)?;
             mount(

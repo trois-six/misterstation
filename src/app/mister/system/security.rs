@@ -341,10 +341,10 @@ pub enum PasswordCheck {
 }
 
 /// [`verify`] of the image's root password against `hash`, remembered
-/// for the last hash (wave 6, I): SHA-crypt's 5,000 rounds cost tens of
-/// milliseconds on the DE10-Nano (estimate) and SECURITY checks the same
-/// hash at every opening. One entry (the hash, about 60 bytes), only once
-/// SECURITY was opened.
+/// for the last hash: SHA-crypt's 5,000 rounds cost tens of milliseconds on
+/// the DE10-Nano (estimate) and SECURITY checks the same hash at every
+/// opening. One entry (the hash, about 60 bytes), only once SECURITY was
+/// opened.
 fn verify_default_root_password(hash: &str) -> Option<bool> {
     static LAST: Mutex<Option<(String, Option<bool>)>> = Mutex::new(None);
     if let Some((h, result)) = LAST.lock().unwrap_or_else(PoisonError::into_inner).as_ref()

@@ -1057,11 +1057,11 @@ impl FbOwner {
 
     /// Current state (no side effect besides the grab probe).
     ///
-    /// Perf: called every second, it used to read `/tmp/CORENAME`, scan
-    /// every process for Main and list Main's fds each time; the core name
-    /// is now read again only when Main rewrote it, and Main's pid is
-    /// remembered ([`MainWatch`]). A change that would be acted on (the
-    /// fb shown while we think it hidden) checks Main's fds again first.
+    /// Perf: called every second, so `/tmp/CORENAME` is read again only
+    /// when Main rewrote it, and Main's pid is remembered ([`MainWatch`])
+    /// instead of scanning every process and listing Main's fds each time.
+    /// A change that would be acted on (the fb shown while we think it
+    /// hidden) checks Main's fds again first.
     pub fn visibility(&self) -> Result<Visibility> {
         let core = self.core_name.get();
         match core.as_deref() {
@@ -1256,10 +1256,10 @@ impl FbOwner {
                     // Perf: F9 is let go as soon as Main acted on it (the
                     // grab released: `menu_key_get` took the key after its
                     // 20 ms debounce, `video_fb_enable` ran), at most after
-                    // the hold; it used to be held the whole 150 ms. Main
-                    // gets the same press and release; a key Main did not
-                    // act on (the OSD woken, a Scripts session dismissed on
-                    // the release) is held as long as before.
+                    // the hold (150 ms). Main gets the same press and
+                    // release; a key Main did not act on (the OSD woken, a
+                    // Scripts session dismissed on the release) is held for
+                    // the whole time.
                     let shown =
                         self.kbd
                             .press_until(sys::key::F9, self.cfg.key_hold, POLL_STEP, || {
@@ -1576,8 +1576,7 @@ mod tests {
         assert_eq!(FbMode::read(&path), Some(m));
     }
 
-    /// The review's F8: an INI that cannot be read counts as direct video
-    /// (one page).
+    /// An INI that cannot be read counts as direct video (one page).
     #[test]
     fn direct_video_unless_main_s_ini_says_otherwise() {
         assert!(direct_video_of(None));
@@ -1621,8 +1620,8 @@ mod tests {
         }
     }
 
-    /// The review's N1 (b): after a command, the two pages come back only
-    /// over Main's mode as it was left, written by nobody since.
+    /// After a command, the two pages come back only over Main's mode as it
+    /// was left, written by nobody since.
     #[test]
     fn the_pages_come_back_only_over_the_mode_left() {
         let main = FbMode::parse("8888 1 1920 1080 7680").unwrap();
@@ -1635,9 +1634,9 @@ mod tests {
         assert!(!may_resume(false, None, main));
     }
 
-    /// The review's R2: a console descriptor hung up (init respawning the
-    /// VT's getty) fails every ioctl with `EIO`: it is opened again and the
-    /// ioctl retried, once; other errors are not retried.
+    /// A console descriptor hung up (init respawning the VT's getty) fails
+    /// every ioctl with `EIO`: it is opened again and the ioctl retried,
+    /// once; other errors are not retried.
     #[test]
     fn a_hung_up_console_is_opened_again_once() {
         let t = tempfile::tempdir().unwrap();

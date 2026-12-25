@@ -2,8 +2,8 @@
 //! menu core's compositor (`docs/porting/mister-fpga.md`):
 //! when that core runs in place of the official `menu.rbf`, the FPGA
 //! composes the UI (Main's Linux framebuffer, which MiSTerStation keeps
-//! rendering into exactly as before) over a YUV video layer it converts
-//! and scales itself, driven by a descriptor table in DDR
+//! rendering into, the same way as without that core) over a YUV video
+//! layer it converts and scales itself, driven by a descriptor table in DDR
 //! ([`abi`], the core's `docs/compositor-abi.md`).
 //!
 //! * **Detection** ([`probe`]): only on a MiSTer, each time
@@ -20,8 +20,8 @@
 //!   framebuffer owner doubled the rows of `MiSTer_fb`'s mode, the display
 //!   backend maps two pages and the UI layer reads the page last drawn
 //!   from an explicit base, in Main's window as `FOLLOW_LFB` places it:
-//!   the core flips between them at its frame start, so the backend no
-//!   longer races the beam. A page is written again once the core's
+//!   the core flips between them at its frame start, so the backend does
+//!   not race the beam. A page is written again once the core's
 //!   applied sequence reached the table that moved the UI off it.
 //! * **Video layer** ([`Compositor::claim_video`]...): the FFmpeg player
 //!   copies each picture's planes into a ring of buffers (`video::SLOTS`)

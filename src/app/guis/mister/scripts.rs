@@ -1,18 +1,18 @@
 //! SYSTEM SETTINGS > SCRIPTS: MiSTer's scripts (`Scripts/*.sh` on Main's
 //! storage) listed and run as from Main_MiSTer's System menu > Scripts,
-//! without leaving MiSTerStation (the owner's decisions of 2026-12-14: an
-//! entry of the MiSTer menus only, Degauss's feature with our rules). The
-//! backend is `app::mister::system::scripts`.
+//! without leaving MiSTerStation (an entry of the MiSTer menus only,
+//! Degauss's feature with our rules). The backend is
+//! `app::mister::system::scripts`.
 //!
 //! * Main's one-time warning first, unless "YES, AND DON'T ASK AGAIN" was
 //!   chosen on this SD card, here or in Main's menu (Main's
 //!   `config/script_confirm`).
 //! * The folders first, then the scripts, in Main's order; a folder opens
 //!   its own list (B goes back to its parent).
-//! * A script runs at once, as from Main's menu (the owner's decision of
-//!   2026-12-14: no confirmation per script, Main's one-time warning is
-//!   enough), on tty2 with the UI released as for a game; the menus stay
-//!   as they were, so the user is back on the same row.
+//! * A script runs at once, as from Main's menu (no confirmation per
+//!   script, Main's one-time warning is enough), on tty2 with the UI
+//!   released as for a game; the menus stay as they were, so the user is
+//!   back on the same row.
 //! * A script does not start while an update of ours runs, nor while a
 //!   script left running by an earlier session does (they share the
 //!   updater's run lock and tty2).

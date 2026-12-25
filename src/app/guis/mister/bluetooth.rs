@@ -513,7 +513,7 @@ impl Screen for BluetoothScreen {
                 state.auto_pair,
                 move |on| {
                     if on {
-                        // the worker reads the INI (wave 6, I: not on the
+                        // the worker reads the INI (not on the
                         // GUI thread)
                         s.send(Command::ResetBeforePair);
                         live::toast(tr("PUT YOUR PAD IN PAIRING MODE"));

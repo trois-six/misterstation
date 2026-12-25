@@ -6,7 +6,7 @@
 //! Each row shows the service's state (running, started at boot) with a
 //! switch; A toggles it in the background under the busy popup, then the
 //! states are read again. Turning SSH off asks first: it stops the open
-//! sessions too and can leave no way in (the owner's decision).
+//! sessions too and can leave no way in.
 //!
 //! Cost: nothing until opened; opening scans `/proc` once (about 100
 //! small reads, RAM) on the background worker, as does each toggle.

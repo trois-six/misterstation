@@ -17,15 +17,14 @@
 //!   cores launched as `RA_<core>` (MiSTerStation's RetroAchievements
 //!   builds, `mister::core_variants`, and the launchers) start that Main.
 //!
-//! Every file is pinned (size and MD5), the release's and the cores' of
-//! 2026-12-22, and checked before anything is replaced; each lands through a
-//! temporary name and a rename. From the network (the GitHub releases,
-//! [`fetch::NetFetcher`], only when asked), or from an offline update
-//! folder on the SD card or a drive ([`FolderFetcher`]): its `mirror/` (the files by
-//! URL, as `prepare_offline_update.py --retroachievements` fills it) or a
-//! `retroachievements/` folder holding the files under their release names
-//! (`Main_Mister-v1.19.0.zip`, `NES.rbf`...), copied by hand. A file
-//! missing or different fails before anything is installed.
+//! Every file is pinned (size and MD5), the release's and the cores', and checked
+//! before anything is replaced; each lands through a temporary name and a rename.
+//! From the network (the GitHub releases, [`fetch::NetFetcher`], only when asked),
+//! or from an offline update folder on the SD card or a drive ([`FolderFetcher`]):
+//! its `mirror/` (the files by URL, as `prepare_offline_update.py
+//! --retroachievements` fills it) or a `retroachievements/` folder holding the files
+//! under their release names (`Main_Mister-v1.19.0.zip`, `NES.rbf`...), copied by
+//! hand. A file missing or different fails before anything is installed.
 //!
 //! Rollback: the `MiSTer_RA` an install replaces is kept as
 //! `MiSTer_RA.previous`, except an earlier release this installer put

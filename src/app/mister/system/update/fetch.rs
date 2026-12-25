@@ -556,7 +556,7 @@ pub(crate) mod tests {
     fn database_sources_reach_public_addresses_only() {
         use ureq::unversioned::resolver::Resolver;
         use ureq::unversioned::transport::NextTimeout;
-        // SEC-10: what a name resolves to is checked, not its text
+        // What a name resolves to is checked, not its text
         let r = PublicResolver::default();
         let config = ureq::config::Config::default();
         let resolve = |url: &str, config: &ureq::config::Config| {

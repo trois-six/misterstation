@@ -18,7 +18,7 @@
 //!   by itself when its inode changes: `localtime()` calls `tzset`).
 //!
 //! Automatic detection over HTTP (`timezone.sh`'s ip-api.com query) is
-//! left out, as the study recommends (plain HTTP, privacy).
+//! left out (plain HTTP, privacy).
 //!
 //! Cost: nothing until the picker opens; then one directory listing per
 //! level, and for [`current_zone`] one `stat` per zone file (about 600,
@@ -195,9 +195,9 @@ pub fn apply(roots: &Roots, zone: &str) -> io::Result<bool> {
 /// [`all_zones`] order) whose file has the same content. `None` without
 /// the file (Linux then uses UTC) or when it matches no zone file.
 ///
-/// Performance (wave 6, I): the search (about 600 zone files, two `stat`s
-/// each to list them and one to compare sizes, 30 directory listings and
-/// as many allocations) runs again only when `linux/timezone` changed:
+/// Performance: the search (about 600 zone files, two `stat`s each to list
+/// them and one to compare sizes, 30 directory listings and as many
+/// allocations) runs again only when `linux/timezone` changed:
 /// the answer is remembered with the file's identity (device, inode,
 /// size, modification time; one `stat` per call) and forgotten by
 /// [`apply`]. The zone files are on the read-only root, which only a

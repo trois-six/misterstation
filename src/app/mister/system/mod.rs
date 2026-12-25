@@ -5,8 +5,7 @@
 //! Compiled only with the cargo feature `mister-system` (and in test
 //! builds), and active only when [`enabled`] says so: MiSTer mode
 //! (`MiSTer_fb` driver present). There is no setting to turn them off
-//! (Batocera's behavior; the `MiSTerSystemMenus` setting of earlier
-//! versions is gone).
+//! (Batocera's behavior).
 //!
 //! Nothing here runs by itself. There is no thread, socket, timer or file
 //! read until a system menu (or a plugged Sinden, [`sinden_provision`])
@@ -24,7 +23,7 @@
 //! * [`info`]: system information (versions, CPU, memory, storage,
 //!   uptime, display...), read on demand.
 //! * [`ini`]: `MiSTer.ini` as Main_MiSTer parses it (`cfg.cpp`), with its
-//!   option table and the alternative INI files; read-only for now.
+//!   option table and the alternative INI files, and its editor.
 //! * [`ini_profile`]: the switch between `MiSTer.ini` and the alternative
 //!   INI files, as Main's OSD makes it.
 //! * [`input_map`]: controller mappings shared with Main_MiSTer (its
@@ -54,9 +53,9 @@
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
-//! The volume mapping of this wave (ES's "SYSTEM VOLUME" onto Main's
-//! `volume` FIFO command) lives in `src/app/volume_control.rs`; its
-//! `Volume.dat` is read from [`main_root_dir`]`/config`.
+//! The volume mapping (ES's "SYSTEM VOLUME" onto Main's `volume` FIFO
+//! command) lives in `src/app/volume_control.rs`; its `Volume.dat` is read
+//! from [`main_root_dir`]`/config`.
 //!
 //! Every path is injectable through [`Roots`], so the tests run on fake
 //! `/proc`, `/sys` and `/media/fat` trees.

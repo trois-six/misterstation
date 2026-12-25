@@ -378,8 +378,8 @@ pub fn parse_stat(stat: &str) -> Option<Process> {
 
 /// The processes whose `comm` is one of `names`, by pid.
 ///
-/// Performance (wave 6, I): each process's `comm` (`/proc/<pid>/comm`, at
-/// most 64 bytes, read once into a stack buffer: open, read, close) is
+/// Performance: each process's `comm` (`/proc/<pid>/comm`, at most 64
+/// bytes, read once into a stack buffer: open, read, close) is
 /// read first, and `stat` (about 250 bytes, which the kernel builds from
 /// many fields, read through `read_to_string`: open, `statx`, four reads,
 /// close) only for the processes whose name matches, for their parent. Both
@@ -1320,7 +1320,7 @@ pub(crate) mod tests {
         assert_eq!(parse_stat("1 (init) S"), None);
     }
 
-    /// The scan before wave 6: every `/proc/<pid>/stat` read and parsed.
+    /// The reference scan: every `/proc/<pid>/stat` read and parsed.
     fn processes_named_by_stat(roots: &Roots, names: &[&str]) -> Vec<Process> {
         let mut found: Vec<Process> = std::fs::read_dir(&roots.proc_dir)
             .unwrap()

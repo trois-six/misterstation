@@ -1,5 +1,5 @@
-//! The automatic check for updates on MiSTer (feature Y12): what
-//! `app::update_check` runs on its thread in MiSTer mode.
+//! The automatic check for updates on MiSTer: what `app::update_check` runs
+//! on its thread in MiSTer mode.
 //!
 //! * the databases of `downloader.ini` and the Linux release, by
 //!   [`super::run_check`] (CHECK FOR UPDATES' check, read-only, its

@@ -1,12 +1,11 @@
 //! `mister::arcade_roms`: not an ES file (MiSTer platform layer).
 //!
-//! Hide arcade games without ROMs (Degauss parity, the owner's decision
-//! of 2026-12-14; re-implemented from Degauss's documented behaviour,
-//! Options → Library → Hide Arcade Games with Missing ROMs, not from its
-//! code). With `MiSTerHideArcadeWithoutRoms` on (GAMELIST OPTIONS, off by
-//! default as in Degauss), the scan leaves out an `.mra` at the top of an
-//! arcade folder when a ROM zip it needs is not where Main_MiSTer looks
-//! for it:
+//! Hide arcade games without ROMs (Degauss parity; re-implemented from
+//! Degauss's documented behaviour, Options → Library → Hide Arcade Games
+//! with Missing ROMs, not from its code). With
+//! `MiSTerHideArcadeWithoutRoms` on (GAMELIST OPTIONS, off by default as in
+//! Degauss), the scan leaves out an `.mra` at the top of an arcade folder
+//! when a ROM zip it needs is not where Main_MiSTer looks for it:
 //!
 //! * the zips an MRA needs ([`required_zips`]): each `<part>` of a `<rom>`
 //!   naming a file (`name="..."`) is read from the part's `zip` attribute,

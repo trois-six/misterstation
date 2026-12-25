@@ -1199,7 +1199,7 @@ fn a_mounted_image_main_would_read_from_a_zip_is_refused() {
 /// A game of a multi-game zip (`zip_library`): the MGL names its path
 /// through the zip, once the member is found as Main finds it; a member
 /// gone, one Main cannot open or a mounted image is refused before Main is
-/// asked; a folder named like a zip is still refused as before.
+/// asked; a folder named like a zip is refused too.
 #[test]
 fn a_game_of_a_multi_game_zip_goes_through_the_zip() {
     let dir = tempfile::tempdir().unwrap();

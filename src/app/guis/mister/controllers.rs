@@ -1,8 +1,8 @@
 //! SYSTEM SETTINGS > CONTROLLERS (not part of ES): the connected pads
-//! with the state of their Main_MiSTer mapping (owner's decision:
-//! controllers are configured in MiSTerStation, which writes Main's
-//! mapping files; see `docs/porting/mister-system-input.md`). Batocera's
-//! CONTROLLER SETTINGS layout, ES's menu look.
+//! with the state of their Main_MiSTer mapping (controllers are configured
+//! in MiSTerStation, which writes Main's mapping files; see
+//! `docs/porting/mister-system-input.md`). Batocera's CONTROLLER SETTINGS
+//! layout, ES's menu look.
 //!
 //! * CONTROLLERS: each connected pad, with "DEFINED" when Main has a
 //!   mapping file for it (else Main uses its `gamecontrollerdb` or built-in

@@ -1032,7 +1032,7 @@ mod tests {
     }
 
     /// At 640x360 (the MiSTer surface) the line under STORAGE ends well
-    /// before the value: they no longer run into each other.
+    /// before the value: they do not run into each other.
     #[test]
     fn the_storage_row_leaves_room_at_640x360() {
         use crate::core::components::i_list::IListComponent;

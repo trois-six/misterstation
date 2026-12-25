@@ -69,7 +69,9 @@
 //!
 //! | Gun | Main quirk (`input.cpp`) | Codes (source) | Maps |
 //! |---|---|---|---|
-//! | Sinden | `LIGHTGUN` (5389-5403) | joystick mode (forced by its driver): button `N` = `0x11f + N` (Sinden's default `JoystickModeButton*` keys, checked on the board 2026-11-23) | yes |
+//! | Sinden | `LIGHTGUN` (5389-5403) | joystick mode (forced by its driver):
+//! button `N` = `0x11f + N` (Sinden's default `JoystickModeButton*` keys,
+//! checked on the board) | yes |
 //! | `GunCon` 2 | `LIGHTGUN_CRT` (5299-5309) | `hid-guncon2.c`: trigger `BTN_X`, A `BTN_A`, B `BTN_B`, C `BTN_Y`, Start `BTN_START`, Select `BTN_SELECT`, d-pad `ABS_HAT0X/Y` read by Main as `KEY_EMU` keys (6038-6078, `input.h`:120) | yes |
 //! | `GunCon` 3 | `LIGHTGUN` (5311-5321) | `hid-guncon3.c`: trigger `BTN_A`, A1 `BTN_B`, B1 `BTN_Y`, C1 (Select) `BTN_SELECT`, C2 (Start) `BTN_THUMBL`, stick B as `BTN_TRIGGER_HAPPY1-4` | yes |
 //! | X-Gunner | `LIGHTGUN_MOUSE` (5323-5333) | trigger `BTN_LEFT` (Main's `BTN_MOUSE`, 3066), `BTN_MIDDLE` (Batocera's `xgunner-lightguns-add`); its other buttons are keyboard keys, Main's keyboard | yes |
@@ -81,10 +83,9 @@
 //! (`MiSTer-v6.18`).
 //!
 //! The per-core data ([`CORES`]) comes from each core's `CONF_STR` in the
-//! official MiSTer-devel repositories (checked 2026-11-23; the other cores
-//! of the light gun systems of `es_systems.cfg`, 3DO, Amstrad, Atari800 /
-//! 5200, C64, `ColecoVision`, MSX, X68000, `TurboGrafx16`, have no gun
-//! option, checked 2026-11-24):
+//! official MiSTer-devel repositories (the other cores of the light gun
+//! systems of `es_systems.cfg`, 3DO, Amstrad, Atari800 / 5200, C64,
+//! `ColecoVision`, MSX, X68000, `TurboGrafx16`, have no gun option):
 //!
 //! | Core | Source |
 //! |---|---|
@@ -220,7 +221,7 @@ mod code {
 /// The Sinden in joystick mode, the only mode MiSTerStation supports (its
 /// driver, `core::sinden`, forces it; `MrLightgun`'s MiSTer guide uses it
 /// too), with Sinden's default `JoystickModeButton*` keys: MiSTerStation
-/// never writes the button keys (the owner's decision of 2026-11-26).
+/// never writes the button keys.
 pub const SINDEN: Layout = Layout {
     trigger: button::TRIGGER,
     fire: button::FIRE,
@@ -324,9 +325,9 @@ const MAP_ENTRIES: usize = 32;
 const STATUS_BYTES: usize = 16;
 
 /// Main's menu map (`SYS_BTN_*`, `input.h`): A the trigger, B the gun's
-/// B, X its A, Select, Start (the Sinden's checked on the board,
-/// 2026-11-23: B rear left, X front left, Select rear right, Start front
-/// right); Y, L and R unused.
+/// B, X its A, Select, Start (the Sinden's checked on the board: B rear
+/// left, X front left, Select rear right, Start front right); Y, L and R
+/// unused.
 fn menu_buttons(layout: &Layout) -> [(usize, u32); 5] {
     [
         (4, layout.trigger), // SYS_BTN_A
@@ -561,7 +562,7 @@ const ATARI7800: GunCore = GunCore {
 };
 
 /// PSX's options and buttons (PSX and `PSX_DualSDRAM`, one `PSX.sv`):
-/// checked with Time Crisis on the board, 2026-11-23.
+/// checked with Time Crisis on the board.
 const PSX_STATUS: &[StatusField] = &[
     // PSX.sv:225 "D8O[48:45],Pad1,Dualshock,Off,Digital,Analog,GunCon,..."
     field("Pad1", 45, 48, 4),

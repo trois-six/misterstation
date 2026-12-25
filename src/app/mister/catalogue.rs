@@ -27,9 +27,9 @@
 //! version) and newer than ES's file (the built-in catalogue, its
 //! revision; a file without one counts as revision 0). Batocera's
 //! `es_systems_custom.cfg` still wins over both, and the
-//! `es_systems_*.cfg` overlays apply on top as before. A catalogue that
-//! cannot be read never stops the start: ES's file is loaded instead, and
-//! the reason is logged.
+//! `es_systems_*.cfg` overlays apply on top. A catalogue that cannot be read
+//! never stops the start: ES's file is loaded instead, and the reason is
+//! logged.
 //!
 //! Cost at each load of the systems: one `stat` of [`INSTALLED`] (none
 //! while `es_systems_custom.cfg` exists). Only when the file is there:

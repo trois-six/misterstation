@@ -68,7 +68,7 @@ pub enum CrtOutput {
     /// `vga_scaler`).
     Off,
     /// 640x240 (288 with `menu_pal`) at 15 kHz: 240p, the default when
-    /// turned on (the owner's decision, Degauss's default).
+    /// turned on (Degauss's default).
     Khz15,
     /// 640x480 (576) at 31 kHz: `forced_scandoubler`.
     Khz31,

@@ -1,7 +1,6 @@
 //! The native updater: Downloader's databases checked and installed by
 //! MiSTerStation, Downloader's store kept in Downloader's own format so
-//! Downloader (and Update_All) stay usable afterwards (decisions,
-//! "Updates"; study, "Updates", waves 6 and 7).
+//! Downloader (and Update_All) stay usable afterwards.
 //!
 //! * [`config`]: `downloader.ini` and its drop-ins; [`catalog`]: the
 //!   list of optional databases OPTIONAL DATABASES offers, read from
@@ -535,9 +534,9 @@ pub fn run_update(
     };
     let roots = setup.roots.clone();
     let map = move |p: &str| map_path(&roots, p);
-    // Quality fix: the flag was set when the whole update had ended (and
-    // never when saving the store failed), so a core launched while it
-    // ran, after `MiSTer` was replaced, cold-reset the board
+    // set here rather than when the whole update has ended (and even when
+    // saving the store fails): a core launched meanwhile, after `MiSTer`
+    // was replaced, would cold-reset the board
     let progress = RebootWatch {
         inner: progress,
         flag: &REBOOT_PENDING,
@@ -690,7 +689,7 @@ pub fn reboot_advice(allow: AllowReboot, linux: bool, files: bool) -> RebootAdvi
 
 /// Restarts the system through BusyBox init (`sync`, then `SIGTERM` to
 /// PID 1: init runs `rcK` and unmounts before rebooting). Never Main's
-/// own restart and never `reboot(2)` directly (study, "Power").
+/// own restart and never `reboot(2)` directly.
 pub fn reboot_via_init() -> io::Result<()> {
     rustix::fs::sync();
     crate::core::sys::process::kill(1, libc::SIGTERM)

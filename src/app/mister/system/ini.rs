@@ -1368,8 +1368,8 @@ pub fn main_config(roots: &super::Roots, root: &Path) -> Option<Config> {
 }
 
 // ---------------------------------------------------------------------
-// Writer side (wave 2): validation, the format-preserving editor, the
-// options the menus show.
+// Writer side: validation, the format-preserving editor, the options the
+// menus show.
 
 /// The section every core reads (`[MiSTer]`).
 pub const MAIN_SECTION: &str = "MiSTer";
@@ -2427,8 +2427,7 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, IniError> {
     }
 }
 
-/// The groups of options the menus show, from the study's "Options worth
-/// a frontend menu" table.
+/// The groups of options the menus show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptionGroup {
     VideoOutput,
@@ -2461,7 +2460,7 @@ const fn opt(group: OptionGroup, name: &'static str) -> MenuOption {
     }
 }
 
-/// The menu-relevant options, by group, in the study's order. An option
+/// The menu-relevant options, by group, in the menus' order. An option
 /// may be in two groups (`hdmi_audio_96k`). Every option of [`INI_VARS`]
 /// not listed in a named group is in [`OptionGroup::Expert`] (see
 /// [`menu_options`]).

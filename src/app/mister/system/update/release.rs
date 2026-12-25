@@ -883,7 +883,7 @@ pub(crate) mod tests {
             write_release(&dir, "misterstation-v9-mister", &with)
         };
 
-        // no installed catalogue: es_systems.cfg.new only, as before
+        // no installed catalogue: es_systems.cfg.new only
         let done = install(&release(5), &s, &no()).unwrap();
         assert_eq!(done.catalogue, None);
         assert!(!installed.exists());

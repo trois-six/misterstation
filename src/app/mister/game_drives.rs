@@ -1,7 +1,7 @@
 //! `mister::game_drives`: not an ES file (MiSTer platform layer).
 //!
-//! Game drives, Batocera's merged drives (features Y16-Y19) on MiSTer: in
-//! MiSTer mode a system's games are those of its `<path>` (normally
+//! Game drives, Batocera's merged drives on MiSTer: in MiSTer mode a
+//! system's games are those of its `<path>` (normally
 //! `/media/fat/games/<folder>`, on the SD card) and of the same games
 //! folder on every merged USB drive and network share, as Main_MiSTer
 //! names them (`findPrefixDir` in `file_io.cpp`, with the `folder=` names

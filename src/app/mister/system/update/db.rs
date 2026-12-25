@@ -2,7 +2,7 @@
 //!
 //! Format from Downloader's `docs/custom-databases.md` and
 //! `docs/custom-databases-archives.md`, checked against Distribution's
-//! `db.json` (study, "Updates"):
+//! `db.json`:
 //!
 //! * `v` (format version, only 0 and 1 are understood; v0 marks external
 //!   paths with a leading `|` instead of `"path": "pext"`), `db_id` (must
@@ -782,7 +782,7 @@ mod tests {
         let ok = entry(r#", "tmp": "x.sh.new", "backup": ".x.sh.old""#);
         assert!(check_file_no_url("Scripts/x.sh", &ok, "x").is_ok());
         // a top-level entry of another database naming protected files
-        // next to it (SEC-1)
+        // next to it
         for bad in [
             r#", "backup": "MiSTer""#,
             r#", "tmp": "MiSTer""#,

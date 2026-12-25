@@ -1,6 +1,6 @@
 //! SYSTEM SETTINGS > VIDEO & AUDIO: Main_MiSTer's options in `MiSTer.ini`
-//! (Batocera's video and audio settings, mapped onto the INI as the study
-//! proposes), edited without reformatting the file (`ini::IniDocument`).
+//! (Batocera's video and audio settings, mapped onto the INI), edited
+//! without reformatting the file (`ini::IniDocument`).
 //!
 //! * PROFILE IN USE: which of `MiSTer.ini` and Main's alternative INIs Main
 //!   and MiSTerStation use, switched as Main's OSD does it
@@ -13,14 +13,13 @@
 //!   existing one, or a new one named after the core): what Main reads
 //!   for that core only. Each option says in which other sections it is
 //!   also set, or, in a core's section, what every core uses.
-//! * The options, by the study's groups (video output, analog output,
-//!   picture, audio, menu and OSD, boot, input, HDMI-CEC) and EXPERT for
-//!   every other option of Main's table: choices for options with named
-//!   or few values (with DEFAULT: the line removed, so the enclosing
-//!   section or Main's default applies), file pickers for the filters,
-//!   masks and presets, the text editor (validated as Main parses it) for
-//!   the others. `fb_terminal` is shown, not editable: MiSTerStation draws
-//!   in the Linux framebuffer.
+//! * The options, by group (video output, analog output, picture, audio,
+//!   menu and OSD, boot, input, HDMI-CEC) and EXPERT for every other option
+//!   of Main's table: choices for options with named or few values (with
+//!   DEFAULT: the line removed, so the enclosing section or Main's default
+//!   applies), file pickers for the filters, masks and presets, the text
+//!   editor (validated as Main parses it) for the others. `fb_terminal` is
+//!   shown, not editable: MiSTerStation draws in the Linux framebuffer.
 //!
 //! Changes are kept in memory and written when the menu closes, with the
 //! editor's conflict check: when another program changed the file in the
@@ -824,7 +823,7 @@ fn open_group(session: &SessionRef, title: &'static str, group: OptionGroup) {
 
 /// The line under an option: where else it is set, and when it applies.
 /// `sections`: the file's sections (`doc.sections()`, listed once per
-/// group rather than once per option: wave 6, I).
+/// group rather than once per option).
 fn option_notes(ses: &Session, sections: &[String], name: &str) -> String {
     let mut notes = Vec::new();
     if ses.section.eq_ignore_ascii_case(MAIN_SECTION) {

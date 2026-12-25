@@ -929,7 +929,7 @@ fn gcdb_entries_parse_like_main() {
 #[test]
 fn gcdb_names_and_codes_are_cut_at_a_character_boundary() {
     // a character crossing byte 20 (a user's gamecontrollerdb_user.txt, or
-    // U+FFFD from an invalid byte) used to panic on the slice
+    // U+FFFD from an invalid byte) must not panic on the slice
     let long = format!("{}\u{FFFD}", "x".repeat(19));
     assert_eq!(long.len(), 22);
     assert_eq!(

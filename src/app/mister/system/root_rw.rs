@@ -18,9 +18,6 @@
 //! Mount flags other than `MS_RDONLY` (`noatime`, `nodiratime`, `nosuid`...)
 //! are carried over from the `statvfs` flags, since `MS_REMOUNT` resets the
 //! per-mount flags it is not given.
-//!
-//! Not used yet: the root file system writers come with wave 5 of the
-//! system integration.
 
 use std::io;
 use std::path::{Path, PathBuf};

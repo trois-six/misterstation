@@ -3,12 +3,12 @@
 //!
 //! The automatic check for updates runs [`run_check`] once a day on its
 //! own; on a MiSTer with Distribution installed it parses Downloader's
-//! store, the largest document the board reads (2026-12: 4.9 MB of JSON,
-//! 20 k files with their archive summaries'). Parsed into full trees with
-//! a copy of every name in their hash indexes, plus the inflated text,
-//! the check peaked at 46.6 MB of heap on x86-64 (VmHWM +45 to 50 MB on
-//! the DE10-Nano, measured 2026-12-03); 6.4 MB since the store is
-//! loaded with its files' hashes alone, compactly, without its text
+//! store, the largest document the board reads (4.9 MB of JSON, 20 k files
+//! with their archive summaries'). Parsed into full trees with a copy of
+//! every name in their hash indexes, plus the inflated text, the check
+//! would peak at 46.6 MB of heap on x86-64 (VmHWM +45 to 50 MB on the
+//! DE10-Nano); it peaks at 6.4 MB, the store being loaded with its files'
+//! hashes alone, compactly, without its text
 //! (`docs/porting/mister-system-update.md`, "Memory").
 
 use std::fmt::Write as _;
@@ -120,7 +120,7 @@ fn database(files: usize) -> Vec<u8> {
     entries(&[("db.json", s.as_bytes(), true)])
 }
 
-/// The check of a store as large as a real one (2026-12: 1,916 database
+/// The check of a store as large as a real one (1,916 database
 /// files, 18,716 from archive summaries; here 2,000 and 20,000) stays
 /// within its measured peak plus a margin, so the memory cannot grow
 /// back unnoticed.

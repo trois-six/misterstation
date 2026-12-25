@@ -726,7 +726,7 @@ mod tests {
             Some("/media/fat/Scripts/.a.sh.old")
         );
         // a name not made from the entry's, or one no database may
-        // install, is ignored (SEC-1)
+        // install, is ignored
         let d = parse(br#"{"tmp": "a.new", "backup": "update.sh"}"#).unwrap();
         let (p, _) = t.package("Scripts/a.sh", d, false);
         assert_eq!(

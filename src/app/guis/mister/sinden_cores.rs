@@ -8,8 +8,8 @@
 //! Update_All), and are updated with the other cores from then on. A gun
 //! being plugged in never downloads the cores or updates anything; the one
 //! exception is the Sinden driver's program (a missing one is downloaded
-//! once per plug, the owner's decision of 2026-11-27: `update::sinden_driver`,
-//! `core::sinden`). The offer is made whether or not the driver runs.
+//! once per plug: `update::sinden_driver`, `core::sinden`). The offer is made
+//! whether or not the driver runs.
 //!
 //! The offer is made once, whatever the answer: `SindenCoresOffered` in
 //! `es_settings.cfg` remembers it, also when the database is listed

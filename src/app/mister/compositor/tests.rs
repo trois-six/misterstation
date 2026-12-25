@@ -618,9 +618,9 @@ fn two_pages_flip_through_the_table_and_the_applied_sequence() {
     assert!(!use_pages(pages));
 }
 
-/// The review's F5 and F9: whether Main shows the framebuffer (the
-/// state's bit 1) comes with the same read, and an output that changed
-/// moves Main's window from the next table.
+/// Whether Main shows the framebuffer (the state's bit 1) comes with the
+/// same read, and an output that changed moves Main's window from the next
+/// table.
 #[test]
 fn the_page_status_tells_main_s_framebuffer_hidden_and_a_new_output() {
     let (tmp, mut file) = dev_mem();

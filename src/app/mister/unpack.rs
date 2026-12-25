@@ -1,8 +1,8 @@
 //! `mister::unpack`: not an ES file (platform layer).
 //!
-//! Archived games in MiSTer mode (MiSTerStation addition, the owner's
-//! decisions of 2026-11-21 to 2026-11-29). Extraction applies only to
-//! what MiSTer cannot read directly or cannot read at a usable speed:
+//! Archived games in MiSTer mode (MiSTerStation addition). Extraction
+//! applies only to what MiSTer cannot read directly or cannot read at a
+//! usable speed:
 //!
 //! * **Zip cartridges** (`type="f"` slots): Main_MiSTer reads a member of
 //!   a zip in place (`file_io.cpp`, `FileIsZipped`: `<path>.zip/<member>`),

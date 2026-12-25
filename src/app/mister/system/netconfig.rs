@@ -1,5 +1,4 @@
-//! Static IP, DNS and hostname of MiSTer Linux (wave 5 of the system
-//! integration, network part).
+//! Static IP, DNS and hostname of MiSTer Linux.
 //!
 //! MiSTer Linux runs dhcpcd 9.4.0 in master mode on every interface with
 //! `/etc/dhcpcd.conf`; the hostname is `/etc/hostname` (applied by

@@ -1,6 +1,6 @@
-//! SYSTEM SETTINGS > SECURITY: the neutral security page of the owner's
-//! decision (Batocera's "Security" entries, adapted to MiSTer): for each
-//! item its state, and the fix next to it, never a warning by itself.
+//! SYSTEM SETTINGS > SECURITY: a neutral security page (Batocera's
+//! "Security" entries, adapted to MiSTer): for each item its state, and the
+//! fix next to it, never a warning by itself.
 //!
 //! * Root password (`/etc/shadow`, kept across Linux updates) and Samba
 //!   password (`samba.sh`): typed on the on-screen keyboard, shown masked

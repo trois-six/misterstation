@@ -210,8 +210,8 @@ fn a_console_kept_in_graphics_mode_has_its_keyboard_back() {
     assert_eq!(t.kbd()[3..], ["second keyboard back"]);
 }
 
-/// The review's N5 case: the first console, forgotten in graphics mode,
-/// has its keyboard back before the second one is muted.
+/// The first console, forgotten in graphics mode, has its keyboard back
+/// before the second one is muted.
 #[test]
 fn a_forgotten_console_s_keyboard_comes_back_before_the_next_mute() {
     let t = T::new();
@@ -260,8 +260,8 @@ fn two_pages_only_while_the_console_is_in_graphics_mode() {
     assert_eq!(t.rows(), 1080);
     assert!(!t.marker.exists());
     assert!(!pages_on());
-    // the review's N1 (a): in graphics mode, but another VT is active (a
-    // command switched VTs): fbcon would redraw that one at 2160 rows
+    // In graphics mode, but another VT is active (a command switched VTs):
+    // fbcon would redraw that one at 2160 rows
     let mut behind = t.console("owner");
     behind.active = false;
     hold.hold_console(behind);
@@ -270,8 +270,8 @@ fn two_pages_only_while_the_console_is_in_graphics_mode() {
     assert!(!pages_on());
 }
 
-/// The review's R1: graphics mode is set before the active VT is checked
-/// (once in graphics mode in front, the VT cannot be switched away).
+/// Graphics mode is set before the active VT is checked (once in graphics
+/// mode in front, the VT cannot be switched away).
 #[test]
 fn graphics_mode_comes_before_the_check_of_the_active_vt() {
     let t = T::new();
@@ -283,8 +283,8 @@ fn graphics_mode_comes_before_the_check_of_the_active_vt() {
     assert_eq!(*calls.borrow(), ["graphics", "active"]);
 }
 
-/// The review's R3: a console kept in graphics mode (Main's mode could not
-/// be written back) is still held for the display's guard.
+/// A console kept in graphics mode (Main's mode could not be written back)
+/// is still held for the display's guard.
 #[test]
 fn a_console_kept_in_graphics_mode_stays_held() {
     let t = T::new();
@@ -309,8 +309,8 @@ fn a_console_kept_in_graphics_mode_stays_held() {
     assert!(!console_held());
 }
 
-/// The review's N5: a console taken while one is held and two pages are on
-/// does not give the first one back to text.
+/// A console taken while one is held and two pages are on does not give the
+/// first one back to text.
 #[test]
 fn a_second_console_does_not_give_the_first_back_at_2160_rows() {
     let t = T::new();
@@ -380,9 +380,8 @@ fn a_mode_the_driver_does_not_apply_leaves_one_page() {
     assert_eq!(t.events(), ["owner text at 1080"]);
 }
 
-/// The review's F3: Main's mode cannot be written back: the console stays
-/// in graphics mode (no `KD_TEXT` at 2160 rows), the record stays for a
-/// later release.
+/// Main's mode cannot be written back: the console stays in graphics mode
+/// (no `KD_TEXT` at 2160 rows), the record stays for a later release.
 #[test]
 fn the_console_stays_in_graphics_mode_while_the_mode_is_too_large() {
     let t = T::new();
@@ -411,8 +410,8 @@ fn the_console_stays_in_graphics_mode_while_the_mode_is_too_large() {
     with_pages(|p| *p = None);
 }
 
-/// The review's F4: Main set its own mode since (a core's console, F9):
-/// it is kept, not overwritten with ours.
+/// Main set its own mode since (a core's console, F9): it is kept, not
+/// overwritten with ours.
 #[test]
 fn a_mode_main_set_since_is_kept() {
     let t = T::new();
@@ -452,11 +451,11 @@ impl Drop for DisplayGuard {
     }
 }
 
-/// The review's F1: after a first acquisition that failed, the display
-/// opened with the VT in text mode (and hid fbcon itself, the owner
-/// holding nothing); the owner then took the screen and doubled the mode
-/// while the display stayed open; the display closes. Its guard giving
-/// back the text mode it saw would do it at 2160 rows.
+/// After a first acquisition that failed, the display opened with the VT in
+/// text mode (and hid fbcon itself, the owner holding nothing); the owner
+/// then took the screen and doubled the mode while the display stayed open;
+/// the display closes. Its guard giving back the text mode it saw would do
+/// it at 2160 rows.
 #[test]
 fn the_display_leaves_the_console_to_the_screen_owner() {
     let t = T::new();

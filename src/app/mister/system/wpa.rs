@@ -1,5 +1,4 @@
-//! Native wpa_supplicant control client (wave 3 of the system
-//! integration: Wi-Fi).
+//! Native wpa_supplicant control client (Wi-Fi).
 //!
 //! MiSTer Linux starts wpa_supplicant 2.9 from `/etc/network/interfaces`
 //! (`pre-up` of `wlan0`/`wlan1`, only when
