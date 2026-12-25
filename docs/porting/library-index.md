@@ -4,7 +4,6 @@ title: "Library index: a cache of the systems' folder scans and gamelists"
 description: "How MiSTerStation keeps a per-system cache of what a system's folder scan and gamelist reading give (the owner's decision of 2026-12-14 on lever 8 of the start-up study), with its file format, how its validity is checked from every input the scan read, how it is rebuilt in the background at the lowest priority, how the loader uses it, what stays identical to ES, its costs and its tests."
 tags: [porting, library-index, cache, startup, gamelist, systemdata, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T12:00:00Z }
 sources:
   - { id: study, resource: ../research/startup-large-library.md, title: "Start-up time and memory with a large library on the DE10-Nano (lever 8 and the owner's decision)" }
   - { id: app-data, resource: app-data.md, title: "App data model: porting notes (Threaded loading, Gamelist recovery)" }

@@ -4,7 +4,6 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:16:56Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }

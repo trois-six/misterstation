@@ -4,7 +4,6 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:29:21Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }

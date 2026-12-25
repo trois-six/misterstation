@@ -4,7 +4,6 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }

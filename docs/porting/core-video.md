@@ -4,7 +4,6 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }

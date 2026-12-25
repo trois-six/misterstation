@@ -4,7 +4,6 @@ title: Roadmap — Porting Waves
 description: The order in which EmulationStation is ported to MiSTerStation, what each wave covers and its status.
 tags: [misterstation, roadmap, porting]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T19:00:00Z }
 sources:
   - id: follow-ups
     resource: /porting/follow-ups.md

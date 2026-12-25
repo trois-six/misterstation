@@ -4,7 +4,6 @@ title: "Batocera application-layer integration pass"
 description: "How the Batocera features built in parallel are wired together in the application layer (startup and exit, main and collection menus, game and list menus, views and theme bindings, collections and reference data, MiSTer launches, the VSYNC row), with the costs, the deviations and what is left to other files."
 tags: [porting, batocera, integration, main, menus, views, collections, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

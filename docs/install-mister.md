@@ -4,7 +4,6 @@ title: Installing MiSTerStation on a MiSTer
 description: Step by step, how to install a MiSTerStation release on a MiSTer from its SD card without SSH, a network or a compiler, then update it, start it with the MiSTer, stop it and remove it.
 tags: [misterstation, install, update, mister, guide]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T11:00:00Z }
 sources:
   - { id: installer, resource: "https://github.com/trois-six/misterstation/blob/main/resources/mister/install_misterstation.sh", title: "install_misterstation.sh and install.sh" }
   - { id: mister, resource: /MISTER.md, title: "MiSTerStation on MiSTer FPGA" }

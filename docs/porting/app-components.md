@@ -4,7 +4,6 @@ title: Gamelist components (TextListComponent, RatingComponent, GridTileComponen
 description: How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
   - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }

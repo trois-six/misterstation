@@ -4,7 +4,6 @@ title: "Start-up time and memory with a large library on the DE10-Nano"
 description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first) and of 2026-12-15 (the game lists' images and the return from a core loaded visible first, with a profile of a list's opening), and the library index (lever 8), measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T22:30:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }

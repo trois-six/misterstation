@@ -4,7 +4,6 @@ title: "What MiSTerStation could take from Batocera's EmulationStation fork"
 description: "Lineage of Batocera's ES fork and the ranked bug fixes, performance changes and optional features MiSTerStation could adopt from it, verified against RetroPie ES d9efd746."
 tags: [research, batocera, fixes, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6a

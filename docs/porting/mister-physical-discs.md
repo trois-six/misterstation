@@ -4,7 +4,6 @@ title: "Porting notes: physical discs on MiSTer (USB optical drive, stock Main_M
 description: How MiSTerStation plays and copies a game disc from a USB optical drive with stock Main_MiSTer (PHYSICAL DISCS OFF, ASK or AUTO-LAUNCH): event-driven detection through the block uevents, offline identification with the RetroAchievements console rules, the disc laid out as Redump-style cue sheet and raw tracks served read-only by a small FUSE server with a prefetch cache, COPY TO LIBRARY, what the study got wrong, the costs, the limits and the checks.
 tags: [porting, mister, physical-disc, cdrom, optical-drive, fuse, cue, redump, rip, degauss, uevent]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-scripts-discs-crt.md, title: "MiSTer scripts, physical discs and analog CRT output without a Main fork (2. Physical discs)" }
   - { id: main-psx, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/support/psx/psx.cpp", title: "Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_cd, psx_mount_save, sbi.zip)" }

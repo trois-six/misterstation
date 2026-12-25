@@ -4,7 +4,6 @@ title: "Batocera screensaver and video: game info overlay, decorations, clock, c
 description: "How MiSTerStation adds Batocera's screensaver options (clock, marquee, decorations, custom video folder, game info, stop music) and video behaviors (pause under menus, end-of-video reporting for the boot video and the screensaver, OptimizeVideo, libVLC options, video theme properties), with their costs on the DE10-Nano and what is not rendered without a GPU."
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

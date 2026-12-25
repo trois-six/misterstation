@@ -4,7 +4,6 @@ title: "Porting notes: Degauss's small features (hold shortcuts, X/Y swap, artwo
 description: How MiSTerStation re-implements the small features of the Degauss MiSTer frontend from its documented behaviour (one-second hold shortcuts on A, B, X and Y, the X/Y swap, the 4:3 and 16:9 artwork aspect correction of non-square framebuffers, the logos folder of system and category images, the per-folder screen rotation and its 15-second preview, the text scroll speed) and checks its ScreenScraper scraping without a preferred region, with the settings, the costs, the deviations and the tests.
 tags: [porting, degauss, input, settings, images, themes, rotation, scrapers, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T15:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Options (Navigation, Shortcuts, Appearance, Display), Folder Options, System and category images, Scraping with ScreenScraper (PolyForm Noncommercial: behaviour only)" }
   - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }

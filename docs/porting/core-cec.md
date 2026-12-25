@@ -4,7 +4,6 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T00:30:00Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }

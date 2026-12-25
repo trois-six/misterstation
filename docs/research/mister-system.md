@@ -4,7 +4,6 @@ title: "Native MiSTer Linux system integration"
 description: "How MiSTer's Linux side handles network, Wi-Fi, Bluetooth, services, storage, updates, MiSTer.ini, audio, video, power and system information, and how MiSTerStation can manage them natively, without scripts, with Batocera-style system menus."
 tags: [research, mister, linux, network, wifi, bluetooth, updates, mister-ini, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/afb917fce1f3089e3d242331ddae6456ac0da8e4", title: "Main_MiSTer at afb917f (cfg.cpp, menu.cpp, file_io.cpp, audio.cpp, fpga_io.cpp, user_io.cpp, input.cpp, MiSTer.ini)" }
   - { id: kernel, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/3726e2ebac45f7856892f418be01d821d1d72345", title: "Linux-Kernel_MiSTer MiSTer-v6.18 at 3726e2e (init/do_mounts.c, arch/arm/configs/MiSTer_defconfig)" }

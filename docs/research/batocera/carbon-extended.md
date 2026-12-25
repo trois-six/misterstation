@@ -4,7 +4,6 @@ title: "carbon-extended: adapting RetroPie carbon to the Batocera theme format w
 description: "Plan for rewriting RetroPie's carbon theme with Batocera format extensions (single root file, system variables, filtered variables and includes, optional subsets) so that it renders pixel-identically to carbon, how to verify it, its licensing and where it should live."
 tags: [research, batocera, theme, carbon, licensing, verification]
 status: deprecated
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T17:30:00Z }
 sources:
   - id: carbon
     resource: https://github.com/RetroPie/es-theme-carbon/tree/b09973e0b0c589cb11fe772c169a6ff5d588b390

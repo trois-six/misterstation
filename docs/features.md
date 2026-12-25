@@ -4,7 +4,6 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T13:30:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d

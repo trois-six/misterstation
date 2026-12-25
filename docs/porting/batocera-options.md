@@ -4,7 +4,6 @@ title: "Batocera options engine: es_features.cfg catalog and option delivery (E4
 description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog of emulator, core and system options, loads it lazily, and delivers the chosen values itself through command placeholders, a generated RetroArch config file and MGL options and core choice on MiSTer, with the costs and the Batocera bugs fixed."
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:12:37Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E4, E6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

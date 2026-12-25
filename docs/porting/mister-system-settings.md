@@ -4,7 +4,6 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and its file pickers, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

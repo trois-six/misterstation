@@ -4,7 +4,6 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T18:11:10Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d

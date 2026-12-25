@@ -1,7 +1,8 @@
 //! Checks that the repository's markdown follows OKF v0.2 conformance
 //! (§11): every concept document has a frontmatter block with a non-empty
 //! `type`, `index.md` files carry no frontmatter (except `okf_version` at
-//! the bundle root) and `log.md` files use `YYYY-MM-DD` date headings. The
+//! the bundle root). Git holds the history: no `log.md`, no `generated` or
+//! `verified` date in a frontmatter. The
 //! repository's `README.md` is GitHub's landing page and stays plain.
 //! Links between documents are relative (OKF §6) so GitHub follows them,
 //! and must point at a file or directory that exists.
@@ -61,33 +62,20 @@ fn check(path: &Path, bundle_root: &Path) -> Result<(), String> {
             }
             Some(_) => Err("index.md must not have frontmatter".into()),
         },
-        "log.md" => {
-            for line in text.lines().filter(|l| l.starts_with("## ")) {
-                let date = line[3..].trim();
-                let ok = date.len() == 10
-                    && date.chars().enumerate().all(|(i, c)| {
-                        if i == 4 || i == 7 {
-                            c == '-'
-                        } else {
-                            c.is_ascii_digit()
-                        }
-                    });
-                if !ok {
-                    return Err(format!("log.md heading is not YYYY-MM-DD: {line}"));
-                }
-            }
-            Ok(())
-        }
+        "log.md" => Err("the history of the documents is in git".into()),
         _ => {
             let fm = frontmatter(&text).ok_or("missing YAML frontmatter block")?;
             let has_type = fm.iter().any(|l| {
                 l.strip_prefix("type:")
                     .is_some_and(|v| !v.trim().is_empty())
             });
-            if has_type {
-                Ok(())
-            } else {
-                Err("frontmatter lacks a non-empty `type`".into())
+            if !has_type {
+                return Err("frontmatter lacks a non-empty `type`".into());
+            }
+            let dated = |l: &&&str| l.starts_with("generated:") || l.starts_with("verified:");
+            match fm.iter().find(dated) {
+                Some(l) => Err(format!("dates are in git, not in the document: {l}")),
+                None => Ok(()),
             }
         }
     }

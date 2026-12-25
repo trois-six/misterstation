@@ -4,7 +4,6 @@ title: Batocera control center
 description: How MiSTerStation draws Batocera's control center on a Batocera installation, on its own window in front of the game lists and in a second program over a running game, from the system's controlcenter.xml, with its options, theme elements, costs and differences from Batocera.
 tags: [batocera, control-center, overlay, wayland, web-api, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: b-app, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/controlcenter, title: "Batocera's controlcenter folder (ControlCenterApp, GuiControlCenter, CcShell, CcSpectrum, GuiTextViewer)" }

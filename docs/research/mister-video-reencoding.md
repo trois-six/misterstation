@@ -4,7 +4,6 @@ title: "Re-encoding videos on the MiSTer: a measurement study"
 description: "Measurements on the DE10-Nano for the owner's opt-in, in-place re-encoding of the videos MiSTerStation plays: the target codec and container (MPEG-2, MPEG-4 Part 2, H.264), decode cost per format at 960x540, 720p and 640x480 with our decoder's settings, lowres, audio, encode speed on one core at low priority with sizes and PSNR/SSIM, the impact of a background encode on SD reads and on a UI-like loop, the I/O priorities of the MiSTer's kernel, the owner's library and its conversion time, and a design sketch with its costs."
 tags: [research, mister, de10-nano, video, ffmpeg, mpeg2, mpeg4, h264, encoding, performance, sd-card, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:30:00Z }
 sources:
   - { id: decisions, resource: decisions.md, title: "Owner's decisions: \"Video re-encoding on the MiSTer\" (2026-11-28, 1080p to 960x540, smaller sizes kept)" }
   - { id: fpga, resource: ../porting/mister-fpga.md, title: "MiSTerStation menu core notes: the video layer (8 x 512 KiB buffers, pictures up to about 349,000 pixels copied as they are)" }

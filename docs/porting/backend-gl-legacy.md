@@ -4,7 +4,6 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T20:03:00Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp

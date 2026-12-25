@@ -4,7 +4,6 @@ title: "Porting notes: MiSTer cores, MGL files and Main's favorites"
 description: How MiSTerStation shows and launches what only Main_MiSTer's Cores menu reached (installed cores, MGL files, Main's _@Favorites, the ao486 MGL collections) as systems of the shipped es_systems.cfg listed with Main's rules, shares Main's favorites both ways with ES's favorite flag and lists the MGL files of every games folder, with the owner's decisions, the design choices, the costs, the deviations and the board checks.
 tags: [porting, mister, mgl, cores, favorites, ao486, es_systems, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
 sources:
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (SelectFile with SCANO_CORES, MENU_CORE_FILE_SELECTED1, PrintDirectory, HomeDir)" }
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (ScanDirectory, get_display_name, names.txt, isXmlName, getRootDir)" }

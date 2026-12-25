@@ -4,7 +4,6 @@ title: Vendored FreeType
 description: The FreeType sources MiSTerStation compiles in (2.13.2 as freetype-sys-nopng bundled it), their build configuration, the backported CVE fixes and how to update them.
 tags: [freetype, vendoring, security, build, licences]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: ft-git, resource: https://gitlab.freedesktop.org/freetype/freetype/-/tree/37cefe33b284d0bad4ec52bcccc1a8c2d8704340, title: "FreeType at 37cefe33 (VER-2-13-2-173)" }
   - { id: ft-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24.0 }

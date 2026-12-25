@@ -4,7 +4,6 @@ title: "Porting notes: Degauss's library features (multi-game zips as folders, a
 description: How MiSTerStation re-implements two library features of the Degauss MiSTer frontend from its documented behaviour, a zip holding several games shown as a folder of them and a zip holding one listed as that game, launched through Main_MiSTer's zip paths, and the arcade MRAs whose ROM zips are missing hidden from the game lists, with Degauss's rules, the deviations, the library index, the costs and the tests.
 tags: [porting, degauss, mister, zip, arcade, mra, gamelist, library-index]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T15:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: ZIP libraries, Neo Geo ROM sets, Options → Library (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-zip, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/docs/zip-libraries.md", title: "Degauss docs/zip-libraries.md v1.3.4 (behaviour only)" }

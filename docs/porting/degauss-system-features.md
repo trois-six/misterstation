@@ -4,7 +4,6 @@ title: "Porting notes: Degauss's system features (INI profiles, core updates, S-
 description: How MiSTerStation re-implements the system side of the Degauss MiSTer frontend from its documented behaviour with stock Main_MiSTer (the INI profile chosen as Main chooses it with a 15 second way back, what changed in the cores with the network only on request, the command line diagnostics that write nothing), and what S-Video and composite colour needs from the menu core.
 tags: [porting, degauss, mister, mister-ini, updates, cores, s-video, composite, diagnostics, cli]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Core Updates, INI profiles, FAQ (S-Video), The command line (PolyForm Noncommercial: behaviour only)" }
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/cfg.cpp", title: "Main_MiSTer cfg.cpp at ac2e102 (cfg_get_name, yc_parse)" }

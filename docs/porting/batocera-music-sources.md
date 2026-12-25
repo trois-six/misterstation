@@ -4,7 +4,6 @@ title: Batocera music sources
 description: How MiSTerStation adds Batocera's network music sources (internet radio, Plex, Jellyfin, Audius) to the menu music, natively on MiSTer and through batocera-musicd on Batocera, with the codecs, the failure rules, the costs and the differences from Batocera.
 tags: [batocera, music, radio, plex, jellyfin, audius, streaming, web-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:15:00Z }
 sources:
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }

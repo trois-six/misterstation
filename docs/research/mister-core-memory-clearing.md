@@ -4,7 +4,6 @@ title: "Clearing the cores' memory under MiSTerStation"
 description: "What the official MiSTer menu core clears in the SDRAM add-on and the DDR3 (ranges, rate, value, when, why), what MiSTerStation's menu core clears and when it actually does under MiSTerStation, what Main_MiSTer clears itself, which cores need clean memory at start and which clear their own, what a clear costs in time and DDR bandwidth, and the recommended fix with its costs and board tests."
 tags: [research, mister, fpga, menu-core, sdram, ddr3, memory, cores, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T20:00:00Z }
 sources:
   - { id: menu-sv, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/blob/fa83dc15b9545b58021f62738f0d69bba71ab187/menu.sv", title: "Menu_MiSTer menu.sv (SDRAM probe, SDRAM and DDR3 clearing, pause while the framebuffer is shown)" }
   - { id: menu-ddram, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/blob/fa83dc15b9545b58021f62738f0d69bba71ab187/rtl/ddram.sv", title: "Menu_MiSTer rtl/ddram.sv (8-bit DDR3 interface: one byte per write, writes only from 0x24000000)" }

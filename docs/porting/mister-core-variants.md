@@ -4,7 +4,6 @@ title: "Porting notes: MiSTer core builds and RetroAchievements on MiSTer"
 description: How MiSTerStation offers the builds of a system's core installed on the card (RetroAchievements, unstable, Dual SDRAM, Y/C, LLAPI, compatible cores such as the unified MSX core) per system and per game with a STANDARD FIRST or RETROACHIEVEMENTS FIRST preference, enables Update_All's RetroAchievements cores database with its MiSTer.ini line, installs odelot's RetroAchievements Main_MiSTer on request with a rollback, and detects that Main, with the owner's decisions, the costs, the deviations and the board check.
 tags: [porting, mister, cores, retroachievements, mgl, update_all, degauss, msx]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README: installed core launchers, RetroAchievements and Unstable cores, Core Preference, Dual SDRAM, Turbo builds (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-131, resource: "https://github.com/giancarloerra/Degauss/releases/tag/v1.3.1", title: "Degauss 1.3.1 release notes: cached core-variant search, MSX1 tapes and VHDs on the unified MSX core, older 1chipMSX builds" }

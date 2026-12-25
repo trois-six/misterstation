@@ -4,7 +4,6 @@ title: Converting videos for the MiSTer
 description: How to convert the game and theme videos of a MiSTer SD card or USB drive on a computer (Linux, Windows or macOS) with tools/convert_videos.py, so that the DE10-Nano plays them with less CPU, what the tool changes, how much space it takes and how it recovers from an interruption.
 tags: [mister, de10-nano, video, ffmpeg, mpeg2, tools, user-guide]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:55:00Z }
 sources:
   - { id: decisions, resource: research/decisions.md, title: "Owner's decisions: \"Video re-encoding\" (2026-11-28: converted on another computer, MPEG-2 q5, the settings confirmed on the board)" }
   - { id: study, resource: research/mister-video-reencoding.md, title: "Re-encoding videos on the MiSTer: a measurement study (formats, decode costs, sizes, the replace on exFAT and FAT32)" }

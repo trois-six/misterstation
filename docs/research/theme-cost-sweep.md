@@ -4,7 +4,6 @@ title: "Theme cost sweep: where the software renderer's time goes, across all th
 description: "Host measurement of the software renderer's pixel loops on 25 themes (the theme sweep's 24 plus the owner's NeoGeo) at 1920x1080, per screen and per loop kind, the drawing patterns behind the top kinds, and the levers ranked by their reach across themes."
 tags: [performance, software-renderer, themes, ranking, de10-nano, fpga]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T15:10:00Z }
 sources:
   - { id: sweep, resource: ../es-reference.md, title: "Reference ES build and the theme sweep (tools/theme-sweep)" }
   - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness" }

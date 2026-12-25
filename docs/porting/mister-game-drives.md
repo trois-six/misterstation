@@ -4,7 +4,6 @@ title: "Porting notes: game drives on MiSTer"
 description: How MiSTerStation shows the games of merged USB drives and network shares with those of the SD card in Main_MiSTer's order, keeps a gamelist per storage, and reproduces Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts with a native exFAT format, with its costs, deviations and what to check on a DE10-Nano.
 tags: [porting, mister, batocera, storage, usb, gamelist, exfat, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: bato-window, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp", title: "Batocera Window.cpp (processStorageRequest)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (mergeDrive, prepareDrive, ignoreDevicePermanently, ejectDrive)" }

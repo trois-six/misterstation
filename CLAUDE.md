@@ -4,7 +4,6 @@ title: MiSTerStation project rules
 description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a 1:1 Rust port of EmulationStation for emulators and MiSTer FPGA.
 tags: [rules, porting, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -38,7 +37,7 @@ compatible (`es_systems.cfg`, `es_input.cfg`, `gamelist.xml`, collections,
 settings), and RetroPie themes render as in ES: exactly with the software
 and GL renderers, while what the MiSTer's FPGA composes in hardware
 (videos, background layers) may differ by its filtering and rounding, as
-Batocera's GPU rendering does (owner's decision, 2026-11-27). Research and
+Batocera's GPU rendering does (owner's decision). Research and
 decisions: `docs/research/batocera/`, `docs/research/mister-system.md`.
 
 It runs in two modes, both first-class:
@@ -198,23 +197,22 @@ elsewhere follow the same concept-document rules, except `README.md`, the
 GitHub landing page, which stays plain markdown (GitHub would render
 frontmatter as a table) and points to `docs/` for the details.
 
-* **Concept documents** (every `.md` except `index.md` and `log.md`) start
+* **What the documents say**: how MiSTerStation works now and why. What
+  was tried and rejected is worth a sentence where it explains a choice.
+  No history, no dates and no internal milestones (phases, waves, stages,
+  item numbers): git has them. No `log.md`, no `generated:` or
+  `verified:` field. A date stays only inside a name (`MiSTer_20261203`).
+  Code comments follow the same rule.
+* **Concept documents** (every `.md` except `index.md`) start
   with a YAML frontmatter block delimited by `---` lines, containing:
   * `type` (**required**, non-empty), e.g. `Architecture`,
     `Porting Notes`, `Integration Guide`, `Agent Instructions`,
     `Reference`, `Playbook`;
   * `title`, `description` (one sentence), `tags` (YAML list);
   * `status`: `draft`, `stable` or `deprecated`;
-  * `generated: { by: <actor>, at: <ISO 8601 UTC datetime> }`, updated
-    on every meaningful change;
   * `sources`: the material the document derives from, each entry
     `{ id, resource, title }` (ES files as
-    `https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/<path>`);
-  * `verified: { by: <actor>, at: <datetime> }` once someone checked it.
-* **Actors**: `<producer>/<version>` for agents (e.g.
-  `claude-code/claude-opus-5-5`), `human:<id>` for people,
-  `process:<id>` for automation. Use `human:` for anything a person wrote
-  or confirmed.
+    `https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/<path>`).
 * **Body**: structural markdown (headings, lists, tables, fenced code).
   Attribute specific claims with footnotes keyed by a `sources[].id`
   (`...[^es]` + `[^es]: EmulationStation`).
@@ -226,11 +224,7 @@ frontmatter as a table) and points to `docs/` for the details.
   one which carries only `okf_version: "0.2"`. Body: `#` sections of
   `* [Title](link) - description` entries, using each document's
   `description`. Update the relevant `index.md` when adding a document.
-* **`log.md`**: `# Directory Update Log`, then `## YYYY-MM-DD` sections,
-  newest first, entries like `* **Update**: ...` / `* **Creation**: ...`.
-  Add an entry for every documentation change.
-* `index.md` and `log.md` are reserved names: never use them for other
-  documents. Third-party texts that can't carry frontmatter (licenses) are
+* `index.md` is a reserved name: never use it for other documents. Third-party texts that can't carry frontmatter (licenses) are
   kept as `.txt` files under `LICENSES/`.
 * Conformance is enforced by `cargo test` (`tests/okf_docs.rs`).
 

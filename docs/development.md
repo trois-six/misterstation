@@ -4,7 +4,6 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T13:30:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -881,7 +880,7 @@ The rules and the mapping of ES's C++ idioms to Rust are in
 * Commits follow Conventional Commits[^conventional-commits]:
   `<type>(<scope>): <description>`.
 * `docs/` is an OKF v0.2 bundle[^okf]: every document carries YAML
-  frontmatter with a `type`, `index.md` and `log.md` follow the spec,
+  frontmatter with a `type`, `index.md` follows the spec, no date nor log,
   links between documents are relative to the linking file (GitHub
   resolves a leading `/` from the repository root, not from `docs/`), and
   `cargo test` checks conformance and that every link resolves

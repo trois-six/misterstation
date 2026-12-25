@@ -4,7 +4,6 @@ title: Batocera event scripts
 description: How MiSTerStation adds Batocera's event scripts on top of ES's (Batocera's event names and arguments, single scripts, the run-time script folder, background execution with logs), with a script listing kept by inotify so that events without scripts cost one lookup, and the call sites the views and the startup code fire.
 tags: [batocera, scripting, events, inotify, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:14:18Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

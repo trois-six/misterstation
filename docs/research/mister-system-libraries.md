@@ -4,7 +4,6 @@ title: "MiSTer system libraries: MiSTerStation's catalogue against Degauss and t
 description: "The diff between the systems MiSTerStation's MiSTer catalogue (resources/mister/es_systems.cfg) knew on 2026-12-18 and the libraries Degauss (1.3.4, then 1.3.6) and the MiSTer distributions (Distribution_MiSTer, Update_All's databases) offer, how each core's MGL parameters were checked against its CONF_STR and Main_MiSTer's matching, the 95 systems added and 17 corrected, what was left out and why, the platform names and scraper ids, the costs, and how the catalogue could be updated without a release."
 tags: [research, mister, catalogue, es_systems, mgl, cores, degauss, update_all, scrapers, platforms]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T10:30:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/tree/761a69f8ee87a66118cdabe4153e9939ecbd6cca", title: "Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied" }
   - { id: degauss-136, resource: "https://github.com/giancarloerra/Degauss/releases/tag/v1.3.6", title: "Degauss 1.3.5 and 1.3.6 (release notes, assets/systems.toml); facts only" }

@@ -4,7 +4,6 @@ title: "Batocera findings: data and utilities"
 description: "Working notes behind the Batocera fork report for the data and utilities area, with quotes, commits and the checked-but-not-applicable lists."
 tags: [research, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T09:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6a

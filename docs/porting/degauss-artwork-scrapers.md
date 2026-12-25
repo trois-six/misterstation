@@ -4,7 +4,6 @@ title: "Porting notes: Degauss's artwork sources (MiSTer Game Artwork Databases,
 description: How MiSTerStation adds Degauss's three artwork items to its scraper framework, the MiSTer Game Artwork Databases as a local scraper (MiSTer Artwork), libretro's databases and thumbnails as a scraper (Libretro), and one checked, backed-up gamelist write per scraping run, with their sources and licences, settings, menus, offline paths, costs, deviations and tests.
 tags: [porting, degauss, scrapers, artwork, libretro, mister, gamelist, offline]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T21:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/761a69f/README.md", title: "Degauss README at 761a69f: Using MiSTer Game Artwork Databases, Scraping with ScreenScraper (gamelist backups), Scraping with Libretro (PolyForm Noncommercial: behaviour only)" }
   - { id: pack-format, resource: "https://github.com/chipster6502/MiSTer_artwork_pack/blob/main/PACK_FORMAT.md", title: "MiSTer Artwork Pack: format specification (layout, TSV files, resolution steps, shared catalogues, distribution)" }

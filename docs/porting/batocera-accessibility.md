@@ -4,7 +4,6 @@ title: Batocera screen reader (text to speech)
 description: How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:18:39Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

@@ -4,7 +4,6 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T16:10:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52

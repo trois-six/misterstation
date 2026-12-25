@@ -4,7 +4,6 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, s
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiGameScraper, GuiScraperStart and ScraperSearchComponent map to MiSTerStation's Rust modules, why GuiScraperMulti, GuiFastSelect and AsyncReqComponent are not ported, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:14:55Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

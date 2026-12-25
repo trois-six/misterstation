@@ -4,7 +4,6 @@ title: "Porting notes: MiSTer display rows and CRT output (phase 1)"
 description: How MiSTerStation's SYSTEM SETTINGS > DISPLAY turns and moves its screen on MiSTer (SCREEN ROTATION, AUTO from Main's osd_rotate by default, previewed; SCREEN OFFSET X/Y) and shows it on an analog CRT through stock Main_MiSTer and the official menu core (CRT OUTPUT, phase 1), with the INI writes and their rollback, the detection, the 640x480 layout paired into 640x240, the costs, the limits and what was checked on the DE10-Nano.
 tags: [porting, mister, display, rotation, crt, analog, 15khz, 240p, mister-ini, menu-core]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: study, resource: /research/mister-scripts-discs-crt.md, title: "MiSTer scripts, physical discs and analog CRT output without a Main fork" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/video.cpp", title: "Main_MiSTer video.cpp at ac2e102 (video_fb_config: con_crt, fb_write_module_params, video_cmd)" }

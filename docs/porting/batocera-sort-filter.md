@@ -4,7 +4,6 @@ title: "Batocera sorting, filters, search and dynamic collections (F1, F2, F3, F
 description: "How Batocera's sorts, per-system sort, Unicode case-insensitive compare, text filter, relevance search, extra filter dimensions and dynamic-collection filters are re-implemented in file_sorts, file_filter_index and string_util, what Batocera does by default, the lean designs, the costs on the DE10-Nano, the Batocera bugs fixed and the differences from ES."
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
