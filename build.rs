@@ -32,6 +32,7 @@ fn main() {
     // libCEC's structures change with its major version
     // (`CEC_LIB_VERSION_MAJOR`): see `src/core/cec_input/libcec.rs`
     println!("cargo::rustc-check-cfg=cfg(libcec_ge5)");
+    println!("cargo::rustc-check-cfg=cfg(libcec_ge7)");
     println!("cargo::rustc-check-cfg=cfg(libcec_ge8)");
     neon_asm();
     // `cfg(fuzzing)`: set by cargo-fuzz for the fuzz targets (`fuzz/`),
@@ -91,6 +92,9 @@ mod cec {
 
         if major >= 5 {
             println!("cargo::rustc-cfg=libcec_ge5");
+        }
+        if major >= 7 {
+            println!("cargo::rustc-cfg=libcec_ge7");
         }
         if major >= 8 {
             println!("cargo::rustc-cfg=libcec_ge8");

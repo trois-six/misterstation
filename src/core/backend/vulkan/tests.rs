@@ -978,7 +978,8 @@ fn textures_survive_a_backend_restart() {
 
 /// The whole backend through SDL: window surface, swapchain, presentation,
 /// destruction and re-creation, with SDL's offscreen video driver (SDL 3
-/// based libSDL2 offers Vulkan there through VK_EXT_headless_surface).
+/// based libSDL2 offers Vulkan there through VK_EXT_headless_surface). SDL
+/// 2's own has no Vulkan: the X display is used then, when there is one.
 #[test]
 fn sdl_backend_presents_and_can_be_recreated() {
     use crate::core::backend::RendererKind;
@@ -989,8 +990,11 @@ fn sdl_backend_presents_and_can_be_recreated() {
     let _vk_guard = lock();
     let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
     let t = textures();
+    let mut drivers = vec!["offscreen"];
+    if std::env::var_os("DISPLAY").is_some() {
+        drivers.push("x11");
+    }
     for round in 0..2 {
-        sdl2::hint::set_with_priority("SDL_VIDEODRIVER", "offscreen", &sdl2::hint::Hint::Override);
         let mut config = test_config(RendererKind::Vulkan);
         config.windowed = true;
         config.window_width = 80;
@@ -998,15 +1002,19 @@ fn sdl_backend_presents_and_can_be_recreated() {
         config.screen_width = SW;
         config.screen_height = SH;
         config.vsync = round == 0;
-        let mut platform = match crate::core::backend::sdl::create(&config) {
-            Ok(p) => p,
-            Err(e) => {
-                crate::test_support::skip(
-                    "vulkan",
-                    format_args!("no Vulkan through SDL's offscreen driver ({e})"),
-                );
-                return;
-            }
+        let mut errors = Vec::new();
+        let platform = drivers.iter().find_map(|driver| {
+            sdl2::hint::set_with_priority("SDL_VIDEODRIVER", driver, &sdl2::hint::Hint::Override);
+            crate::core::backend::sdl::create(&config)
+                .map_err(|e| errors.push(format!("{driver}: {e}")))
+                .ok()
+        });
+        let Some(mut platform) = platform else {
+            crate::test_support::skip(
+                "vulkan",
+                format_args!("no Vulkan through SDL ({})", errors.join("; ")),
+            );
+            return;
         };
         // screen effects and captures through a swapchain: the images
         // are made copyable when the first effect shows

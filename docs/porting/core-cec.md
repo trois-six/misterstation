@@ -57,7 +57,7 @@ entries, and they must show with their names[^libcec-types].
 
 ES uses the C++ interface[^libcec-loader]; the port declares the few
 functions and structures it needs of the C one[^libcec-cecc], in the same
-library. Some fields exist only from libCEC 5 or 8[^libcec-types-7];
+library. Some fields exist only from libCEC 5, 7 or 8[^libcec-types-7];
 `build.rs` reads the installed version and chooses. A test compiled with the
 installed headers compares the size and the fields' places, so a libCEC that
 differs fails the tests instead of corrupting memory.

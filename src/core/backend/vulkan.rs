@@ -905,9 +905,33 @@ mod unit_tests {
         }
     }
 
+    /// A module's header without its generator word, and its instructions
+    /// with the decorations sorted: they have no order of their own, and
+    /// glslc's versions write them in different ones.
+    fn comparable(module: &[u32]) -> (Vec<u32>, Vec<&[u32]>) {
+        const OP_DECORATE: u32 = 71;
+        const OP_MEMBER_DECORATE: u32 = 72;
+        let (header, mut rest) = module.split_at(5);
+        let mut header = header.to_vec();
+        header[2] = 0;
+        let mut instructions = Vec::new();
+        while let Some(&first) = rest.first() {
+            let (instruction, tail) = rest.split_at((first >> 16) as usize);
+            instructions.push(instruction);
+            rest = tail;
+        }
+        let decoration = |i: &&[u32]| matches!(i[0] & 0xffff, OP_DECORATE | OP_MEMBER_DECORATE);
+        for run in instructions.chunk_by_mut(|a, b| decoration(a) && decoration(b)) {
+            if decoration(&run[0]) {
+                run.sort_unstable();
+            }
+        }
+        (header, instructions)
+    }
+
     /// Recompiles the GLSL sources with glslc (when installed) and checks
-    /// that the committed SPIR-V is up to date. The generator word (glslc's
-    /// version) is ignored.
+    /// that the committed SPIR-V is up to date, whatever glslc's version
+    /// ([`comparable`]).
     #[test]
     fn committed_spirv_matches_sources() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -931,12 +955,9 @@ mod unit_tests {
                 .status()
                 .expect("glslc runs");
             assert!(status.success(), "glslc failed on {name}");
-            let mut fresh = words(&std::fs::read(&out).expect("compiled SPIR-V"));
-            let mut committed = words(spv);
-            fresh[2] = 0;
-            committed[2] = 0;
+            let fresh = words(&std::fs::read(&out).expect("compiled SPIR-V"));
             assert!(
-                fresh == committed,
+                comparable(&fresh) == comparable(&words(spv)),
                 "{name}.spv is stale: run scripts/build-shaders.sh"
             );
         }

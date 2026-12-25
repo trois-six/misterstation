@@ -92,6 +92,9 @@ jobs:
           path: target/es-reference
           key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'third_party/freetype/freetype2/**', 'Cargo.lock') }}
       - run: just es-reference
+      # Ubuntu refuses user namespaces to ordinary programs: the test that
+      # serves a disc through FUSE (`unshare -rm`) needs one
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: just verify-host
 
   # DE10-Nano: armv7 clippy, the tests under qemu-arm with the shipped
@@ -131,6 +134,9 @@ jobs:
       # release binaries embed the commit (build.rs; the justfile's default
       # is a fixed `verify`)
       - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
+      # Ubuntu refuses user namespaces to ordinary programs: the test that
+      # serves a disc through FUSE (`unshare -rm`) needs one
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: just verify-armv7
       - run: just build-mister
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -176,6 +182,9 @@ jobs:
       # release binaries embed the commit (build.rs; the justfile's default
       # is a fixed `verify`)
       - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
+      # Ubuntu refuses user namespaces to ordinary programs: the test that
+      # serves a disc through FUSE (`unshare -rm`) needs one
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: just verify-aarch64
       - run: just build-pi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -210,6 +219,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-features
+      # Ubuntu refuses user namespaces to ordinary programs: the test that
+      # serves a disc through FUSE (`unshare -rm`) needs one
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: xvfb-run -a just verify-features
 
   # Cargo.toml's rust-version.
@@ -331,6 +343,9 @@ jobs:
           path: target/es-reference
           key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'third_party/freetype/freetype2/**', 'Cargo.lock') }}
       - run: just es-reference
+      # Ubuntu refuses user namespaces to ordinary programs: the test that
+      # serves a disc through FUSE (`unshare -rm`) needs one
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: just guard --skip="$GUARD_SKIP"
 
   package:

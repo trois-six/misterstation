@@ -833,11 +833,6 @@ mod with_libcec {
             ),
             ("ICECCallbacks", "alert", offset_of!(ICECCallbacks, alert)),
             (
-                "ICECCallbacks",
-                "commandHandler",
-                offset_of!(ICECCallbacks, commandHandler),
-            ),
-            (
                 "libcec_configuration",
                 "",
                 size_of::<libcec_configuration>(),
@@ -938,6 +933,12 @@ mod with_libcec {
             "libcec_configuration",
             "bAutoPowerOn",
             offset_of!(libcec_configuration, bAutoPowerOn),
+        ));
+        #[cfg(libcec_ge7)]
+        fields.push((
+            "ICECCallbacks",
+            "commandHandler",
+            offset_of!(ICECCallbacks, commandHandler),
         ));
         #[cfg(libcec_ge8)]
         fields.extend([

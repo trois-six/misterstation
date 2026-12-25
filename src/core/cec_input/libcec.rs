@@ -7,7 +7,7 @@
 //! `CECDestroy`, ...) and take the same structures.
 //!
 //! The structure layouts follow `cectypes.h` for the libCEC major version
-//! found by `build.rs` (`cfg(libcec_ge5)`, `cfg(libcec_ge8)`); the
+//! found by `build.rs` (`cfg(libcec_ge5)`, `libcec_ge7`, `libcec_ge8`); the
 //! `cec` feature's tests compile a C program against the installed header
 //! and compare every size and offset used here.
 
@@ -151,6 +151,7 @@ pub struct ICECCallbacks {
     pub alert: Option<unsafe extern "C" fn(*mut c_void, libcec_alert, libcec_parameter)>,
     pub menuStateChanged: Option<unsafe extern "C" fn(*mut c_void, cec_menu_state) -> c_int>,
     pub sourceActivated: Option<unsafe extern "C" fn(*mut c_void, cec_logical_address, u8)>,
+    #[cfg(libcec_ge7)]
     pub commandHandler: Option<unsafe extern "C" fn(*mut c_void, *const cec_command) -> c_int>,
 }
 
