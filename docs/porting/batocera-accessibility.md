@@ -213,7 +213,6 @@ languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 [^bato-msgbox]: Batocera GuiMsgBox.cpp
 [^bato-filedata]: Batocera FileData.cpp (setSelectedGame)
 [^bato-vc]: Batocera ViewController.cpp (F3, launch)
-[^bato-menu]: Batocera GuiMenu.cpp (SCREEN READER row)
 [^espeak-ng]: espeak-ng 1.52.0 command line program
 [^core-audio]: Audio porting notes
 [^locale]: Batocera UI translation, right-to-left layout and language switching

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Batocera theme format: what MiSTerStation accepts"
-description: "Reference of the Batocera theme format as MiSTerStation's parser accepts it: dialect detection, load order, variables, filters, expressions, subsets, includes, views, elements and their properties with types and defaults, metadata elements, bindings, storyboards, item templates, shaders, menu, screen and splash views, and what is accepted without effect or not supported."
+description: "Reference of the Batocera theme format as MiSTerStation accepts it: elements, properties, variables, expressions, bindings and storyboards, and what has no effect."
 tags: [batocera, theme, xml, reference, variables, expressions, bindings, storyboards]
 status: draft
 sources:

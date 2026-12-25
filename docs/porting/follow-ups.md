@@ -119,6 +119,12 @@ subject's own page, under "Deliberate differences". The plans are in the
   a DragonRise). `u-boot.txt` can force 1 ms; no menu does it.
 * Classic `/dev/input/js*` joysticks, Steam controllers and rumble are not
   supported by the native input ([backend notes](backend-native.md)).
+* Outside a Batocera installation, the second device of an OpenFIRE, Fusion
+  Piggie, Retro Shooter or X-Gunner light gun is still seen as a gamepad, a
+  Wiimote or a Steam Deck trackpad is not a light gun in the menus, and the
+  GunCon 3 and the Retro Shooter are not calibrated.
+* The buttons that a light gun other than the Sinden sends as keyboard keys
+  act as keys, not as its Start or Select.
 * The order of the guns in LIGHTGUNS does not reach the Sinden driver, whose
   settings for a second gun follow its own numbering.
 
@@ -173,6 +179,8 @@ subject's own page, under "Deliberate differences". The plans are in the
   their buttons are defined once in Main's menu. The `_m` maps and
   `controller_unique_mapping` of `MiSTer.ini` are not handled for guns.
 * A game in a 7z archive cannot be the game started at boot.
+* The on-screen keyboard's Japanese and Korean keys show empty boxes: their
+  font is not on MiSTer's Linux.
 * The first start of a video reduced by more than two shows black lines for
   a few frames.
 * The analog output for a CRT stays with the official menu core: no FPGA
@@ -188,6 +196,11 @@ subject's own page, under "Deliberate differences". The plans are in the
 * RomM's save sync does not cover the memory cards and save folders of the
   standalone emulators (PCSX2, Dolphin, PPSSPP, RPCS3...). The PlayStation 3
   packages and Switch updates of a RomM server are not installed.
+
+# Web API
+
+* On a computer with several users, any local user can drive the frontend
+  through the web API once it is on.
 
 # RetroAchievements
 

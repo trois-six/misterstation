@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "The MiSTer systems catalogue: slots, platforms and what is left out"
-description: "How the systems of resources/mister/es_systems.cfg are described, how the MGL slot of each file type is checked against the core's CONF_STR and Main_MiSTer's matching, the disk images whose drive is read from the file, the choices made for shared folders, core variants, platforms and scrapers, and the cores the catalogue leaves out and why."
+description: "How the systems of the shipped es_systems.cfg are described for a MiSTer: the slot of each file type, folders, core variants, platforms, and the cores left out and why."
 tags: [mister, catalogue, es_systems, mgl, cores, slots, scrapers, platforms]
 status: draft
 sources:

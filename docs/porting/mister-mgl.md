@@ -1,6 +1,6 @@
 ---
 type: Porting Notes
-title: "\"MiSTer cores, MGL files and Main's favorites\""
+title: "MiSTer cores, MGL files and Main's favorites"
 description: "How MiSTerStation shows what Main_MiSTer's Cores menu shows (installed cores, MGL files, ao486 collections), and shares its favorites with Main's."
 tags: [porting, mister, mgl, cores, favorites, ao486, es_systems, systemdata]
 status: draft
