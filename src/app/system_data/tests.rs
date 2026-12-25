@@ -2804,6 +2804,45 @@ fn end_game_drives() {
     crate::app::mister::game_drives::set_test_layout(None);
 }
 
+/// `<mister alias=...>`: the folder of that name beside `<path>` is listed
+/// too, without any merged drive, `<path>` existing or not.
+#[test]
+fn an_alias_folder_is_listed_on_the_card() {
+    let env = setup();
+    settings::set_string("CollectionSystemsAuto", "");
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    let (sd, _) = game_drives_mister(&env);
+    let games = sd.strip_suffix("/NES").unwrap();
+    let (own, alias) = (format!("{games}/Apple-Lisa"), format!("{games}/LISA"));
+    fs::write(
+        format!("{}/.emulationstation/es_systems.cfg", env.home),
+        format!(
+            "<systemList><system><name>lisa</name><fullname>Lisa</fullname><path>{own}</path>\
+             <extension>.dsk</extension><command>mister</command>\
+             <mister rbf=\"_Computer/Apple-Lisa\" folder=\"Apple-Lisa\" alias=\"LISA\" type=\"s\" index=\"1\"/>\
+             </system></systemList>"
+        ),
+    )
+    .unwrap();
+    write_all(&alias, &["b.dsk"]);
+    assert!(SystemData::load_config(false));
+    assert_eq!(
+        games_by_path(&find_system("lisa")),
+        [(format!("{alias}/b.dsk"), "b".to_owned())]
+    );
+    write_all(&own, &["a.dsk"]);
+    assert!(SystemData::load_config(false));
+    assert_eq!(
+        games_by_path(&find_system("lisa")),
+        [
+            (format!("{own}/a.dsk"), "a".to_owned()),
+            (format!("{alias}/b.dsk"), "b".to_owned())
+        ]
+    );
+    end_game_drives();
+}
+
 fn games_by_path(sys: &SystemDataRef) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = sys
         .get_root_folder()

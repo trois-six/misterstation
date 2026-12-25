@@ -692,6 +692,28 @@ impl Storages {
     }
 }
 
+/// The folders of a system ([`Storages::roots_for`]'s `roots`, empty for
+/// `start_path` alone) with the folders beside `start_path` that have one
+/// of the names `aliases` and exist (`<mister alias=...>`), last. One
+/// `stat` per alias.
+#[must_use]
+pub fn with_aliases(mut roots: Vec<String>, start_path: &str, aliases: &[String]) -> Vec<String> {
+    let Some((parent, own)) = start_path.trim_end_matches('/').rsplit_once('/') else {
+        return roots;
+    };
+    for alias in aliases.iter().filter(|a| !a.eq_ignore_ascii_case(own)) {
+        let folder = format!("{parent}/{alias}");
+        if roots.contains(&folder) || !Path::new(&folder).is_dir() {
+            continue;
+        }
+        if roots.is_empty() {
+            roots.push(start_path.to_owned());
+        }
+        roots.push(folder);
+    }
+    roots
+}
+
 fn path_text(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
@@ -714,6 +736,32 @@ pub fn is_within(path: &str, root: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aliases_are_listed_beside_the_path_when_they_exist() {
+        let t = tempfile::tempdir().unwrap();
+        let base = t.path().to_str().unwrap();
+        let start = format!("{base}/Apple-Lisa");
+        let lisa = format!("{base}/LISA");
+        let aliases = ["LISA".to_owned()];
+        assert!(with_aliases(Vec::new(), &start, &aliases).is_empty());
+        mkdir(Path::new(&lisa));
+        assert!(with_aliases(Vec::new(), &start, &[]).is_empty());
+        // (the path itself may not exist)
+        assert_eq!(
+            with_aliases(Vec::new(), &start, &aliases),
+            [start.clone(), lisa.clone()]
+        );
+        let usb = "/media/usb0/games/LISA".to_owned();
+        assert_eq!(
+            with_aliases(vec![usb.clone(), start.clone()], &start, &aliases),
+            [usb, start.clone(), lisa.clone()]
+        );
+        // its own name, or a folder already there
+        assert!(with_aliases(Vec::new(), &lisa, &["lisa".to_owned()]).is_empty());
+        let both = vec![start.clone(), lisa];
+        assert_eq!(with_aliases(both.clone(), &start, &aliases), both);
+    }
 
     fn mkdir(p: &Path) {
         fs::create_dir_all(p).unwrap();

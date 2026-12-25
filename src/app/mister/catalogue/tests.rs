@@ -110,7 +110,7 @@ fn the_shipped_catalogue_is_valid_with_its_header() {
         header.usable(crate::app::update_check::PROGRAM_VERSION),
         Ok(())
     );
-    assert_eq!(summary.names.len(), 194);
+    assert_eq!(summary.names.len(), 195);
     assert_eq!(summary.names[0], "nes");
 }
 

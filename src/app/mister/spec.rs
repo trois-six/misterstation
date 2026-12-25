@@ -128,6 +128,10 @@ pub struct MisterSpec {
     pub setname: Option<String>,
     pub same_dir: bool,
     pub folders: Vec<String>,
+    /// `alias`: other names of the system's `<path>` folder, listed beside
+    /// it when they exist, on the SD card too (`folder=` names the folders
+    /// of the merged storages only).
+    pub aliases: Vec<String>,
     /// `<slot>`s, in document order.
     pub slots: Vec<Slot>,
     /// Slot built from the attributes of `<mister>` itself.
@@ -194,15 +198,17 @@ impl MisterSpec {
         if mode == LaunchMode::Mgl && rbf.is_none() {
             return Err(err("rbf is required unless mode=\"direct\"".to_string()));
         }
-        let folders = attr(node, "folder")
-            .map(|f| {
-                f.split(',')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let names = |attribute: &str| -> Vec<String> {
+            attr(node, attribute)
+                .unwrap_or("")
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        };
+        let folders = names("folder");
+        let aliases = names("alias");
 
         let default_slot = if attr(node, "type").is_some() {
             Some(parse_slot(node, false).map_err(err)?)
@@ -248,6 +254,7 @@ impl MisterSpec {
             setname: non_empty(attr(node, "setname")),
             same_dir: attr(node, "same_dir") == Some("1"),
             folders,
+            aliases,
             slots,
             default_slot,
             options,
@@ -393,10 +400,15 @@ impl MisterSpec {
         let path = rom
             .to_str()
             .ok_or_else(|| MisterError::InvalidMgl(format!("non UTF-8 path {}", rom.display())))?;
+        // the drive the image is made for, where the extension is shared
+        let index = match slot.load_type {
+            LoadType::Mount => super::disk_layout::drive_for(&rbf, rom, slot.index),
+            LoadType::File => slot.index,
+        };
         let mut items = vec![Item::File(FileItem {
             delay: slot.delay,
             load_type: slot.load_type,
-            index: slot.index,
+            index,
             path: path.to_string(),
         })];
         if let Some(r) = slot.reset {
@@ -933,6 +945,65 @@ mod tests {
             })
             .count();
         assert_eq!(browsers, 4);
+    }
+
+    /// The slots added in catalogue revision 3, checked against each core's
+    /// `CONF_STR`; the N-Gage's writable firmware drives (`boot0.vhd`,
+    /// `boot1.vhd`, `c.vhd`, `pmm.vhd`) are no games.
+    #[test]
+    fn shipped_slots_of_revision_3() {
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        let system = |name: &str| {
+            let s = list
+                .children_named("system")
+                .find(|s| s.child("name").is_some_and(|n| n.text().get() == name))
+                .unwrap();
+            let ext = s.child("extension").unwrap().text().get().to_owned();
+            (MisterSpec::from_system_node(s).unwrap().unwrap(), ext)
+        };
+        // S0 floppy A; S2 the first hard disk, taken into account at a reset
+        let (pc, _) = system("pcat286");
+        let slot = |name: &str| pc.select_slot(Path::new(name)).unwrap();
+        assert_eq!(pc.rbf.as_deref(), Some("_Computer/PCAT-286"));
+        assert_eq!((slot("a.IMG").index, slot("a.IMG").reset), (0, None));
+        assert_eq!(slot("dos.vhd").index, 2);
+        assert_eq!(slot("dos.vhd").reset, Some(ResetItem { delay: 1, hold: 0 }));
+        let (ngage, ext) = system("ngage");
+        assert!(!ext.to_ascii_lowercase().contains(".vhd"));
+        assert_eq!(ngage.select_slot(Path::new("a.img")).unwrap().index, 4);
+        let (lisa, _) = system("lisa");
+        assert_eq!(lisa.folders, ["Apple-Lisa", "LISA"]);
+        assert_eq!(lisa.aliases, ["LISA"]);
+        assert_eq!(lisa.select_slot(Path::new("a.dc42")).unwrap().index, 1);
+        let (mac, _) = system("macppc");
+        assert_eq!(mac.rbf.as_deref(), Some("_Computer/MacPPC7300OC"));
+        assert_eq!(mac.cores[0].rbf, "_Computer/MacPPC7300");
+    }
+
+    /// A mounted image goes to the drive its content asks for.
+    #[test]
+    fn a_disk_image_is_mounted_in_the_drive_of_its_kind() {
+        let s = parse(
+            r#"<system><name>apple2gs</name><mister rbf="_Computer/Apple-IIgs">
+               <slot ext=".po" type="s" index="0" delay="1"/></mister></system>"#,
+        )
+        .unwrap()
+        .unwrap();
+        let t = tempfile::tempdir().unwrap();
+        let rom = t.path().join("System.po");
+        std::fs::write(&rom, vec![0u8; 819_200]).unwrap();
+        let index = |rom: &Path| match s.plan(rom, PathStyle::Absolute).unwrap() {
+            LaunchPlan::Mgl(m) => match &m.items[0] {
+                Item::File(f) => f.index,
+                Item::Reset(_) => unreachable!(),
+            },
+            LaunchPlan::Direct(_) => unreachable!(),
+        };
+        assert_eq!(index(&rom), 2);
+        assert_eq!(index(Path::new("/none/System.po")), 0);
     }
 
     /// Every system started through an MGL lists the MGL files of its

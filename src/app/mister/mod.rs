@@ -48,6 +48,7 @@ pub mod core_browser;
 pub mod core_variants;
 pub mod cores;
 pub mod crt;
+pub mod disk_layout;
 pub mod favorites;
 pub mod fb_pages;
 pub mod framebuffer;

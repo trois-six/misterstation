@@ -2835,12 +2835,17 @@ fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
                 .collect(),
         });
     }
-    if storages.is_empty() {
-        return;
-    }
     for system in systems.iter_mut().filter(|s| with_folders(s)) {
-        let folders = &system.mister.as_ref().expect("filtered").folders;
-        system.roots = storages.roots_for(&expand_start_path(&system.path), folders);
+        let mister = system.mister.as_ref().expect("filtered");
+        if storages.is_empty() && mister.aliases.is_empty() {
+            continue;
+        }
+        let start = expand_start_path(&system.path);
+        system.roots = game_drives::with_aliases(
+            storages.roots_for(&start, &mister.folders),
+            &start,
+            &mister.aliases,
+        );
         if !system.roots.is_empty() {
             log::info!(
                 "System \"{}\": games in {}",
