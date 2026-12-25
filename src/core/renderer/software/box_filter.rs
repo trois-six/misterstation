@@ -3,7 +3,7 @@
 //! in ES; one of the software renderer's span loops,
 //! [`super::rect_spans`]).
 //!
-//! A half-size motion frame (P1080-6, [`super::half`]) draws the 1080p
+//! A half-size motion frame ([`super::half`]) draws the 1080p
 //! list over a 960x540 buffer: an image drawn at its size on whole 1080p
 //! pixels is sampled at two texels per pixel, and `GL_LINEAR`'s sample
 //! point of each half-size pixel falls on the corner of four texels
@@ -23,15 +23,14 @@
 //! bit. Where a weight is within [`NEAR_HALF`] of it (the rounding of the
 //! texture coordinate), the exact box average instead of a weight one or
 //! two 256ths away from it: at most three steps per channel from the
-//! bilinear sample once tinted and blended, in motion frames only (the
-//! owner's decision P1080-6 accepts their pixels, not ES's). Columns
-//! whose weight is further from 128 (an image on a quarter pixel,
-//! scaled) leave the quad to the other loops; rows whose weight is take
-//! the exact interpolation between the two row averages (`lerp_texel`).
-//! Only half-size frames take this loop
+//! bilinear sample once tinted and blended, in motion frames only (their
+//! pixels are not ES's). Columns whose weight is further from 128 (an image
+//! on a quarter pixel, scaled) leave the quad to the other loops; rows
+//! whose weight is take the exact interpolation between the two row
+//! averages (`lerp_texel`). Only half-size frames take this loop
 //! ([`super::Target::built_mips`]): still frames draw what they drew.
 //!
-//! **The 2x1 form** (Q1 of the quality ladder, `ladder`). A frame halved
+//! **The 2x1 form** (`Axis` of the quality ladder, `ladder`). A frame halved
 //! along its columns only (960x1080) samples an image drawn at its size
 //! at two texels per pixel across and one down: [`candidate_columns`].
 //! The same loop draws it: each pixel row's sample falls on a texel row's

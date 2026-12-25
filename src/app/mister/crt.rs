@@ -1,7 +1,6 @@
 //! `mister::crt`: not an ES file (platform layer). MiSTerStation on an
-//! analog CRT through stock Main_MiSTer and the official menu core, phase
-//! 1 of `docs/research/mister-scripts-discs-crt.md` (see
-//! `docs/porting/mister-crt.md`).
+//! analog CRT through stock Main_MiSTer and the official menu core
+//! (see `docs/porting/mister-crt.md`).
 //!
 //! With `fb_terminal=2`, no `vga_scaler` and no direct video (Main's
 //! `con_crt`, written by SYSTEM SETTINGS > DISPLAY > CRT OUTPUT), Main
@@ -12,7 +11,7 @@
 //! acquisition) then:
 //!
 //! * does not load MiSTerStation's menu core (whose compositor has no
-//!   analog reader yet), and loads the official one when MiSTerStation's
+//!   analog reader), and loads the official one when MiSTerStation's
 //!   runs;
 //! * keeps Main's console size as the framebuffer's;
 //! * at 15 kHz, has the themes laid out at 640x480 (twice the rows) and the

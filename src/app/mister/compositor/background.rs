@@ -1,12 +1,11 @@
 //! The bottom image of a frame shown by the video layer of
-//! `mister::compositor` (prototype P of
-//! `docs/research/mister-fpga-background-layer.md`): while a theme's
-//! full-screen background moves (Hypermax-Plus-PixN's wallpaper), or lies
-//! still under the frames of a half-size motion (carbon-batocera's), the
-//! software renderer draws the frame without it, keeping each pixel's
-//! alpha (its `background` module), and the core composes the UI
-//! premultiplied over the picture, which its video layer scales
-//! (bilinear) and places from the table, and fades with its opacity.
+//! `mister::compositor`: while a theme's full-screen background moves
+//! (Hypermax-Plus-PixN's wallpaper), or lies still under the frames of a
+//! half-size motion (carbon-batocera's), the software renderer draws the
+//! frame without it, keeping each pixel's alpha (its `background` module),
+//! and the core composes the UI premultiplied over the picture, which its
+//! video layer scales (bilinear) and places from the table, and fades with
+//! its opacity.
 //!
 //! * **The picture**: the texture's texels, tinted by the quad's color
 //!   (`mul255` of each channel, as the renderer modulates a texel; a
@@ -24,17 +23,17 @@
 //!   pages (the menu core, the layouts they allow), no video playing (a
 //!   view with a video keeps its background in the frame), a framebuffer
 //!   that keeps the renderer's alpha, no rotation, no screen effect.
-//! * **Only pictures that stay**: the renderer asks for an upload only
-//!   once the same picture was the bottom image for several frames of a
-//!   motion (a held carousel's systems' pictures, a new one every step,
-//!   are never uploaded: the board's first run uploaded eight of them in
-//!   three seconds, for nothing); the upload thread runs at the lowest
-//!   priority, on the time the frames leave. A tiled picture is asked
-//!   for at once and made while the screen rests ([`prepare_background`]);
-//!   its rows are converted once per tile period, the others copied. A
-//!   bottom image of one color with color layers over it (knulli's) is
-//!   made from its numbers ([`ColorStack::row`]) by the upload thread: no
-//!   texels copied; made while the screen rests too.
+//! * **Only pictures that stay**: the renderer asks for an upload only once
+//!   the same picture was the bottom image for several frames of a motion
+//!   (a held carousel's systems' pictures, a new one every step, are never
+//!   uploaded: uploading each picture at once was tried on the DE10-Nano,
+//!   eight of them in three seconds, for nothing); the upload thread runs
+//!   at the lowest priority, on the time the frames leave. A tiled picture
+//!   is asked for at once and made while the screen rests
+//!   ([`prepare_background`]); its rows are converted once per tile period,
+//!   the others copied. A bottom image of one color with color layers over
+//!   it (knulli's) is made from its numbers ([`ColorStack::row`]) by the
+//!   upload thread: no texels copied; made while the screen rests too.
 //! * **Per frame**: the renderer gives the quad ([`show_background`]);
 //!   the table at the end of the frame shows it (the UI premultiplied),
 //!   in the same table as the frame's page, so both change on the same

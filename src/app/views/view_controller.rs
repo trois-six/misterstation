@@ -2137,13 +2137,13 @@ impl ViewController {
         self.render_overlays(parent_trans);
     }
 
-    /// MiSTer's menu core (not in ES; stage A of the FPGA layered
-    /// composition, see `renderer::pages`): while the `slide` transition
-    /// plays, the camera group of the views it moves between: a page of
-    /// the two screens, stacked (the system view and a game list, which
-    /// ES places below it) or side by side (two game lists), the screen
-    /// where the camera is. None for a move of more or less than a screen,
-    /// or one that is not straight (nothing else in ES).
+    /// MiSTer's menu core (not in ES; see `renderer::pages`): while the
+    /// `slide` transition plays, the camera group of the views it moves
+    /// between: a page of the two screens, stacked (the system view and a
+    /// game list, which ES places below it) or side by side (two game
+    /// lists), the screen where the camera is. None for a move of more or
+    /// less than a screen, or one that is not straight (nothing else in
+    /// ES).
     fn views_page(&self) -> Option<renderer::PageSpec> {
         let (from, to) = self.slide.get()?;
         if !renderer::pages_wanted() || !self.animations.is_playing(0) {

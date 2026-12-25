@@ -1,5 +1,5 @@
 //! The two-page mode against a fake driver parameter and a fake console:
-//! the board test's rules (2026-11-20), checked at every step the console
+//! the kernel's rules (see the module), checked at every step the console
 //! goes back to text.
 
 use super::*;
@@ -157,9 +157,8 @@ impl T {
     }
 }
 
-/// The owner's decision of 2026-11-21: the held VT's keyboard is muted
-/// for as long as the console is held, given back on every release path
-/// and around a command.
+/// The held VT's keyboard is muted for as long as the console is held,
+/// given back on every release path and around a command.
 #[test]
 fn the_console_s_keyboard_is_muted_while_held() {
     let t = T::new();

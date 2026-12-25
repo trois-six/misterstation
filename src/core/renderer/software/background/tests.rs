@@ -49,7 +49,7 @@ struct Shown {
     /// many were shown.
     half: Vec<u32>,
     halves: u32,
-    /// The pairs the two picture layers showed (ABI 1.7): each picture's
+    /// The pairs the two picture layers showed: each picture's
     /// texture, quad, clip and opacity, the lower first.
     pairs: Vec<[PairPart; 2]>,
     /// The bottom images of the frames at rest given to the surface.
@@ -92,7 +92,7 @@ struct Screen {
     /// A picture takes this many frames to upload, asked with `upload`
     /// (`None`: every picture is there).
     latency: Option<u32>,
-    /// It shows two pictures in two layers (ABI 1.7).
+    /// It shows two pictures in two layers.
     pairs: bool,
 }
 
@@ -120,7 +120,7 @@ impl Screen {
         }
     }
 
-    /// A surface that also shows two pictures in two layers (ABI 1.7).
+    /// A surface that also shows two pictures in two layers.
     fn with_pairs(mut self) -> Self {
         self.pairs = true;
         self
@@ -2328,10 +2328,10 @@ fn probe_a_real_themes_system_view() {
     drop(renderer::deinit());
 }
 
-/// A cross-fade of two systems' pictures at step `t` of 8 (ABI 1.7's
-/// case): the outgoing picture `a` fading out, the incoming one `b` over
-/// it fading in and sliding in from the right, then a translucent fade
-/// and logos that move.
+/// A cross-fade of two systems' pictures at step `t` of 8 (the core's two
+/// picture layers): the outgoing picture `a` fading out, the incoming one
+/// `b` over it fading in and sliding in from the right, then a translucent
+/// fade and logos that move.
 fn crossfade(
     outgoing: &TextureRef,
     incoming: &TextureRef,

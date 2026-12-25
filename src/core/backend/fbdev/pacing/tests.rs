@@ -2,7 +2,7 @@
 //! table written during frame `f` used from frame `f + 1`, the next frame's
 //! copy waiting until the previous table is used (the page flip).
 //!
-//! The traces of the board measurements (2026-11-21) are replayed against
+//! The traces of the board measurements are replayed against
 //! the pacer and against the rule it replaced ([`Legacy`]: up as soon as
 //! two of the last eight frames need more, down after eight frames in a
 //! row fit in one refresh less with a 10 % margin), and their frame rates
@@ -27,8 +27,8 @@ impl Pace for Pacer {
     }
 }
 
-/// The previous rule (P1080-5 as first measured on the board), the
-/// reference the new one is compared with.
+/// The previous rule (tried on the board), the reference the new one is
+/// compared with.
 struct Legacy {
     n: u32,
     needs: [u32; 8],

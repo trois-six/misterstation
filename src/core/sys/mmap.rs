@@ -448,9 +448,8 @@ mod tests {
     /// [`DeviceMap::copy_from`] per plane, the strides matching), its
     /// source `BENCH_SRC_OFF` bytes (8 by default) past a 16-byte boundary.
     /// `BENCH_N` pictures (10 by default): under qemu-arm with `BENCH_N=0`
-    /// and `BENCH_N=1` for the ARM instructions of one picture
-    /// (`docs/research/performance-baseline.md`). The board's bus cost of
-    /// the stores (uncached `/dev/mem`) is not seen here.
+    /// and `BENCH_N=1` for the ARM instructions of one picture. The board's
+    /// bus cost of the stores (uncached `/dev/mem`) is not seen here.
     #[test]
     #[ignore]
     fn bench_copy_from() {

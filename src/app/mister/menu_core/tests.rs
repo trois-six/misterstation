@@ -382,7 +382,7 @@ fn another_core_in_the_file_gives_the_official_menu_back() {
     assert!(s.nothing_sent());
 }
 
-/// CRT OUTPUT (phase 1): only the official menu shows the console on the
+/// CRT OUTPUT: only the official menu shows the console on the
 /// analog output.
 #[test]
 fn with_the_crt_output_the_official_menu_stays() {

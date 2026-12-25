@@ -1,7 +1,6 @@
 //! Per-frame performance counters for the measurement harness
-//! (`scripts/profile-screens.sh`, `docs/research/performance-baseline.md`).
-//! Not part of ES; compiled only with the `perf-stats` feature, so normal
-//! builds carry none of it.
+//! (`scripts/profile-screens.sh`). Not part of ES; compiled only with the
+//! `perf-stats` feature, so normal builds carry none of it.
 //!
 //! * A counting global allocator ([`CountingAlloc`]) wraps the system
 //!   allocator: allocations, bytes, frees, live and peak heap, and each
@@ -132,8 +131,7 @@ unsafe impl GlobalAlloc for CountingAlloc {
 /// `MISTERSTATION_PERF_OFF=a,b`: the named optimizations left off, for
 /// the board's measurements of each one against the others (`refresh`:
 /// the main loop's frames that change nothing end on a refresh, whose
-/// bound is still to be measured on the board; see
-/// `docs/research/main-thread-motion-frame.md`, "Left").
+/// bound is still to be measured on the board).
 pub fn off(name: &str) -> bool {
     static OFF: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     OFF.get_or_init(|| std::env::var("MISTERSTATION_PERF_OFF").unwrap_or_default())
@@ -960,8 +958,7 @@ fn census_cmd(
 
 /// `MISTERSTATION_PERF_CENSUS=path`: the whole display list of every
 /// presented frame (`presented`), one line per command, for the layered
-/// composition census (`tools/layer-census`, see
-/// `docs/research/mister-fpga-layered-composition.md`). Per command, what
+/// composition census (`tools/layer-census`). Per command, what
 /// tells its change from a frame to the next: the texture object and
 /// version, the bounds of its vertices and texture coordinates, hashes of
 /// the vertex positions relative to those bounds (a translation keeps

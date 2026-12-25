@@ -87,7 +87,7 @@ fn the_page_shown_holds_the_last_frame_at_its_size() {
     let mut pages = vec![0u8; 2 * size];
     full.clear(&mut pages[..size]);
     full.clear(&mut pages[size..]);
-    // the half-size frames, and those halved along one axis (Q1)
+    // the half-size frames, and those halved along one axis
     let shapes = [(W / 2, H / 2), (W / 2, H), (W, H / 2)];
     let (mut hw, mut hh) = shapes[0];
     let mut frame = vec![0xFF00_0000u32; (W * H) as usize];

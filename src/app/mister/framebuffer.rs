@@ -127,8 +127,7 @@ impl FbMode {
         fs::write(path, self.line())
     }
 
-    /// The same mode with twice the rows: two pages one after the other
-    /// (P1080-1).
+    /// The same mode with twice the rows: two pages one after the other.
     pub fn doubled(&self) -> Self {
         Self {
             height: self.height * 2,
@@ -225,8 +224,7 @@ pub enum Resolution {
     /// The default: `Auto` within 1920x1080 with MiSTerStation's menu
     /// core, whose FPGA layers make that size smooth on the DE10-Nano,
     /// and within 960x540 on the official menu core, where the CPU draws
-    /// every pixel (the owner's decision of 2026-11-15,
-    /// docs/research/mister-fpga-acceleration.md §3.1).
+    /// every pixel.
     #[default]
     ByCore,
 }
@@ -945,7 +943,7 @@ pub struct FbConfig {
     /// MiSTerStation's menu core, loaded when the official menu runs
     /// ([`super::menu_core`]); `None`: never loaded.
     pub menu_core: Option<PathBuf>,
-    /// With the menu core, two UI pages flipped by the core (P1080-1)
+    /// With the menu core, two UI pages flipped by the core
     /// instead of drawing into the page on screen: the display's `VSync`
     /// (the flips are vertical-blank synced).
     pub two_pages: bool,
@@ -1020,7 +1018,7 @@ impl FbOwner {
         let core_name = CoreName::new(cfg.corename.clone());
         let menu_core =
             super::menu_core::MenuCore::new(cfg.menu_core.clone(), cfg.corename.clone());
-        // P1080-1: what a killed run left, and the crash path of this one
+        // what a killed run left, and the crash path of this one
         fb_pages::recover_pages(&cfg.fb_mode, &cfg.pages_marker);
         console_kbd::recover(&cfg.kbd_marker);
         fb_pages::install_crash_cleanup();
@@ -1135,7 +1133,7 @@ impl FbOwner {
         let mut crt;
         let core = loop {
             write_landed = self.show()?;
-            // Main's console on the analog output (CRT OUTPUT, phase 1):
+            // Main's console on the analog output (CRT OUTPUT):
             // its console size, and the INI when that size is a CRT one
             crt = FbMode::read(&self.cfg.fb_mode)
                 .and_then(|m| super::crt::detect(m.width, m.height, &mut ini));
@@ -1164,7 +1162,7 @@ impl FbOwner {
                 Err(e) => log::warn!("cannot hide the console: {e}"),
             }
         }
-        // P1080-1: two UI pages flipped by the core, only where the display
+        // two UI pages flipped by the core, only where the display
         // will use them: VSync on, an output the core measured (Main's
         // window), Main's `8888 1` layout (the explicit UI layer's), not
         // direct video (whose window Main offsets)

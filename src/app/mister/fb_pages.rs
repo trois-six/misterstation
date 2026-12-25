@@ -1,16 +1,15 @@
 //! `mister::fb_pages`: not an ES file. The two-page mode of `MiSTer_fb`
-//! (P1080-1) and the console it depends on: what the framebuffer owner
+//! and the console it depends on: what the framebuffer owner
 //! ([`super::framebuffer::FbOwner`]) holds while it draws, given back in
 //! the only order the kernel survives. See `docs/porting/mister-fpga.md`,
 //! "Two UI pages".
 //!
-//! The driver lets its `mode` parameter describe more memory than the
-//! 8 MiB it maps for the console ([`CONSOLE_BYTES`]), and fbcon redraws a
-//! VT in `KD_TEXT` at the mode's size through that mapping: writing the
-//! doubled mode in `KD_TEXT`, or a switch to `KD_TEXT` while it is on,
-//! makes fbcon draw past the mapping (a kernel oops that leaves the
-//! driver's parameters locked until a reboot, board test of 2026-11-20).
-//! So:
+//! The driver lets its `mode` parameter describe more memory than the 8 MiB
+//! it maps for the console ([`CONSOLE_BYTES`]), and fbcon redraws a VT in
+//! `KD_TEXT` at the mode's size through that mapping: writing the doubled
+//! mode in `KD_TEXT`, or a switch to `KD_TEXT` while it is on, makes fbcon
+//! draw past the mapping (a kernel oops that leaves the driver's parameters
+//! locked until a reboot). So:
 //!
 //! * the doubled mode is written only while the console is held in
 //!   `KD_GRAPHICS` ([`Hold::enter_pages`], which checks the VT's mode
@@ -25,9 +24,8 @@
 //!   the panic hook ([`install_crash_cleanup`]); a marker file in `/tmp`
 //!   serves the next start after a kill ([`recover_pages`]);
 //! * the held VT's keyboard is muted for as long as the console is held
-//!   ([`Console::keyboard`], `core::backend::console_kbd`: SDL's mute,
-//!   the owner's decision of 2026-11-21), the previous console's given
-//!   back before the next one is muted;
+//!   ([`Console::keyboard`], `core::backend::console_kbd`: SDL's mute), the
+//!   previous console's given back before the next one is muted;
 //! * when a screen owner manages the console, the display backend keeps
 //!   its hands off it ([`console_managed`]): a second `KDSETMODE` writer
 //!   restoring the mode it saw when the display opened could set

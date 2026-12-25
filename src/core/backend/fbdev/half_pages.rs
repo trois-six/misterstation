@@ -1,4 +1,4 @@
-//! Half-size frames on the two UI pages (MiSTer's menu core, P1080-6).
+//! Half-size frames on the two UI pages (MiSTer's menu core).
 //!
 //! While a full-screen animation runs, the software renderer draws a frame
 //! of half the screen's size (`renderer::software::half`). It goes into
@@ -8,7 +8,7 @@
 //! framebuffer of half the size in the same window (the core's nearest
 //! 2x: `compositor::show_half_page`). No third page, no memory. The same
 //! goes for the frames halved along one axis only (960x1080 or 1920x540,
-//! Q1 of the software renderer's `ladder`): any frame up to the
+//! the `Axis` rung of the software renderer's `ladder`): any frame up to the
 //! framebuffer's size goes into the page's corner.
 //!
 //! What each page holds is tracked apart for the two sizes: the
@@ -115,7 +115,7 @@ impl HalfPages {
     /// 2x at the end of the frame). False, nothing written, when frames go
     /// to page 0 (the core stalled, Main hides the framebuffer). `wait`:
     /// the time spent waiting for the core to leave the page (the frame
-    /// pacing's, P1080-5).
+    /// pacing's).
     pub(crate) fn present(
         &mut self,
         flip: &mut PageFlip,

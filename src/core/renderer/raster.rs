@@ -1,15 +1,14 @@
 //! A frame drawn by a rasterizer outside the CPU (MiSTerStation, not in
 //! ES): MiSTer's menu core draws a half-size motion frame from a list of
-//! axis-aligned quads (the rasterizer's phase P1, see
-//! `docs/research/mister-fpga-rasterizer.md`). The software renderer
-//! translates the frame's display list into these quads
-//! (`software::raster`); the surface hands them to the core.
+//! axis-aligned quads and turned triangles (`docs/porting/mister-fpga.md`).
+//! The software renderer translates the frame's display list into these
+//! quads (`software::raster`); the surface hands them to the core.
 //!
-//! The quads are the core's command descriptors (its ABI 1.8-draft,
+//! The quads are the core's command descriptors (
 //! `src/app/mister/compositor/raster.rs`) before packing: the pixels each
 //! covers, its texture (resident in the core's memory), its 16.16 texel
-//! steppers, its tint and its blend; from the core's phase P3, turned
-//! textured triangles too ([`RasterAffine`]): the rows the software's affine
+//! steppers, its tint and its blend; for a turned textured
+//! triangle ([`RasterAffine`]), the rows the software's affine
 //! stepping draws, with their 32.32 starts.
 
 /// What the core blends a quad with.
@@ -55,12 +54,12 @@ pub struct RasterQuad {
     /// Source-over keeps the alpha byte (a frame drawn over the FPGA's
     /// background layer).
     pub keep: bool,
-    /// A turned textured triangle (P3): `[px0, px1) x [py0, py1)` is its
+    /// A turned textured triangle: `[px0, px1) x [py0, py1)` is its
     /// box, its pixels those of its rows; the steppers above unused.
     pub affine: Option<RasterAffine>,
 }
 
-/// A turned textured triangle (the core's AFFINE op, phase P3): its rows
+/// A turned textured triangle (the core's AFFINE op): its rows
 /// `rows` of the frame's ([`RasterFrame::rows`], one per pixel row of the
 /// quad's box from `py0`), and the signed 32.32 texel steps per pixel along
 /// a row.

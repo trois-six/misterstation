@@ -1,5 +1,5 @@
 //! The kept 2x2 box averages of a half-size frame's still images
-//! (MiSTerStation, not in ES; the half-size motion frames of P1080-6, see
+//! (MiSTerStation, not in ES; the half-size motion frames, see
 //! [`super::half`]).
 //!
 //! A half-size frame draws an image shown at its 1080p size on whole

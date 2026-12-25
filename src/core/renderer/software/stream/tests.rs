@@ -352,12 +352,11 @@ fn bands_copied_as_drawn_give_the_frame() {
     assert!(c.from_cache > 20, "{c:?}");
 }
 
-/// M9 of the performance study: under ES's view fade (a still view, a
-/// black rectangle over the screen whose alpha changes every frame), the
-/// layer cache holds the view, by its own rules, from the fade's second
-/// frame: carbon's system view at 1280x720 (the benchmark scene). Its
-/// streamed bands then go from the cache through the fade to the page,
-/// and the page holds the frame.
+/// Under ES's view fade (a still view, a black rectangle over the screen
+/// whose alpha changes every frame), the layer cache holds the view, by its
+/// own rules, from the fade's second frame: carbon's system view at
+/// 1280x720 (the benchmark scene). Its streamed bands then go from the
+/// cache through the fade to the page, and the page holds the frame.
 #[test]
 fn the_layer_cache_holds_the_view_under_a_fade() {
     let _lock = crate::core::test_lock::lock();

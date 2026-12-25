@@ -1,7 +1,5 @@
 //! The bottom image of a frame shown by the FPGA under the frame
-//! (MiSTerStation, not in ES; prototype P of
-//! `docs/research/mister-fpga-background-layer.md`, the owner's decisions
-//! of 2026-11-27).
+//! (MiSTerStation, not in ES; `docs/porting/mister-fpga.md`).
 //!
 //! A theme whose full-screen background moves (Hypermax-Plus-PixN's
 //! wallpaper scales 1.0 to 1.2 and back forever) makes every frame repaint
@@ -27,29 +25,27 @@
 //!   `Target::keep`: the other frames run the code they always ran. One
 //!   pass, no second rasterization.
 //! * **Which image** ([`choose`]), frame by frame from the display list:
-//!   its bottom images (the first command after the commands an opaque
-//!   one hides, and later ones whose pixels no earlier command drew,
+//!   its bottom images (the first command after the commands an opaque one
+//!   hides, and later ones whose pixels no earlier command drew,
 //!   [`cover`]), each a single axis-aligned quad, not mirrored, of an
 //!   opaque RGBA texture, of one color (its tint, `GL_MODULATE`, is baked
 //!   into the layer's picture; its alpha becomes the layer's opacity),
 //!   blended source-over, not tiled or tiled one texel per pixel (the
 //!   picture is then the tile repeated, [`crate::core::renderer::Tile`]);
 //!   copies of the same pixels beside each other form one group (each
-//!   system's copy of a `static` extra or of a tiled background); a
-//!   bottom image of one color (an opaque texture of one texel value)
-//!   takes the color layers drawn right over it with it ([`color_stack`]:
-//!   knulli's `hide`, `colorTop`, `colorBottom` and `colorMask`, the
-//!   picture what the frame draws there, [`ColorStack::row`]); the
-//!   group covering the most of the screen, at least half of it, is
-//!   shown (its picture uploaded only once it stayed [`STAY`] frames:
-//!   not a held carousel's systems' pictures, a new one every step;
-//!   a tiled picture, one for every system, at once, and made while the
-//!   screen rests).
-//!   Every command of
-//!   the frame blended source-over (a blend reading the destination, ES's
-//!   menu selector, would read a partial sum), no video key (the video
-//!   layer is the prototype's), no screen effect. The group's first
-//!   command of the frame is dropped, the others blanked in place
+//!   system's copy of a `static` extra or of a tiled background); a bottom
+//!   image of one color (an opaque texture of one texel value) takes the
+//!   color layers drawn right over it with it ([`color_stack`]: knulli's
+//!   `hide`, `colorTop`, `colorBottom` and `colorMask`, the picture what
+//!   the frame draws there, [`ColorStack::row`]); the group covering the
+//!   most of the screen, at least half of it, is shown (its picture
+//!   uploaded only once it stayed [`STAY`] frames: not a held carousel's
+//!   systems' pictures, a new one every step; a tiled picture, one for
+//!   every system, at once, and made while the screen rests). Every command
+//!   of the frame blended source-over (a blend reading the destination,
+//!   ES's menu selector, would read a partial sum), no video key (the
+//!   bottom image takes the video layer), no screen effect. The group's
+//!   first command of the frame is dropped, the others blanked in place
 //!   ([`DisplayList::blank`]).
 //! * **While it moves.** From its second frame in a row moving (scale,
 //!   position, opacity) on the same picture, until [`CALM`] frames in a
@@ -67,7 +63,7 @@
 //! * The surface says whether it can show it ([`Surface::show_background`]:
 //!   the menu core with two UI pages, no video, its picture uploaded);
 //!   the first frames draw it as before while the picture is prepared.
-//! * **Two pictures** (ABI 1.7, [`upper_of`]): the picture drawn right
+//! * **Two pictures** ([`upper_of`]): the picture drawn right
 //!   over the bottom image (a cross-fade's incoming picture, fading or
 //!   sliding in over the outgoing one), a single axis-aligned opaque quad
 //!   of one color over half the screen or more, where nothing but the
@@ -233,7 +229,7 @@ pub(super) struct Background {
     bottom: Option<Bottom>,
     /// A capture draws the frame with its bottom image.
     capturing: bool,
-    /// The layers show two pictures this frame (ABI 1.7), and the frame
+    /// The layers show two pictures this frame, and the frame
     /// buffers hold a frame drawn without both.
     pair: bool,
     pair_drawn: bool,
@@ -864,7 +860,7 @@ fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_
 
 /// The picture drawn right over the bottom image `c` of `list` (on a
 /// `width` x `height` screen), which the core's second picture layer shows
-/// over the first (ABI 1.7): a cross-fade's incoming picture. `c` is one
+/// over the first: a cross-fade's incoming picture. `c` is one
 /// picture (one part, not tiled, no color layers); the command right
 /// after it is a quad the layer could show ([`shape`]), not tiled, over
 /// half the screen or more, where no command before `c` drew: the two
@@ -909,7 +905,7 @@ fn upper_of<'a>(
 
 /// Another bottom image of `list` beside the bottom image `c` (on a
 /// `width` x `height` screen), which the core's second picture layer
-/// shows with the first (ABI 1.7): a slide's other picture. `c` is one
+/// shows with the first: a slide's other picture. `c` is one
 /// picture; the other is a quad the layer could show ([`shape`]) of
 /// another texture, not tiled, where no command before it drew (in one
 /// box, as [`choose`] looks), clear of `c`'s pixels; both together cover
@@ -1310,7 +1306,7 @@ impl SoftwareBackend {
             self.surface.picture_at_rest(Some(&c.quad));
         }
         let t = self.bg.track(c.pose, motion, steady);
-        // two pictures in the core's two picture layers (ABI 1.7): the
+        // two pictures in the core's two picture layers: the
         // bottom image and the one right over it
         if let Some(u) = upper {
             if let Some((i, j)) = self.pair(list, &c, u) {
@@ -1383,10 +1379,10 @@ impl SoftwareBackend {
     }
 
     /// The bottom image of `list` the layer can show when it is `capable`
-    /// ([`choose`], inside a
-    /// screen margin from the frame's layout), and with `halves` (under a
-    /// half-size motion, ABI 1.7) the picture over or beside it that the
-    /// second picture layer can show ([`upper_of`], [`beside_of`]).
+    /// ([`choose`], inside a screen margin from the frame's layout), and
+    /// with `halves` (under a half-size motion) the picture over or beside
+    /// it that the second picture layer can show ([`upper_of`],
+    /// [`beside_of`]).
     fn candidates<'a>(
         &self,
         list: &'a DisplayList,
@@ -1424,7 +1420,7 @@ impl SoftwareBackend {
     }
 
     /// The bottom image `c` of `list` and the picture `u` over or beside it
-    /// shown by the surface's two picture layers (ABI 1.7, see the module
+    /// shown by the surface's two picture layers (see the module
     /// documentation): the commands of both (to leave the frame), or none
     /// when the surface cannot show them.
     fn pair(

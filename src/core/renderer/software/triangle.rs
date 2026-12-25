@@ -496,7 +496,7 @@ pub(super) enum RasterTriangle {
     },
 }
 
-/// MiSTer's rasterizer (its AFFINE op, phase P3; MiSTerStation, not in
+/// MiSTer's rasterizer (its AFFINE op; MiSTerStation, not in
 /// ES): the rows [`draw`] draws of the triangle `t` with the affine
 /// stepping, appended to `rows`, one per row of its box: the pixels its
 /// inside tests take (`[x0, x1)`, the row's `RowBounds` span and the

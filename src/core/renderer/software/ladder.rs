@@ -1,34 +1,33 @@
 //! The quality of the frames drawn while the screen moves (MiSTerStation,
-//! not in ES; the owner's decision "Quality while the screen moves" of
-//! 2026-11-29, Q1 and Q2 of a performance study, not published).
+//! not in ES).
 //!
 //! A full-screen motion that the FPGA's pages do not take (see `page`) is
 //! drawn by the software renderer, at 1080p on the DE10-Nano: 4 to 10
-//! million pixel-layers a frame. Until this module the motion rule
-//! (`half`) drew all of it at 960x540 (P1080-6). The renderer now steps
-//! down only as far as the frames need to fit two refreshes (30 frames a
-//! second at 60 Hz), one rung of this ladder at a time:
+//! million pixel-layers a frame. The motion rule (`half`) could draw all of
+//! it at 960x540; the renderer steps down only as far as the frames need to
+//! fit two refreshes (30 frames a second at 60 Hz), one rung of this ladder
+//! at a time:
 //!
 //! 1. [`Rung::Native`]: the frame as a still screen draws it (ES's
 //!    pixels).
-//! 2. [`Rung::Nearest`] (Q2): the quads that move (a command at the same
+//! 2. [`Rung::Nearest`]: the quads that move (a command at the same
 //!    place of the list as in the frame before, with the same texture, at
 //!    another position) take the nearest texel instead of `GL_LINEAR`; the
 //!    others keep their filter. `GL_LINEAR` costs 16 to 40 ns a pixel on
 //!    the DE10-Nano, the nearest loops 10 to 14 (measured).
-//! 3. [`Rung::Axis`] (Q1): the above at half the resolution along the
+//! 3. [`Rung::Axis`]: the above at half the resolution along the
 //!    motion's axis only (960x1080 for a horizontal motion, 1920x540 for a
 //!    vertical one), which the menu core scales 2x along that axis.
-//! 4. [`Rung::Half`]: the 960x540 frames of P1080-6, as before.
-//! 5. [`Rung::HalfNearest`]: the same with the moving quads on the
-//!    nearest texel, as Q1 and Q2 do, for the frames the 960x540 ones do
+//! 4. [`Rung::Half`]: the frames at 960x540.
+//! 5. [`Rung::HalfNearest`]: the same with the moving quads on the nearest
+//!    texel, as `Axis` and `Nearest` do, for the frames the 960x540 ones do
 //!    not fit either (carbon's carousel inside the Sinden border on the
-//!    DE10-Nano, 2026-12-05: 26.5 ms of work at 960x540, 21 ms with the
-//!    nearest texel, 20 to 30 frames a second).
+//!    DE10-Nano: 26.5 ms of work at 960x540, 21 ms with the nearest texel,
+//!    20 to 30 frames a second).
 //!
 //! **Which rung.** From the frame times the pacing measures (the
 //! surface's [`Surface::frame_time`](super::Surface::frame_time): each
-//! frame's own time and the refresh period, P1080-5). The budget is two
+//! frame's own time and the refresh period). The budget is two
 //! refreshes with the pacing's 10 % margin. A frame's time at one rung
 //! gives an estimate of the others: a fixed part ([`FIXED`], the work
 //! of a frame that does not scale with its pixels) and the rest scaled by
@@ -60,11 +59,11 @@ use std::time::Duration;
 pub(super) enum Rung {
     /// As a still frame (ES's pixels).
     Native,
-    /// The moving quads with the nearest texel (Q2).
+    /// The moving quads with the nearest texel.
     Nearest,
-    /// Q2 at half the resolution along the motion's axis (Q1).
+    /// `Nearest` at half the resolution along the motion's axis.
     Axis,
-    /// At half the size both ways (P1080-6).
+    /// At half the size both ways.
     #[default]
     Half,
     /// [`Rung::Half`] with the moving quads on the nearest texel.
@@ -81,12 +80,12 @@ impl Rung {
     ];
 
     /// The rung's share of a native frame's pixel work, in percent
-    /// (estimated): Q2 is the study's 62 to 75 % of the themes it measured
+    /// (estimated): `Nearest` is the 62 to 75 % measured on three themes
     /// (carbon-batocera 45 to 28 ms, Alekfull-ARTFLIX 62 to 42,
-    /// art-book-next 80 to 60), Q1 half of Q2's pixels and copy plus the
-    /// box filter's columns, the 960x540 frames a quarter of the pixels
-    /// with the 2x2 box filter, and a fifth less with the nearest texel
-    /// (measured on the DE10-Nano: carbon's carousel 26.5 to 21 ms).
+    /// art-book-next 80 to 60), `Axis` half of `Nearest`'s pixels and copy
+    /// plus the box filter's columns, the 960x540 frames a quarter of the
+    /// pixels with the 2x2 box filter, and a fifth less with the nearest
+    /// texel (measured on the DE10-Nano: carbon's carousel 26.5 to 21 ms).
     fn cost(self) -> u32 {
         COST[self as usize]
     }
@@ -305,8 +304,8 @@ mod tests {
 
     #[test]
     fn estimates_scale_what_is_not_fixed() {
-        // 3.5 ms fixed, 40 ms of pixels at native: 28 at Q2, 16 at Q1,
-        // 10 at 960x540
+        // 3.5 ms fixed, 40 ms of pixels at native: 28 at `Nearest`, 16 at
+        // `Axis`, 10 at 960x540
         let native = ms(43) + Duration::from_micros(500);
         assert_eq!(
             estimate(native, Rung::Native, Rung::Nearest),
@@ -333,7 +332,7 @@ mod tests {
         l.frame(Rung::Native, ms(20), PERIOD);
         l.frame(Rung::Native, ms(45), PERIOD);
         assert_eq!(l.rung(), Rung::Native);
-        // 45 ms native: Q2's estimate 32.5 misses 30, Q1's 20.1 fits
+        // 45 ms native: `Nearest`'s estimate 32.5 misses 30, `Axis`'s 20.1 fits
         l.frame(Rung::Native, ms(45), PERIOD);
         assert_eq!(l.rung(), Rung::Axis);
         // a frame of the old rung (drawn before the switch) is not judged
@@ -373,19 +372,19 @@ mod tests {
     #[test]
     fn frames_with_room_step_up_one_rung_after_a_wait() {
         let mut l = at(Rung::Half);
-        // 12 ms at 960x540: 17.3 at Q1, fits
+        // 12 ms at 960x540: 17.3 at `Axis`, fits
         for _ in 0..UP_FRAMES - 1 {
             l.frame(Rung::Half, ms(12), PERIOD);
         }
         assert_eq!(l.rung(), Rung::Half);
         l.frame(Rung::Half, ms(12), PERIOD);
         assert_eq!(l.rung(), Rung::Axis);
-        // 17 ms at Q1: 26.9 at Q2, fits
+        // 17 ms at `Axis`: 26.9 at `Nearest`, fits
         for _ in 0..UP_FRAMES {
             l.frame(Rung::Axis, ms(17), PERIOD);
         }
         assert_eq!(l.rung(), Rung::Nearest);
-        // 27 ms at Q2: 37.1 native, does not
+        // 27 ms at `Nearest`: 37.1 native, does not
         for _ in 0..3 * UP_FRAMES {
             l.frame(Rung::Nearest, ms(27), PERIOD);
         }
@@ -406,7 +405,7 @@ mod tests {
             l.frame(Rung::Half, ms(12), PERIOD);
         }
         assert_eq!(l.rung(), Rung::Axis);
-        // Q1 is slower than estimated: back down
+        // `Axis` is slower than estimated: back down
         l.frame(Rung::Axis, ms(40), PERIOD);
         l.frame(Rung::Axis, ms(40), PERIOD);
         assert_eq!(l.rung(), Rung::Half);

@@ -933,7 +933,7 @@ impl PlatformState {
     ) -> Self {
         if screen.is_some() {
             // the screen owner holds the console; the display backend
-            // leaves it to it (MiSTer's two pages, P1080-1)
+            // leaves it to it (MiSTer's two pages)
             mister::fb_pages::set_console_managed();
         }
         Self {
@@ -1346,7 +1346,7 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
             resolution: mister_resolution(&config),
             device: config.fb_device.clone().into(),
             menu_core: Some(mister::menu_core::install_path()),
-            // P1080-1's flips are vertical-blank synced
+            // the page flips are vertical-blank synced
             two_pages: config.vsync,
             ..Default::default()
         };

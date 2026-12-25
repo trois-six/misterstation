@@ -1,13 +1,11 @@
-//! Camera pages (MiSTerStation, not in ES): stage A of the FPGA layered
-//! composition (`docs/research/mister-fpga-layered-composition.md`, the
-//! owner's decisions "FPGA layered composition" of 2026-11-28).
+//! Camera pages (MiSTerStation, not in ES; `docs/porting/mister-fpga.md`).
 //!
 //! Most full-screen motion in ES is a **camera** moving over content that
 //! does not change: the carousel's extras slide by `(i - camOffset) *
 //! screen width`, the view transitions slide the system view and a game
 //! list by `MoveCameraAnimation`'s translation. While the camera moves,
 //! MiSTerStation's menu core can show that content as a **page** in its
-//! background layer, moved by whole pixels at scanout, and the software
+//! background layer, moved at scanout, and the software
 //! renderer draws only what lies above it.
 //!
 //! The views say where their camera is ([`super::begin_page_group`]):
@@ -66,8 +64,7 @@ impl PageLayout {
     }
 
     /// The camera's position in a page of a `w` x `h` screen, in whole
-    /// pixels (nearest, the layer moves by whole pixels: the owner's
-    /// decision), within the page.
+    /// pixels (nearest: a layer that moves by whole pixels), within the page.
     #[must_use]
     pub fn offset(self, camera: Vec2, w: i32, h: i32) -> (i32, i32) {
         #[allow(clippy::cast_possible_truncation)] // (clamped to the screen)
@@ -80,7 +77,7 @@ impl PageLayout {
 
     /// The camera's position in a page of a `w` x `h` screen in 16.16
     /// fixed point, within the page: for a layer sampled bilinearly (the
-    /// menu core's ABI 1.5), which moves by fractions of a pixel. The
+    /// menu core's), which moves by fractions of a pixel. The
     /// fraction lies along the camera's axis only, and is 0 at the page's
     /// far end: a window one pixel wider (or taller) than the screen
     /// stays inside the page whenever its last column (row) is weighed.

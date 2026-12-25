@@ -1,4 +1,4 @@
-//! MiSTerStation on a CRT through Main_MiSTer's analog output, phase 1
+//! MiSTerStation on a CRT through Main_MiSTer's analog output
 //! (SYSTEM SETTINGS > DISPLAY > CRT OUTPUT, `docs/porting/mister-crt.md`):
 //! the `[Menu]` options of `MiSTer.ini` that make stock Main show the
 //! Linux framebuffer on the analog output at the menu's native timing

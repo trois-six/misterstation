@@ -1,6 +1,5 @@
 //! The software renderer's large buffers taken from the kernel, populated
-//! ahead and kept in a small pool (MiSTerStation, not in ES; S4 of the
-//! performance study of 2026-11-29).
+//! ahead and kept in a small pool (MiSTerStation, not in ES).
 //!
 //! The layer cache's 8.3 MB at 1920x1080 (the half-size frame's 2 MB, the
 //! streamed frames' band buffers) were `Vec`s: the frame that made one

@@ -1,5 +1,5 @@
 //! Bands copied to the display's page as they are drawn (MiSTerStation,
-//! not in ES; S1 of the performance study of 2026-11-29).
+//! not in ES).
 //!
 //! With MiSTer's two UI pages, a frame was drawn into the renderer's frame,
 //! then the main thread copied its dirty rectangles into the page the core
@@ -321,7 +321,7 @@ impl Streams {
         }
     }
 
-    /// A half-size frame was shown (P1080-6): not a whole full-size one.
+    /// A half-size frame was shown: not a whole full-size one.
     pub(super) fn half_frame(&mut self) {
         self.prev_whole = false;
         self.stale = false;

@@ -1,15 +1,14 @@
 //! Half-size copies of the images a motion's half-size frames minify
-//! (MiSTerStation, not in ES; the owner's decision of 2026-12-05,
-//! "Quality while the screen moves", which extends the quality ladder's
-//! motion-only deviations, see [`super::ladder`] and [`super::half`]).
+//! (MiSTerStation, not in ES; one of the quality ladder's motion-only
+//! deviations, see [`super::ladder`] and [`super::half`]).
 //!
 //! A half-size frame of a motion (960x540, or 960x1080 and 1920x540 at the
-//! ladder's Q1) samples every image at twice the texels per pixel of the
+//! ladder's `Axis`) samples every image at twice the texels per pixel of the
 //! full-size frame: an image drawn at its size or smaller at 1080p is read
 //! at two texels per pixel or more, which the bilinear filter does with
 //! four texel reads and a filter per pixel (40 to 100 ns a pixel on the
-//! DE10-Nano where its 16-texel windows overflow). A cross-theme sweep
-//! (2026-12-05) found 61 % of the carousel's pixel-loop time in images a
+//! DE10-Nano where its 16-texel windows overflow). A sweep across the
+//! themes found 61 % of the carousel's pixel-loop time in images a
 //! 960x540 frame reads at 1.8 texels per pixel or more.
 //!
 //! **The rule.** In a half-size motion frame, an axis-aligned image
@@ -22,9 +21,9 @@
 //! footprint (as a full-size frame picks it from the larger: no axis
 //! drawn from fewer than 0.9 texels per pixel). One read per pixel
 //! instead of four and a filter. Both axes: in a frame halved along one
-//! axis (Q1), an image drawn at its size is read at two texels per pixel
+//! axis, an image drawn at its size is read at two texels per pixel
 //! along that axis and one along the other, and keeps the 2x1 box filter
-//! (a copy would halve the axis Q1 keeps). Where the copy is read at one
+//! (a copy would halve the axis `Axis` keeps). Where the copy is read at one
 //! texel per pixel on its texel edges (an image at its size starting on
 //! an odd pixel), the samples move a quarter of a texel ([`on_edges`]).
 //! Turned quads and triangles keep their own path (they sample the

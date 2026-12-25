@@ -1,4 +1,4 @@
-//! Even frame pacing with two UI pages (P1080-5, MiSTer's menu core).
+//! Even frame pacing with two UI pages (MiSTer's menu core).
 //!
 //! With page flips, a frame is shown from the first output frame after its
 //! table is written. Frames that take between one and two refreshes (20 to

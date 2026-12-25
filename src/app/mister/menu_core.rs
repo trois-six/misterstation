@@ -1,10 +1,9 @@
 //! `mister::menu_core`: not an ES file (platform layer). Loads
 //! MiSTerStation's own menu core (the FPGA compositor of
-//! `docs/research/mister-fpga-acceleration.md`) in place of the official
-//! `menu.rbf`, the install way the study chose: the core has its own file,
-//! which Main loads with `load_core` whenever MiSTerStation takes the
-//! screen on the official menu; official updates never touch it, and the
-//! official menu stays the fallback.
+//! `docs/porting/mister-fpga.md`) in place of the official `menu.rbf`. The
+//! core has its own file, which Main loads with `load_core` whenever
+//! MiSTerStation takes the screen on the official menu; official updates
+//! never touch it, and the official menu stays the fallback.
 //!
 //! * **The file**: [`FILE_NAME`] in the binary's folder (the install
 //!   directory, `/media/fat/misterstation/`, where `resources/` is found
@@ -24,13 +23,13 @@
 //!   probe of a process that finds the core running compares the file with
 //!   it (size and modification time) and loads the new one. No record (the
 //!   core loaded by someone else): left running.
-//! * **Bounded**: a load whose core is not detected by the next probe
-//!   (Main never restarted, an older or newer ABI, a status block that
-//!   never moves) or that started another core than a menu core marks
-//!   that file as failed: it is not loaded again until it changes (size,
-//!   modification time or inode), and MiSTerStation goes on with the
-//!   menu core that runs, exactly as without the file. Another core than
-//!   a menu core is replaced by the official menu right away.
+//! * **Bounded**: a load whose core is not detected by the next probe (Main
+//!   never restarted, an ABI of another major version, a status block that
+//!   never moves) or that started another core than a menu core marks that
+//!   file as failed: it is not loaded again until it changes (size,
+//!   modification time or inode), and MiSTerStation goes on with the menu
+//!   core that runs, exactly as without the file. Another core than a menu
+//!   core is replaced by the official menu right away.
 //!
 //! Free when unused: nothing on a PC (no `FbOwner`); on a MiSTer, one
 //! `stat` per screen acquisition on the official menu; when the core
@@ -145,7 +144,7 @@ impl MenuCore {
     ///
     /// `crt`: Main's console is on the analog output
     /// ([`super::crt::detect`]), which only the official menu core shows
-    /// (CRT OUTPUT, phase 1): the core is not loaded, and when it runs the
+    /// (CRT OUTPUT): the core is not loaded, and when it runs the
     /// official menu is loaded instead (once per process).
     pub fn after_probe(&mut self, detected: bool, crt: bool, writer: &CommandWriter) -> Next {
         let Some(path) = self.path.as_deref() else {
