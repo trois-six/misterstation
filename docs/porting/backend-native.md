@@ -4,7 +4,6 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1492,8 +1491,6 @@ traffic): 4.17 ms a frame with the copy after the frame, 3.32 ms with the
 bands copied as drawn and the frames streamed (20 % less); 1,083 of the
 1,121 fused bands went from the layer cache through the fade to the page.
 
-M2 decides it: `examples/probe_band_copy.rs` (see "Board probes").
-
 #### Large buffers from the kernel, populated ahead (S4, 2026-11-30)
 
 The frame that made the layer cache's 8.3 MB took 2,025 page faults and
@@ -1544,15 +1541,13 @@ Measured on the PC: in `bench_fade_frames` the frame that makes the
 layer cache (the fade's third) takes 0 or 1 minor fault, the block having
 been populated by the helper after the first frame (the band buffers'
 first streamed frame takes their 96 faults: not populated ahead, 2 to 3
-ms on the board by the measured rate). `probe_page_faults` on the PC (8.3
+ms on the board by the measured rate). A fresh buffer on the PC (8.3
 MB, release build): calloc then write 1.03 ms (glibc reuses its heap: no
 fault), a fresh mapping written 0.93 ms (492 faults, transparent huge
 pages), populated ahead 0.28 ms then written 0.17 ms with no fault,
 populated on another thread 1.62 ms (thread start included), a reused
 block 0.23 ms. The PC has neither zig's `calloc` nor the A9's fault cost:
 the board's figures decide.
-
-M4 decides it: `examples/probe_page_faults.rs` (see "Board probes").
 
 On the board (2026-12-05, `/proc/<pid>/smaps`, 1920x1080): the first
 frame after the start repaints the whole screen, so a frame-sized block
@@ -1562,30 +1557,6 @@ screen taken 5 s after the start (the campaigns' "RSS idle") counts the
 block, 8 MB more than before S4 (27.6 MB on 2026-11-25). The same block
 comes back for ten seconds after each view or menu entered; it is part
 of every peak (VmHWM) that follows such a repaint.
-
-#### Board probes (S1 and S4)
-
-Two examples of the crate, built for the DE10-Nano with the renderer's
-own kernels and run there by hand (MiSTerStation stopped):
-
-```sh
-CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
-  --target armv7-unknown-linux-musleabihf --no-default-features \
-  --example probe_band_copy --example probe_page_faults
-# copy target/armv7-unknown-linux-musleabihf/release/examples/probe_* to the board
-./probe_band_copy        # M2: writes test patterns into /dev/fb0's visible page
-./probe_page_faults      # M4: memory only
-```
-
-`probe_band_copy` (M2) times, for the framebuffer's visible page at
-1920x1080 32 bpp: today's copy of a whole frame from RAM by one thread
-and by two, then 192 KB bands drawn and copied right away by one and by
-two threads (the copy time is the difference with the bands drawn
-alone). `probe_page_faults` (M4) times writing a fresh 8.3 MB buffer
-made by `calloc`, by `mmap`, by `mmap` populated ahead (on this thread
-and on another) and reused, with the faults the writing thread takes,
-and the `munmap` of a written block. Their figures go in the tables
-above.
 
 ### Rotated quads and gradients
 

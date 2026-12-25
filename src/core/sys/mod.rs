@@ -129,7 +129,7 @@ pub fn online_cpus() -> usize {
 }
 
 /// The minor page faults of the process so far (`getrusage`, for the
-/// tests; the board probe in `examples/` reads `/proc/self/stat`).
+/// tests).
 #[cfg(test)]
 pub fn minor_page_faults() -> i64 {
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
