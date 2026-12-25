@@ -10,19 +10,19 @@
 //! view (`getGamelist()->getCursor()`), so it must not run while that view
 //! is borrowed: a view opening it from its own input defers the push.
 //!
-//! # Batocera (features G-4, F2, F11, N3, N4, C5)
+//! # Batocera
 //!
 //! Batocera's menu, re-implemented from its behavior, in ES's look, with
 //! ES's entries kept:
 //!
 //! * NAVIGATION: RESET FILTERS (when filtered), FILTER GAMES BY TEXT,
-//!   FILTER GAMELIST with the active filters under it (F11), SELECT
-//!   RANDOM GAME among the displayed entries (N4), JUMP TO ... under any
-//!   sort (N3: switches to "name, ascending"; Unicode and Hangul
-//!   initials, display names), ES's LAUNCH SYSTEM SCREENSAVER, SORT GAMES
-//!   BY with Batocera's sorts and icons, remembered per system (F2);
+//!   FILTER GAMELIST with the active filters under it, SELECT RANDOM GAME
+//!   among the displayed entries, JUMP TO ... under any sort (switches to
+//!   "name, ascending"; Unicode and Hangul initials, display names), ES's
+//!   LAUNCH SYSTEM SCREENSAVER, SORT GAMES BY with Batocera's sorts and
+//!   icons, remembered per system;
 //! * COLLECTION: ES's collection edit entries, then Batocera's dynamic
-//!   collection entries (C5): EDIT DYNAMIC COLLECTION FILTERS and DELETE
+//!   collection entries: EDIT DYNAMIC COLLECTION FILTERS and DELETE
 //!   COLLECTION in a custom collection, CREATE NEW DYNAMIC COLLECTION from
 //!   the current filters of a game system;
 //! * OPTIONS: ADVANCED SYSTEM OPTIONS (options engine), ES's metadata
@@ -247,7 +247,7 @@ pub(crate) fn is_dynamic_collection(name: &str) -> bool {
 /// Batocera bug fixed: Batocera took the first byte (`toupper(name[0])`),
 /// so a name starting with a non-ASCII letter gave an invalid one-byte
 /// letter; the first character is taken, upper-cased like the Unicode
-/// sort (F3).
+/// sort.
 pub fn initial_letter(name: &str) -> Option<String> {
     name_letter(name)
 }
@@ -714,7 +714,7 @@ impl GuiGamelistOptions {
 
                 text_filter = Some(Self::add_text_filter_to_menu(&menu, &state));
 
-                // the active filters under the entry (F11)
+                // the active filters under the entry
                 let s = state.clone();
                 let open: Rc<dyn Fn()> = Rc::new(move || s.open_gamelist_filter());
                 let label = if batocera {
@@ -907,7 +907,7 @@ impl GuiGamelistOptions {
             );
         }
 
-        // Batocera's dynamic collections (C5)
+        // Batocera's dynamic collections
         if full_es && !is_in_relevancy_mode && !settings::get_bool("ForceDisableFilters") {
             let collection_name = state.get_custom_collection_name();
             if ext::is_custom_collection(&collection_name)
@@ -945,8 +945,8 @@ impl GuiGamelistOptions {
             }
         }
 
-        // Batocera (V2, M26): the system's view style and the theme's
-        // options for the view shown
+        // Batocera: the system's view style and the theme's options for the
+        // view shown
         if full && !is_in_relevancy_mode {
             menu.borrow_mut().remove_last_row_if_group(true);
             menu.borrow_mut().add_group(tr("VIEW OPTIONS"), false, true);
@@ -1051,7 +1051,7 @@ impl GuiGamelistOptions {
             && !from_placeholder
             && !(system.is_collection() && file.get_type() == FileType::Folder)
         {
-            // Batocera (T2): one message per case, ES's text in English
+            // Batocera: one message per case, ES's text in English
             let lbl_txt = tr(if file.get_type() == FileType::Folder {
                 "EDIT THIS FOLDER'S METADATA"
             } else {
@@ -1072,7 +1072,7 @@ impl GuiGamelistOptions {
 
         // `~GuiGamelistOptions` runs when the menu is deleted, as in ES,
         // not when its memory is released after the event (a full reload
-        // dropped it after the view controller was gone: abort)
+        // would drop it after the view controller is gone: abort)
         let close_state = state.clone();
         window::set_close_hook(base.id(), Rc::new(move || close_state.close()));
 
@@ -1379,7 +1379,7 @@ impl State {
             }
         }
 
-        // Batocera (V2): the system's view style; a new style forgets the
+        // Batocera: the system's view style; a new style forgets the
         // theme options chosen for the system's view, and the view is
         // rebuilt with its theme
         if let Some(view_mode) = self.view_mode.borrow().as_ref() {
@@ -1436,7 +1436,7 @@ impl GuiComponent for GuiGamelistOptions {
         &mut self.base
     }
 
-    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
+    /// Batocera's `onMouseClick`: a click outside the menu closes it
     /// (`delete this`).
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.menu.borrow().base().mouse_over;
@@ -2187,7 +2187,7 @@ pub(crate) mod tests {
         );
 
         // filtered: RESET FILTERS, the text, the active filters under
-        // FILTER GAMELIST (F11), CREATE NEW DYNAMIC COLLECTION
+        // FILTER GAMELIST, CREATE NEW DYNAMIC COLLECTION
         let zelda = test_util::child(system.get_root_folder(), "Zelda");
         system.get_index().borrow_mut().remove_from_index(&zelda);
         zelda.metadata.borrow_mut().set("genre", "Adventure");

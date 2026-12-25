@@ -1,5 +1,5 @@
-//! Batocera's EMULATOR SETTINGS (feature E2): the systems offering a
-//! choice of emulators or cores, and for each its emulator and core
+//! Batocera's EMULATOR SETTINGS: the systems offering a choice of emulators
+//! or cores, and for each its emulator and core
 //! (`GuiMenu::openEmulatorSettings`, `openSystemEmulatorSettings`),
 //! re-implemented from Batocera's behavior with ES's menu look.
 //!
@@ -8,7 +8,7 @@
 //! `es_settings.cfg`), what `SystemData::get_emulator` / `get_core` read
 //! (Batocera wrote this menu's choice to `es_settings.cfg` and its options
 //! menu's to `batocera.conf`: both are the same store here). AUTO removes
-//! the key. The game-level choice (D9) is in the game's options menu
+//! the key. The game-level choice is in the game's options menu
 //! ([`gui_system_options`](super::gui_system_options)).
 //!
 //! In MiSTer mode (the system has a `<mister>` launch and runs on a

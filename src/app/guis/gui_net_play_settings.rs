@@ -1,6 +1,6 @@
 //! NETPLAY SETTINGS of a Batocera installation (Batocera 43.1's
-//! `GuiNetPlaySettings`, feature R1 of the Batocera inventory),
-//! re-implemented from its behavior. Not part of RetroPie ES.
+//! `GuiNetPlaySettings`), re-implemented from its behavior. Not part of
+//! RetroPie ES.
 //!
 //! * SETTINGS: ENABLE NETPLAY (`global.netplay`), NICKNAME
 //!   (`global.netplay.nickname`);

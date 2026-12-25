@@ -1,6 +1,5 @@
 //! Port of `es-app/src/guis/GuiCollectionSystemsOptions.{h,cpp}`: the
-//! "GAME COLLECTION SETTINGS" menu, with Batocera's entries (features
-//! C10, C13, D25, D28, D29).
+//! "GAME COLLECTION SETTINGS" menu, with Batocera's entries.
 //!
 //! ES's lambdas capture `this` and use its members when they run (from a
 //! row of this menu, from the theme folder menu or from the name popup).
@@ -25,15 +24,15 @@
 //! Batocera's order and under its group headers (shown only when the
 //! theme styles them):
 //!
-//! * COLLECTIONS TO DISPLAY: the systems displayed (D28, `HiddenSystems`),
-//!   the automatic collections, those per genre (C3) and per arcade board
-//!   with games (C4), the editable and dynamic custom collections (C5),
-//!   the grouped systems (D25, `<system>.ungroup`);
+//! * COLLECTIONS TO DISPLAY: the systems displayed (`HiddenSystems`), the
+//!   automatic collections, those per genre and per arcade board with
+//!   games, the editable and dynamic custom collections, the grouped
+//!   systems (`<system>.ungroup`);
 //! * CREATE CUSTOM COLLECTION: an editable or a dynamic collection, named
-//!   or from a theme folder or a `collections.info` entry (C10);
-//! * OPTIONS: SORT SYSTEMS (C11), GROUP CUSTOM COLLECTIONS (C9), the games
-//!   of hidden systems in collections, SHOW EMPTY SYSTEMS (D29), DON'T
-//!   SHOW GROUPS WITH ONLY ONE SYSTEM.
+//!   or from a theme folder or a `collections.info` entry;
+//! * OPTIONS: SORT SYSTEMS, GROUP CUSTOM COLLECTIONS, the games of hidden
+//!   systems in collections, SHOW EMPTY SYSTEMS, DON'T SHOW GROUPS WITH
+//!   ONLY ONE SYSTEM.
 //!
 //! Batocera's option lists have group headers inside their popups; ES's
 //! `OptionListComponent` has none, so each Batocera group is a list of
@@ -91,7 +90,7 @@ pub(crate) struct SystemEntry {
     pub manufacturer: String,
 }
 
-/// A group of the GROUPED SYSTEMS list (D25).
+/// A group of the GROUPED SYSTEMS list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GroupEntry {
     /// The group's name.
@@ -409,7 +408,7 @@ fn initialize_menu(
     menu.borrow_mut()
         .add_group(tr("COLLECTIONS TO DISPLAY"), false, true);
 
-    // SYSTEMS DISPLAYED (Batocera, D28)
+    // SYSTEMS DISPLAYED (Batocera)
     let displayed_systems = multi_list(
         tr("SYSTEMS DISPLAYED"),
         data.systems.iter().map(|s| {
@@ -431,7 +430,7 @@ fn initialize_menu(
     let (auto_option_lists, custom_option_list, dynamic_option_list) =
         add_systems_to_menu(menu, &data);
 
-    // GROUPED SYSTEMS (Batocera, D25)
+    // GROUPED SYSTEMS (Batocera)
     let grouped_systems = (!data.groups.is_empty()).then(|| {
         let list = multi_list(
             tr("GROUPED SYSTEMS"),
@@ -501,7 +500,7 @@ fn initialize_menu(
 
     menu.borrow_mut().add_group(tr("OPTIONS"), false, true);
 
-    // SORT SYSTEMS (Batocera, C11)
+    // SORT SYSTEMS (Batocera)
     let mut sort_entries = vec![(tr("NO"), ""), (tr("ALPHABETICALLY"), "alpha")];
     if data.manufacturer_supported {
         sort_entries.extend([
@@ -529,7 +528,7 @@ fn initialize_menu(
         true,
     );
 
-    // GROUP CUSTOM COLLECTIONS (Batocera, C9): replaces ES's GROUP
+    // GROUP CUSTOM COLLECTIONS (Batocera): replaces ES's GROUP
     // UNTHEMED CUSTOM COLLECTIONS switch, whose "off" it shows as NEVER
     let group_custom_collections_shown = group_custom_collections_value();
     let group_custom_collections = single_list(
@@ -564,7 +563,7 @@ fn initialize_menu(
         true,
     );
 
-    // Batocera (D28, D29, D25)
+    // Batocera
     let hidden_systems_show_games =
         switch_with(settings::get_bool_or("HiddenSystemsShowGames", true));
     menu.borrow_mut().add_with_label(
@@ -781,7 +780,7 @@ fn create_collection(state: &State, in_name: &str) {
 }
 
 /// Batocera's `createFilterCollection(inName, editFilters)`: a dynamic
-/// collection (C5), enabled at once. From a theme folder, its filter
+/// collection, enabled at once. From a theme folder, its filter
 /// searches the folder's name (upper case); from a name, it starts empty
 /// (every game), to be edited.
 fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
@@ -832,7 +831,7 @@ fn create_filter_collection_in(list: Option<&StringList>, in_name: &str, edit_fi
 
 /// The message of a collection that could not be written: ES's popup,
 /// shown as Batocera's notification (a toast) for ES's 8 seconds, like the
-/// collection edit messages (owner's decision).
+/// collection edit messages.
 fn failed_popup(name: &str) {
     window::display_notification_message(
         &locale::fmt(
@@ -929,7 +928,7 @@ fn add_systems_to_menu(
         true,
     );
 
-    // Batocera: the dynamic collections (C5)
+    // Batocera: the dynamic collections
     let dynamic_option_list = (!data.dynamic.is_empty()).then(|| {
         let list = multi_list(
             tr("SELECT COLLECTIONS"),

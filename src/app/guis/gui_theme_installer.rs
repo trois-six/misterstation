@@ -1,6 +1,6 @@
-//! Batocera's theme downloader (`GuiThemeInstaller`, feature W7 of the
-//! Batocera inventory) and the DOWNLOADS part of its UPDATES & DOWNLOADS
-//! menu, re-implemented from their behavior. Not part of RetroPie ES.
+//! Batocera's theme downloader (`GuiThemeInstaller`) and the DOWNLOADS part
+//! of its UPDATES & DOWNLOADS menu, re-implemented from their behavior. Not
+//! part of RetroPie ES.
 //!
 //! THEMES DOWNLOADER lists the themes of Batocera's public theme list
 //! with three tabs (All, Installed, Available). Each row shows an icon

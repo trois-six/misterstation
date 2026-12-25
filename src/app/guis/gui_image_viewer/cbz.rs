@@ -1,4 +1,4 @@
-//! The CBZ part of Batocera's image viewer (`loadCbz`, J2): the pages of
+//! The CBZ part of Batocera's image viewer (`loadCbz`): the pages of
 //! a zip archive of images, read from the archive one at a time.
 //!
 //! Lean: Batocera extracts every page to a temporary folder (`/tmp`, which

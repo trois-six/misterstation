@@ -1,12 +1,11 @@
-//! CONTROLLER SETTINGS (Batocera's `GuiControllersSettings`, I7 and the
-//! controller rows of I1, I6, I12, I13). Not part of RetroPie ES.
+//! CONTROLLER SETTINGS (Batocera's `GuiControllersSettings`). Not part of
+//! RetroPie ES.
 //!
 //! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
 //!   configuration, coming back here) and LIGHTGUNS (upstream a6988509):
 //!   the guns' toasts and crosshair, SINDEN GUN SETTINGS when a Sinden is
 //!   plugged (its border, camera and recoil), the guns' order, NAVIGATE
-//!   THE MENUS WITH A LIGHT GUN while a gun is (the owner's decision, not
-//!   Batocera's);
+//!   THE MENUS WITH A LIGHT GUN while a gun is (not Batocera's);
 //! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
 //! * DISPLAY OPTIONS: controller toasts, controller activity and battery;
 //! * PLAYER ASSIGNMENTS: which pad is player 1 to 8 (`INPUT P<n>NAME`,
@@ -322,7 +321,7 @@ fn open_lightguns() {
         None,
     );
     s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
-    // not Batocera's: the owner's decision, shown while a gun is plugged
+    // not Batocera's, shown while a gun is plugged
     if gun_manager::gun_count() > 0 {
         s.add_switch(
             tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
@@ -1228,10 +1227,9 @@ pub fn add_debounce_row(s: &mut GuiSettings) {
     );
 }
 
-/// OTHER SETTINGS, user interface: Batocera's control rows (I1, Degauss's
-/// X/Y swap, M24, the
-/// right stick volume, GUN MOVE TOLERANCE: how far a light gun moves
-/// before it moves the mouse pointer, I8).
+/// OTHER SETTINGS, user interface: Batocera's control rows (Degauss's X/Y
+/// swap, the right stick volume, GUN MOVE TOLERANCE: how far a light gun
+/// moves before it moves the mouse pointer).
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
     let f = flags.clone();
     s.add_switch(

@@ -1,5 +1,5 @@
-//! Batocera's full-screen video viewer (`GuiVideoViewer`, J5),
-//! re-implemented from its behavior; not part of RetroPie ES.
+//! Batocera's full-screen video viewer (`GuiVideoViewer`), re-implemented
+//! from its behavior; not part of RetroPie ES.
 //!
 //! The video fills the screen (kept in proportion, on black) and plays
 //! once with its sound; the viewer closes at its end, or on A or B. It

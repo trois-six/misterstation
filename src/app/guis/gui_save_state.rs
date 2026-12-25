@@ -1,4 +1,4 @@
-//! Batocera's SAVESTATE MANAGER (`GuiSaveState`, K3), re-implemented from
+//! Batocera's SAVESTATE MANAGER (`GuiSaveState`), re-implemented from
 //! its behavior; not part of RetroPie ES.
 //!
 //! A panel over the lower 40 % of the screen, in the menu's colors: START
@@ -210,7 +210,7 @@ pub struct GuiSaveState {
     /// Batocera's opening animation (sliding up, fading in), while it
     /// runs.
     opening: Option<AnimateTo>,
-    /// Batocera's mouse (I8): the panel under the pointer
+    /// Batocera's mouse: the panel under the pointer
     /// (`mBackground.isMouseOver()`), the entry of the tile under it, the
     /// entry pressed again (a click on the selected tile is OK).
     background_hot: bool,
@@ -525,9 +525,9 @@ impl GuiComponent for GuiSaveState {
         self.layout();
     }
 
-    /// Batocera's `GuiSaveState::hitTest` (I8): always hit, as a
-    /// full-screen GUI; the panel and the tile under the pointer
-    /// (Batocera's grid of states).
+    /// Batocera's `GuiSaveState::hitTest`: always hit, as a full-screen
+    /// GUI; the panel and the tile under the pointer (Batocera's grid of
+    /// states).
     fn hit_test(
         &mut self,
         x: i32,
@@ -573,10 +573,9 @@ impl GuiComponent for GuiSaveState {
         if button != 1 {
             return Some(false);
         }
-        // Owner's decision (2026-11-27), a deviation from Batocera: a gun's
-        // shot that is not on a state's tile is no element's: it is OK on
-        // the selected state, inside the panel or outside it (see
-        // `mouse::gun_menu_shot`)
+        // Deviation from Batocera: a gun's shot that is not on a state's
+        // tile is no element's: it is OK on the selected state, inside the
+        // panel or outside it (see `mouse::gun_menu_shot`)
         if mouse::gun_menu_shot()
             && if pressed {
                 self.hot_item.is_none()

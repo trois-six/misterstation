@@ -1,7 +1,6 @@
 //! MiSTer mode: the launch of an archived game Main_MiSTer cannot read
 //! (a 7z) or cannot read at a usable speed (a zipped disc). Not an ES file
-//! (MiSTerStation addition, the owner's decisions of 2026-11-21 and
-//! 2026-11-28/29); the archive work is `mister::unpack`'s.
+//! (MiSTerStation addition); the archive work is `mister::unpack`'s.
 //!
 //! [`ViewController::launch`](crate::app::views::view_controller) asks
 //! [`needs_check`] (no I/O: a zip of a system whose core mounts discs, or
@@ -23,8 +22,8 @@
 //! * an error says why (no space, damaged archive, a folder of that name
 //!   exists...) and nothing is launched.
 //!
-//! No confirmation is asked (the owner's choice: the replacement is
-//! automatic). Nothing here runs for a game that is not such an archive.
+//! No confirmation is asked (the replacement is automatic). Nothing here
+//! runs for a game that is not such an archive.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

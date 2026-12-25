@@ -102,7 +102,7 @@ impl GuiInfoPopup {
         color: u32,
         notification: bool,
     ) -> Self {
-        // Batocera (T1): the screen reader says the toast, appended
+        // Batocera: the screen reader says the toast, appended
         if crate::core::text_to_speech::is_enabled() {
             crate::core::text_to_speech::say(message, true);
         }

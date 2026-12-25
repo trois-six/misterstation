@@ -1,4 +1,4 @@
-//! Batocera's media viewers (`GuiImageViewer`, J1-J4, J6), re-implemented
+//! Batocera's media viewers (`GuiImageViewer`), re-implemented
 //! from its behavior; not part of RetroPie ES.
 //!
 //! * [`show_image`]: a picture (a game's map), or a document when it is
@@ -304,7 +304,7 @@ pub fn show_media(game: &FileDataRef, action: MediaAction) {
             }
         }
         MediaAction::Medias => show_images(&get_file_medias(&source)),
-        // the achievements are RetroAchievements' (wave 3j)
+        // the achievements are RetroAchievements'
         MediaAction::Cheevos => {}
     }
 }
@@ -361,7 +361,7 @@ pub fn open_item(game: &FileDataRef) {
     }
 }
 
-/// QUICK ACCESS > VIEW USER MANUAL (J6): shown when the user manual
+/// QUICK ACCESS > VIEW USER MANUAL: shown when the user manual
 /// (`paths` `manual`, `~/.emulationstation/notice.pdf` by default) exists
 /// and this build can show it.
 pub fn user_manual() -> Option<fn()> {
@@ -403,7 +403,7 @@ pub struct GuiImageViewer {
     /// Batocera's opening animation (rising from the bottom edge, zooming
     /// and fading in), while it runs.
     opening: Option<AnimateTo>,
-    /// Batocera's mouse (I8): a press (where the pointer was last, the
+    /// Batocera's mouse: a press (where the pointer was last, the
     /// horizontal drag not turned into pages yet, whether it dragged).
     press: Option<((i32, i32), i32, bool)>,
 }
@@ -674,7 +674,7 @@ impl GuiComponent for GuiImageViewer {
         self.image.render(&trans);
     }
 
-    /// Batocera's grid of pages (I8): a click on the page shown is OK
+    /// Batocera's grid of pages: a click on the page shown is OK
     /// (it zooms); a drag across half the screen turns a page.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
         use crate::core::mouse;
@@ -760,7 +760,7 @@ pub struct ZoomableImage {
     first_show: bool,
     zooming: f32,
     moving: Vec2,
-    /// Batocera's `mPressedPoint` (I8): a drag pans the picture.
+    /// Batocera's `mPressedPoint`: a drag pans the picture.
     pressed_point: Option<(i32, i32)>,
     /// A document page rendered larger in the background (dropped with
     /// the GUI if it comes later).
@@ -998,7 +998,7 @@ impl GuiComponent for ZoomableImage {
         self.image.render(&trans);
     }
 
-    /// Batocera's `ZoomableImageComponent::hitTest` (I8): the whole screen
+    /// Batocera's `ZoomableImageComponent::hitTest`: the whole screen
     /// (not under the help bar).
     fn hit_test(
         &mut self,

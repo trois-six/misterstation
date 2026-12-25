@@ -613,7 +613,7 @@ fn feature_labels_are_translated() {
     unload();
 }
 
-/// L2: on a Batocera installation, a `videomodes` option offers
+/// On a Batocera installation, a `videomodes` option offers
 /// `batocera-resolution`'s modes, listed while the menu is open; the
 /// stored mode stays offered.
 #[test]

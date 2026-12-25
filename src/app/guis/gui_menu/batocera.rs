@@ -984,20 +984,20 @@ fn reload_all_on_change(flags: &MenuFlagsRef) -> Rc<dyn Fn()> {
 }
 
 /// The GAMELIST OPTIONS and ICONS groups of Batocera's USER INTERFACE
-/// SETTINGS (F4, F5, F13, V4 to V7): the global values of the rows
-/// VIEW CUSTOMIZATION overrides per system (A2), in Batocera's order and
-/// wording, each saved under Batocera's key when it changes, the views
-/// reloaded then (with SHOW FILENAMES INSTEAD, the collections too:
-/// `reload_collections`, acted on by the caller before the views).
+/// SETTINGS: the global values of the rows VIEW CUSTOMIZATION overrides per
+/// system, in Batocera's order and wording, each saved under Batocera's key
+/// when it changes, the views reloaded then (with SHOW FILENAMES INSTEAD,
+/// the collections too: `reload_collections`, acted on by the caller before
+/// the views).
 ///
 /// `es_menu`: ES's UI SETTINGS outside a Batocera installation (RetroPie /
 /// ES files, MiSTer), which keeps ES's own SHOW HIDDEN FILES (OTHER
 /// SETTINGS) and IGNORE ARTICLES (NAME SORT ONLY) rows: Batocera's two
 /// rows of the same settings are left out there. With a RetroPie theme
-/// there, SHOW TAGS ICONS shows what applies (V4, owner's decision: tags
-/// are opt-in with a RetroPie theme, so an unset `ShowTags`, Batocera's
-/// BEFORE NAME, reads NO) and its BEFORE NAME stores `0` (before the name
-/// for Batocera too), as VIEW CUSTOMIZATION's row does.
+/// there, SHOW TAGS ICONS shows what applies (tags are opt-in with a
+/// RetroPie theme, so an unset `ShowTags`, Batocera's BEFORE NAME, reads
+/// NO) and its BEFORE NAME stores `0` (before the name for Batocera too),
+/// as VIEW CUSTOMIZATION's row does.
 pub(super) fn add_gamelist_option_groups(
     s: &mut GuiSettings,
     flags: &MenuFlagsRef,

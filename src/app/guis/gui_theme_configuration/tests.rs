@@ -1,4 +1,4 @@
-//! Characterization of the theme configuration menus (M26, M27).
+//! Characterization of the theme configuration menus.
 
 use std::rc::Rc;
 
@@ -299,7 +299,7 @@ fn show_tags_default_follows_the_theme_dialect() {
     // Batocera's default: before the name
     assert_eq!(show_tags_default_text("", true), "BEFORE NAME");
     assert_eq!(show_tags_default_text("auto", true), "BEFORE NAME");
-    // V4: off with a RetroPie theme until set by hand
+    // Off with a RetroPie theme until set by hand
     assert_eq!(show_tags_default_text("", false), "NO");
     assert_eq!(show_tags_default_text("auto", false), "NO");
     assert_eq!(show_tags_default_text("0", false), "BEFORE NAME");

@@ -16,8 +16,7 @@
 //!
 //! Batocera shows every row when no catalog is loaded (its
 //! `isFeatureSupported` answers yes then); here there are no options
-//! without a catalog (decision E4, see `gui_system_options`), so neither
-//! these rows.
+//! without a catalog (see `gui_system_options`), so neither these rows.
 //!
 //! Cost: one flag lookup per row when the menu opens; SHADER SET, VIDEO
 //! FILTER and DECORATIONS list their folders, VIDEO MODE runs

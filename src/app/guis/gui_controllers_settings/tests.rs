@@ -278,7 +278,7 @@ fn other_settings_control_rows() {
     // (the rows with a description have no plain label)
     let labels = labels(&menu);
     // the five switches (Degauss's X/Y swap and duplicate press filter
-    // after the confirm button's), then GUN MOVE TOLERANCE (I8)
+    // after the confirm button's), then GUN MOVE TOLERANCE
     assert_eq!(labels.len(), 6);
     assert_eq!(labels[5], "GUN MOVE TOLERANCE");
     assert_eq!(labels[3], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");

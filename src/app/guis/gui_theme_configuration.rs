@@ -1,4 +1,4 @@
-//! Batocera's theme configuration menus (feature M27; `GuiMenu.cpp`
+//! Batocera's theme configuration menus (`GuiMenu.cpp`
 //! `openThemeConfiguration`, `saveSubsetSettings`, `loadSubsetSettings`),
 //! re-implemented from Batocera's behavior; not part of RetroPie ES.
 //!
@@ -12,7 +12,7 @@
 //! * Per-theme memory: the choices of a theme are written to
 //!   `<user>/themesettings/<theme>.cfg` when the user switches away from
 //!   it, and read back when switching to it again.
-//! * GAMELIST VIEW STYLE values (M26): the views of the theme, custom
+//! * GAMELIST VIEW STYLE values: the views of the theme, custom
 //!   views included.
 //!
 //! Cost: nothing until a menu opens or the theme set changes; then one
@@ -121,7 +121,7 @@ fn view_style_label(view: &str, name: &str) -> String {
     .to_owned()
 }
 
-/// The GAMELIST VIEW STYLE values `(value, label)` (M26): ES's list,
+/// The GAMELIST VIEW STYLE values `(value, label)`: ES's list,
 /// unless the theme has custom views (`batocera` themes): then
 /// "automatic" and the theme's views, custom views with their display
 /// names. The built-in views' labels are translated (Batocera).
@@ -145,7 +145,7 @@ pub fn gamelist_view_styles(theme: Option<&ThemeData>) -> Vec<(String, String)> 
         .iter()
         .map(|v| ((*v).to_owned(), view_style_label(v, v)))
         .collect();
-    // Batocera (V1): the game carousel of a theme having it
+    // Batocera: the game carousel of a theme having it
     if theme.is_some_and(|t| t.has_view("gamecarousel")) {
         styles.push((
             "gamecarousel".to_owned(),
@@ -699,7 +699,7 @@ fn yes_no(name: &str) -> &'static str {
 
 const YES_NO: &[(&str, &str)] = &[(n_("YES"), "1"), (n_("NO"), "0")];
 
-/// SHOW TAGS ICONS's default value for the global `ShowTags`. V4: with a
+/// SHOW TAGS ICONS's default value for the global `ShowTags`. With a
 /// RetroPie theme the tags show only when set by hand (Batocera's default,
 /// before the name, is off there).
 fn show_tags_default_text(value: &str, batocera_theme: bool) -> &'static str {

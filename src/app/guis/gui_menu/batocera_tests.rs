@@ -156,7 +156,7 @@ fn quick_access_menu() {
     cleanup();
 }
 
-/// J6: with a `notice.pdf`, QUICK ACCESS has VIEW USER MANUAL (after
+/// With a `notice.pdf`, QUICK ACCESS has VIEW USER MANUAL (after
 /// LAUNCH SCREENSAVER) in a build with the `pdf` feature, which opens the
 /// manual's pages and closes the menu; without the feature, no entry.
 #[test]

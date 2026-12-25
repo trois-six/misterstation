@@ -1,4 +1,4 @@
-//! The PDF part of Batocera's image viewer (`loadPdf`, J1), feature
+//! The PDF part of Batocera's image viewer (`loadPdf`), feature
 //! `pdf` (PC and Raspberry Pi builds; never the DE10-Nano's).
 //!
 //! Batocera runs poppler's `pdfinfo` and `pdftoppm`, which write each page

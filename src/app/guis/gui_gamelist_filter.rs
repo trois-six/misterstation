@@ -6,17 +6,17 @@
 //! `mFilterOptions`) is shared with them through `State`; `delete this` is
 //! [`window::remove_gui`].
 //!
-//! # Batocera (features F9, C5)
+//! # Batocera
 //!
 //! Batocera's menu, re-implemented from its behavior (Batocera's behavior
 //! by default): every filter dimension of
 //! [`FileFilterIndex::get_all_filter_data_decls`] (ES's seven keep ES's
 //! keys and labels, except GENRE), yes / no labels for the boolean keys,
-//! user tags after their icon. GENRE offers Batocera's normalized genres
-//! (owner's decision): the localized genre names, sub-genres indented
-//! under their parent genre. Batocera's dimensions and the genres are
-//! indexed when the menu opens ([`FileFilterIndex::ensure_extended_index`],
-//! one pass over the system's games the first time), never at load.
+//! user tags after their icon. GENRE offers Batocera's normalized genres:
+//! the localized genre names, sub-genres indented under their parent genre.
+//! Batocera's dimensions and the genres are indexed when the menu opens
+//! ([`FileFilterIndex::ensure_extended_index`], one pass over the system's
+//! games the first time), never at load.
 //!
 //! The same menu edits a dynamic collection's filter
 //! ([`GuiGamelistFilter::new_collection`], "EDIT DYNAMIC COLLECTION

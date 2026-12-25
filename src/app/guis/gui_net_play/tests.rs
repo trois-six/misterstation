@@ -66,7 +66,7 @@ fn lobby_json() {
 }
 
 /// Rooms a lobby host (or a man in the middle: plain HTTP) can announce
-/// to add arguments to the launch command (SEC-13).
+/// to add arguments to the launch command.
 const HOSTILE_LOBBY: &str = r#"[
   {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
     "ip": "1.2.3.4 --appendconfig /tmp/x", "port": 55435, "host_method": 0}},
@@ -87,7 +87,7 @@ const HOSTILE_LOBBY: &str = r#"[
     "mitm_port": 55000, "mitm_session": "YWJjZGVmZ2hpams="}}
 ]"#;
 
-/// SEC-13: a room whose address, port or relay session an emulator cannot
+/// A room whose address, port or relay session an emulator cannot
 /// be given is left out of the list, so it is never shown nor joined; a
 /// room whose relay fields are sound is kept.
 #[test]
@@ -330,7 +330,7 @@ fn help_prompts() {
     batocera(false);
 }
 
-/// Batocera's mouse (I8): a click outside the lobby's menu closes it, one
+/// Batocera's mouse: a click outside the lobby's menu closes it, one
 /// on the menu (its title) does not.
 #[test]
 fn a_click_outside_the_lobby_closes_it() {

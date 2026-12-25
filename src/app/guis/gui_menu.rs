@@ -7,11 +7,11 @@
 //! `#if defined(__linux__)` is `#[cfg(target_os = "linux")]` (the audio
 //! card and device rows), `#ifdef _OMX_` is the `omxplayer` feature.
 //!
-//! Batocera's main menu additions (features M1-M5, M9, M10, M13-M15,
-//! M17-M20, M22, M26, D20-D22, F12, U1, AU8, T5 and the gamelist tools)
-//! are re-implemented from Batocera's behavior inside ES's menus, which
-//! keep their look and their entries; the entries of later features are
-//! hooks in [`menu_stubs`](super::menu_stubs), hidden until filled in.
+//! Batocera's main menu additions are re-implemented from Batocera's
+//! behavior inside ES's menus, which keep their look and their entries; the
+//! entries of the other features are hooks in
+//! [`menu_stubs`](super::menu_stubs), an entry hidden when its feature is
+//! not available.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -83,7 +83,7 @@ pub struct GuiMenu {
     opening: Option<AnimateTo>,
 }
 
-/// Batocera's `MenuComponent::addMenuIcon` (M1): the icon the theme's
+/// Batocera's `MenuComponent::addMenuIcon`: the icon the theme's
 /// `menu` view gives for `icon_name` (`iconSystem`...), tinted with the
 /// text color, 1.25 letter heights high, then a 10 px spacer. Nothing for
 /// a theme without menu icons (RetroPie themes): ES's rows.
@@ -157,7 +157,7 @@ impl GuiMenu {
                 open_collection_system_settings,
                 "iconAdvanced",
             );
-            // Batocera (E2): the emulator and core of the systems that
+            // Batocera: the emulator and core of the systems that
             // offer a choice
             if gui_emulator_settings::has_entries() {
                 gui.add_entry(
@@ -196,8 +196,8 @@ impl GuiMenu {
             }
         } else {
             gui.add_entry(tr("SOUND SETTINGS"), true, open_sound_settings, "iconSound");
-            // Batocera (M3, U1): the information screen and the unlock
-            // entry, after ES's SOUND SETTINGS
+            // Batocera: the information screen and the unlock entry, after
+            // ES's SOUND SETTINGS
             if let Some(action) = menu_stubs::system_information() {
                 gui.add_entry(tr("INFORMATION"), true, action, "iconSystem");
             }
@@ -272,10 +272,10 @@ impl GuiMenu {
     }
 
     /// `addEntry` (ES's `color` is always `0x777777FF`; Batocera: the menu
-    /// theme's text color and font), with Batocera's `iconName` (M1): the
+    /// theme's text color and font), with Batocera's `iconName`: the
     /// theme's menu icon before the label, when the theme's `menu` view
     /// has one.
-    /// UNLOCK USER INTERFACE MODE (Batocera's U1), unless the mode is
+    /// UNLOCK USER INTERFACE MODE (Batocera's), unless the mode is
     /// forced on the command line (upstream 2a275584).
     fn add_unlock_entry(&mut self) {
         if can_unlock_ui_mode() {
@@ -372,7 +372,7 @@ fn open_scraper_settings() {
     // scrape ratings
     s.add_switch(tr("SCRAPE RATINGS"), "", "ScrapeRatings", true, None);
 
-    // Batocera's scraper rows (wave 3)
+    // Batocera's scraper rows
     let flags = MenuFlagsRef::default();
     menu_stubs::scraper_settings_rows(&mut s, &flags);
 
@@ -420,7 +420,7 @@ fn open_sound_settings() {
     volume
         .borrow_mut()
         .set_value(volume_control::get_volume() as f32);
-    // Batocera (AU8): the volume follows the slider while it moves
+    // Batocera: the volume follows the slider while it moves
     let live_volume = LiveSlider::new(volume.clone(), |value| {
         ext::set_volume(math::round(value) as i32);
     });
@@ -428,7 +428,7 @@ fn open_sound_settings() {
     s.add_save_func(move || {
         let value = math::round(volume.borrow().get_value()) as i32;
         ext::set_volume(value);
-        // Batocera (AU8): persisted, restored at startup
+        // Batocera: persisted, restored at startup
         system_conf::set(VOLUME_KEY, &value.to_string());
     });
 
@@ -526,7 +526,7 @@ fn open_sound_settings() {
         }
     }
 
-    // Batocera's music rows (wave 3)
+    // Batocera's music rows
     menu_stubs::sound_settings_rows(&mut s, &flags);
 
     add_finalizer(&mut s, flags);
@@ -534,7 +534,7 @@ fn open_sound_settings() {
 }
 
 /// The system configuration key keeping the system volume (Batocera's
-/// `audio.volume`, AU8), restored at startup.
+/// `audio.volume`), restored at startup.
 pub const VOLUME_KEY: &str = "audio.volume";
 
 /// A slider calling `on_change` whenever its value changes, while it
@@ -668,7 +668,7 @@ fn open_ui_settings() {
         settings::set_bool("MoveCarousel", move_carousel.borrow().get_state());
     });
 
-    // transition style (Batocera, M7: also "fade & slide" and "auto")
+    // transition style (Batocera: also "fade & slide" and "auto")
     let transition_style = OptionListComponent::<String>::new(tr("TRANSITION STYLE"), false);
     let transitions = [
         n_("fade"),
@@ -721,7 +721,7 @@ fn open_ui_settings() {
             let selected = theme_list.borrow().get_selected();
             if old_theme != selected {
                 need_reload = true;
-                // Batocera (M27): the old theme's choices are kept in
+                // Batocera: the old theme's choices are kept in
                 // themesettings/<theme>.cfg, the new theme's restored
                 gui_theme_configuration::save_subset_settings(&old_theme);
             }
@@ -737,7 +737,7 @@ fn open_ui_settings() {
             }
         });
 
-        // Batocera (M27): the theme's options and view styles
+        // Batocera: the theme's options and view styles
         if let Some(theme) = ext::current_theme()
             && (theme.has_subsets() || theme.has_view("grid"))
         {
@@ -749,7 +749,7 @@ fn open_ui_settings() {
         }
     }
 
-    // GameList view style (Batocera, M26: the theme's views)
+    // GameList view style (Batocera: the theme's views)
     let gamelist_style = OptionListComponent::<String>::new(tr("GAMELIST VIEW STYLE"), false);
     let styles = gui_theme_configuration::gamelist_view_styles(ext::current_theme().as_deref());
     let view_preference = settings::get_string("GamelistViewStyle");
@@ -830,7 +830,7 @@ fn open_ui_settings() {
         String::new(),
         settings::get_string("StartupSystem").is_empty(),
     );
-    // Batocera (C12): the system shown when MiSTerStation last quit
+    // Batocera: the system shown when MiSTerStation last quit
     systemfocus_list.borrow_mut().add(
         tr("RESTORE LAST SELECTED"),
         "lastsystem".to_owned(),
@@ -856,7 +856,7 @@ fn open_ui_settings() {
         settings::set_string("StartupSystem", &selected);
     });
 
-    // Batocera (C12): the system's game list rather than the system view
+    // Batocera: the system's game list rather than the system view
     s.add_switch(tr("START ON GAMELIST"), "", "StartupOnGameList", true, None);
 
     // show help
@@ -885,7 +885,7 @@ fn open_other_settings() {
     let mut s = GuiSettings::new(tr("OTHER SETTINGS"));
     let flags = MenuFlagsRef::default();
 
-    // maximum vram (Batocera, M15: 40 Mb at least)
+    // maximum vram (Batocera: 40 Mb at least)
     let max_vram = gui_component::make(SliderComponent::new(40.0, 1000.0, 10.0, "Mb"));
     max_vram
         .borrow_mut()
@@ -1263,8 +1263,8 @@ fn can_unlock_ui_mode() -> bool {
     !settings::get_bool("ForceKiosk") && !settings::get_bool("ForceKid")
 }
 
-/// `exitKidMode` (U1): the passkey box ("Basic", the only mode Batocera
-/// unlocks without the passkey, is not ported: U3).
+/// `exitKidMode`: the passkey box ("Basic", the only mode Batocera
+/// unlocks without the passkey, is not ported).
 fn exit_kid_mode() {
     window::push_gui(gui_component::make(GuiUnlockUiMode::new()));
 }
@@ -1340,19 +1340,17 @@ impl GuiComponent for GuiUnlockUiMode {
     }
 }
 
-/// UI SETTINGS rows Batocera adds after ES's: language (T5), launch
-/// transition (M6), media while scrolling (M8), Degauss's text scroll
-/// speed, quick jump letter (M21),
-/// game options with the north button (M23), UI preloading (M16), the
-/// display rows of later features, then the global game list rows (F4,
-/// F5, V4 to V7: GAMELIST OPTIONS and ICONS).
+/// UI SETTINGS rows Batocera adds after ES's: language, launch transition,
+/// media while scrolling, Degauss's text scroll speed, quick jump letter,
+/// game options with the north button, UI preloading, the display rows,
+/// then the global game list rows (GAMELIST OPTIONS and ICONS).
 fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     // language
     let f = flags.clone();
     add_language_row(s, move || {
         // sorts, filters and theme `lang` filters follow the language
         f.reload_all.set(true);
-        // Batocera (T2): the main menu rebuilt in the new language
+        // Batocera: the main menu rebuilt in the new language
         // (`reloadGuiMenu`)
         window::defer(reopen_main_menu);
     });
@@ -1402,10 +1400,9 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     menu_stubs::ui_display_rows(s, flags);
 
-    // Batocera (F4, F5, V4 to V7): its GAMELIST OPTIONS and ICONS groups,
-    // after the display rows as in its USER INTERFACE SETTINGS; the
-    // collections updated before the finalizer reloads the views
-    // (Batocera's `onFinalize`)
+    // Batocera: its GAMELIST OPTIONS and ICONS groups, after the display
+    // rows as in its USER INTERFACE SETTINGS; the collections updated
+    // before the finalizer reloads the views (Batocera's `onFinalize`)
     let reload_collections = Rc::new(Cell::new(false));
     batocera::add_gamelist_option_groups(s, flags, &reload_collections, true);
     s.add_save_func(move || {
@@ -1490,7 +1487,7 @@ const LANGUAGE_KEY: &str = "system.language";
 
 /// Batocera's LANGUAGE (REGION) row (`system.language`, UI SETTINGS and
 /// SYSTEM SETTINGS): its save function sets the language, applies its
-/// catalog at once (T2) and calls `on_change` (what each menu rebuilds)
+/// catalog at once and calls `on_change` (what each menu rebuilds)
 /// when the selection is not the one the menu opened with (Batocera's
 /// `language_choice->changed()`: an alias such as `fr`, which selects
 /// FRANÇAIS, is kept while that entry stays selected).
@@ -1512,7 +1509,8 @@ fn add_language_row(s: &mut GuiSettings, on_change: impl Fn() + 'static) {
                 initial = Some((*code).to_owned());
             }
             // Batocera: the Arabic and Hebrew names are put in display order
-            // here when the UI is left to right (T3 does it otherwise)
+            // here when the UI is left to right (the right-to-left layout
+            // does it otherwise)
             let shown = if locale::is_rtl() {
                 std::borrow::Cow::Borrowed(*name)
             } else {
@@ -1578,9 +1576,9 @@ const LANGUAGES: &[(&str, &str, &str)] = &[
 ];
 
 /// OTHER SETTINGS rows Batocera adds after ES's (its FRONTEND DEVELOPER
-/// OPTIONS): video options (M9, M10), tools (startup game, M13, gamelist
-/// tools, D21, M14), user interface (M22) and optimizations (M17-M20),
-/// with the rows of later features.
+/// OPTIONS): video options, tools (startup game, gamelist tools), user
+/// interface and optimizations, with the rows of
+/// [`menu_stubs`](super::menu_stubs).
 fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     s.add_group(tr("VIDEO OPTIONS"));
 
@@ -1899,7 +1897,7 @@ fn has_gpu_renderer() -> bool {
     )) && settings::get_string("Renderer") != "software"
 }
 
-/// Batocera's `Log::init` level (M13): `--debug` wins, then `LogLevel`
+/// Batocera's `Log::init` level: `--debug` wins, then `LogLevel`
 /// (`disabled` turns logging off); "default" is ES's level.
 pub fn apply_log_level() {
     if settings::get_bool("Debug") {
@@ -2003,7 +2001,7 @@ fn reset_gamelists_usage_data() {
 }
 
 /// RESET FILE EXTENSIONS: forgets every system's hidden extensions
-/// (`<system>.HiddenExt`, D24), then reloads the games.
+/// (`<system>.HiddenExt`), then reloads the games.
 fn reset_file_extensions() {
     for system in system_data::system_vector() {
         settings::set_string_unless_default(&format!("{}.HiddenExt", system.get_name()), "", "");
@@ -2049,7 +2047,7 @@ fn redetect_all_languages_and_regions() {
     window::push_gui(gui_component::make(loading));
 }
 
-/// CLEAR CACHES (M14): empties the `tmp` and `pdftmp` folders of the
+/// CLEAR CACHES: empties the `tmp` and `pdftmp` folders of the
 /// configuration folder (Batocera's temporary and PDF folders), then
 /// reloads the games.
 fn clear_caches() {
@@ -2091,7 +2089,7 @@ pub(crate) fn add_startup_game_prompt_row(s: &mut GuiSettings) {
     );
 }
 
-/// LAUNCH THIS GAME AT STARTUP (Batocera's game configuration menu, E10):
+/// LAUNCH THIS GAME AT STARTUP (Batocera's game configuration menu):
 /// a switch for `game`, saved (settings file included) when the menu
 /// closes. For the game option menus.
 pub fn add_startup_game_switch(s: &mut GuiSettings, game: &FileDataRef) {
@@ -2108,7 +2106,7 @@ pub fn add_startup_game_switch(s: &mut GuiSettings, game: &FileDataRef) {
     });
 }
 
-/// FAST SHUTDOWN SYSTEM (M5): shuts down without saving the gamelists.
+/// FAST SHUTDOWN SYSTEM: shuts down without saving the gamelists.
 fn add_fast_shutdown(s: &mut GuiSettings, confirm_quit: bool) {
     let func: Rc<dyn Fn()> = if confirm_quit {
         Rc::new(|| {
@@ -2138,7 +2136,7 @@ fn fast_shutdown_sys_fx() {
     shutdown_sys_fx();
 }
 
-/// `GuiMenu::openQuitMenu_static(window, quickAccessMenu = true)` (M4):
+/// `GuiMenu::openQuitMenu_static(window, quickAccessMenu = true)`:
 /// the QUICK ACCESS menu SELECT opens on the system view (and SELECT
 /// closes): the quick entries (music, screensaver, manual), then the quit
 /// entries, centered on the screen.
@@ -2353,7 +2351,7 @@ impl GuiComponent for GuiMenu {
         &mut self.base
     }
 
-    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
+    /// Batocera's `onMouseClick`: a click outside the menu closes it
     /// (`delete this`).
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.menu.borrow().base().mouse_over;
@@ -2362,7 +2360,7 @@ impl GuiComponent for GuiMenu {
         })
     }
 
-    /// Batocera's `GuiMenu::hitTest` (I8): always hit, as a full-screen
+    /// Batocera's `GuiMenu::hitTest`: always hit, as a full-screen
     /// GUI, so that a click outside the menu reaches it.
     fn hit_test(
         &mut self,
@@ -2778,7 +2776,7 @@ pub(crate) mod tests {
         set_defaults();
         settings::set_string("UIMode", "Kid");
         let menu = GuiMenu::new();
-        // Batocera (M3, U1): UNLOCK USER INTERFACE MODE, INFORMATION when
+        // Batocera: UNLOCK USER INTERFACE MODE, INFORMATION when
         // it exists
         assert_eq!(labels(menu.menu()), main_entries_restricted());
         settings::set_string("UIMode", "Full");
@@ -3026,7 +3024,7 @@ pub(crate) mod tests {
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",
-                // F4, F5, V4 to V7 (gamelist_options_tests)
+                // Batocera's global game list rows
                 "SHOW FAVORITES ON TOP",
                 "SHOW FOLDERS",
                 "SHOW FOLDERS FIRST",

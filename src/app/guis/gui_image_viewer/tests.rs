@@ -443,7 +443,7 @@ fn wait_no_page_thread() {
     );
 }
 
-/// J1: a game's PDF manual, magazine and map are offered (GAME MEDIA, the
+/// A game's PDF manual, magazine and map are offered (GAME MEDIA, the
 /// game lists' `manual` action) and open the page viewer with the `pdf`
 /// feature; without it they are not offered and opening one does nothing.
 /// Offering one costs a `stat`: the PDF is parsed, and its thread started,
@@ -539,7 +539,7 @@ fn pdf_game_media_open_with_the_pdf_feature() {
     unload_systems();
 }
 
-/// J6: QUICK ACCESS > VIEW USER MANUAL opens `notice.pdf` with the `pdf`
+/// QUICK ACCESS > VIEW USER MANUAL opens `notice.pdf` with the `pdf`
 /// feature; without it the entry is not offered.
 #[test]
 fn user_manual_opens_the_pdf_notice() {
@@ -587,7 +587,7 @@ fn pdf_pages_render_in_memory() {
     assert!(zoomed.width > 100);
 }
 
-/// Batocera's mouse in the viewer (I8): the wheel and a drag across half
+/// Batocera's mouse in the viewer: the wheel and a drag across half
 /// the screen turn pages, a short drag does not, a click without a drag
 /// zooms; in the zoom, the wheel zooms by a tenth, a drag pans, the L / R
 /// / BACK prompts act.

@@ -1,6 +1,5 @@
 //! Port of `es-app/src/guis/GuiScraperStart.{h,cpp}`, with Batocera's
-//! scraper screen re-implemented from its behavior (features S24, S25,
-//! S29 of the Batocera inventory) in ES's look.
+//! scraper screen re-implemented from its behavior in ES's look.
 //!
 //! The starting point for a multi-game scrape: which games (all, those
 //! missing any or all of the media the settings ask for, those not scraped

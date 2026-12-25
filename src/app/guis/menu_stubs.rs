@@ -1,5 +1,5 @@
-//! The menu hooks of features added by later waves (Batocera features of
-//! waves 3 and 4, MiSTer system menus). Not part of RetroPie ES.
+//! The menu hooks of the features added to ES's menus (Batocera's features,
+//! MiSTer's system menus). Not part of RetroPie ES.
 //!
 //! The main menu (`gui_menu.rs`) already has a place, a label and an order
 //! for every entry of these features; it asks the hooks below whether to
@@ -57,7 +57,7 @@ pub type MenuFlagsRef = Rc<MenuFlags>;
 // Main menu entries
 // ---------------------------------------------------------------------------
 
-/// RETROACHIEVEMENTS (main menu, first entry; RetroAchievements, wave 3j).
+/// RETROACHIEVEMENTS (main menu, first entry; RetroAchievements).
 /// Batocera shows it when RetroAchievements is on with a user name.
 pub fn retro_achievements() -> Option<MenuAction> {
     crate::app::retro_achievements::main_menu_entry()
@@ -65,9 +65,9 @@ pub fn retro_achievements() -> Option<MenuAction> {
 }
 
 /// GAME SETTINGS (main menu, after UI SETTINGS: emulators, cores and their
-/// options, wave 2f / options engine). Shown when the options catalog
-/// (`es_features.cfg`) exists: without it there are no options
-/// (decision E4) and the emulator choice is in EMULATOR SETTINGS.
+/// options). Always shown; its options need the catalog
+/// (`es_features.cfg`), and without it the emulator choice is in EMULATOR
+/// SETTINGS.
 pub fn game_settings() -> Option<MenuAction> {
     // always shown: it also holds the RetroAchievements account (Batocera
     // shows GAME SETTINGS everywhere)
@@ -89,7 +89,7 @@ fn open_game_settings() {
     if crate::app::custom_features::get().is_some() {
         super::gui_system_options::add_game_settings_options(&mut s);
     }
-    // RetroAchievements (H1-H3): the profile when it is not a main menu
+    // RetroAchievements: the profile when it is not a main menu
     // entry, and the account settings
     if crate::app::retro_achievements::is_active()
         && !crate::core::settings::get_bool("RetroachievementsMenuitem")
@@ -128,13 +128,13 @@ fn open_game_settings() {
 }
 
 /// CONTROLLER SETTINGS (main menu, after CONFIGURE INPUT: players,
-/// Bluetooth pairing, guns; input, wave 3f).
+/// Bluetooth pairing, guns).
 pub fn controllers_settings() -> Option<MenuAction> {
     Some(super::gui_controllers_settings::open)
 }
 
 /// UPDATES & DOWNLOADS (main menu, before QUIT: theme and content
-/// downloads, wave 3l).
+/// downloads).
 pub fn updates_and_downloads() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
     if crate::app::mister::system::enabled() {
@@ -145,7 +145,7 @@ pub fn updates_and_downloads() -> Option<MenuAction> {
 }
 
 /// INFORMATION (main menu of the Kid and Kiosk modes, and SYSTEM SETTINGS
-/// > INFORMATION): the system information screen (wave 4).
+/// > INFORMATION): the system information screen.
 pub fn system_information() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
     if crate::app::mister::system::enabled() {
@@ -159,24 +159,23 @@ pub fn system_information() -> Option<MenuAction> {
 // ---------------------------------------------------------------------------
 
 /// SCRAPER: Batocera's scraper rows (sources, media, regions, accounts),
-/// after ES's rows and before SCRAPE NOW (scrapers, waves 3a and 3c).
+/// after ES's rows and before SCRAPE NOW.
 pub fn scraper_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     super::gui_scraper_start::add_scraper_settings_rows(s);
 }
 
 /// SOUND SETTINGS: music volume, frontend music, song titles... after
-/// ES's rows (music, wave 3d).
+/// ES's rows.
 pub fn sound_settings_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     super::gui_favorite_music_selector::add_sound_settings_rows(s, flags);
 }
 
-/// UI SETTINGS: clock, battery, overlays (overlays, wave 3e). Batocera's
-/// SHOW CLOCK and SHOW BATTERY STATUS (UI SETTINGS, the latter only with a
-/// battery), with the rows Batocera keeps elsewhere and the port has no
-/// menu for: SHOW CLOCK IN 12-HOUR FORMAT (Batocera's SYSTEM SETTINGS),
-/// SHOW NETWORK INDICATOR (its NETWORK SETTINGS) and SHOW OVERLAY WHEN
-/// VOLUME CHANGES (its SOUND SETTINGS). The window follows them as soon
-/// as the menu closes.
+/// UI SETTINGS: clock, battery, overlays. Batocera's SHOW CLOCK and SHOW
+/// BATTERY STATUS (UI SETTINGS, the latter only with a battery), with the
+/// rows Batocera keeps elsewhere and the port has no menu for: SHOW CLOCK
+/// IN 12-HOUR FORMAT (Batocera's SYSTEM SETTINGS), SHOW NETWORK INDICATOR
+/// (its NETWORK SETTINGS) and SHOW OVERLAY WHEN VOLUME CHANGES (its SOUND
+/// SETTINGS). The window follows them as soon as the menu closes.
 pub fn ui_display_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     use crate::core::components::{system_status, window_overlays};
     let apply: Option<Rc<dyn Fn()>> = Some(Rc::new(window_overlays::refresh));
@@ -218,9 +217,9 @@ pub fn ui_display_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     );
 }
 
-/// OTHER SETTINGS, video options: FPS LIMIT, framerate details
-/// (overlays, wave 3e). SHOW FRAMERATE is ES's own row (OTHER SETTINGS);
-/// Batocera's details are in its text.
+/// OTHER SETTINGS, video options: FPS LIMIT, framerate details. SHOW
+/// FRAMERATE is ES's own row (OTHER SETTINGS); Batocera's details are in
+/// its text.
 pub fn video_options_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     use crate::core::components::option_list_component::OptionListComponent;
     use crate::core::settings;
@@ -250,40 +249,39 @@ pub fn video_options_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
 }
 
 /// OTHER SETTINGS, user interface: controls (first joystick only, right
-/// stick volume, gun tolerance; input, wave 3f).
+/// stick volume, gun tolerance).
 pub fn input_options_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     super::gui_controllers_settings::add_input_options_rows(s, flags);
 }
 
-/// OTHER SETTINGS, tools: ENABLE PUBLIC WEB API ACCESS (web API, wave
-/// 3k). Batocera's change needs a reboot (`flags.reboot` and
-/// `flags.exit_reboot`).
+/// OTHER SETTINGS, tools: ENABLE PUBLIC WEB API ACCESS. Batocera's change
+/// needs a reboot (`flags.reboot` and `flags.exit_reboot`).
 pub fn web_api_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     crate::app::services::menu::add_settings_rows(s, flags);
 }
 
 /// OTHER SETTINGS, tools: FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS
-/// (hasher run, RetroAchievements, wave 3j).
+/// (hasher run, RetroAchievements).
 pub fn find_achievement_games() -> Option<MenuAction> {
     Some(crate::app::retro_achievements::find_all_games)
 }
 
 /// OTHER SETTINGS, user interface: screensaver and video options not in
-/// the screensaver menus (wave 3g).
+/// the screensaver menus.
 pub fn screensaver_video_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 
-/// OTHER SETTINGS, tools: scripting (wave 3h) has no menu entry; this
-/// hook exists so a later script manager needs no menu edit.
+/// OTHER SETTINGS, tools: scripting has no menu entry; this hook exists so
+/// a later script manager needs no menu edit.
 pub fn scripting_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 
-/// GAME SETTINGS > SAVE STATES rows and the save state manager (save
-/// states, wave 3i), shown in OTHER SETTINGS until GAME SETTINGS exists.
+/// OTHER SETTINGS, user interface: the rows of the save states and the save
+/// state manager.
 pub fn save_states_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     crate::app::save_states::add_menu_rows(s);
 }
 
 /// OTHER SETTINGS, user interface: SCREEN READER (TEXT TO SPEECH)
-/// (accessibility, wave 4e; Batocera's SYSTEM SETTINGS row). Shown even
+/// (accessibility; Batocera's SYSTEM SETTINGS row). Shown even
 /// without espeak, which is only looked for when the reader is turned on
 /// (a message then says what to install); Batocera hides the row when its
 /// build has no speech library.
@@ -306,14 +304,13 @@ pub fn accessibility_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
 // ---------------------------------------------------------------------------
 
 /// QUICK ACCESS: SKIP TO THE NEXT SONG and the favorite playlist entries
-/// while a song plays (music, wave 3d). `close` closes the quick access
-/// menu; Batocera reopens it after a song change.
+/// while a song plays. `close` closes the quick access menu; Batocera
+/// reopens it after a song change.
 pub fn quick_access_music_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
     super::gui_favorite_music_selector::add_quick_access_rows(s, close);
 }
 
-/// QUICK ACCESS: VIEW USER MANUAL (media viewers, wave 3i), shown when the
-/// manual exists.
+/// QUICK ACCESS: VIEW USER MANUAL, shown when the manual exists.
 pub fn user_manual() -> Option<MenuAction> {
     super::gui_image_viewer::user_manual()
 }
@@ -322,24 +319,23 @@ pub fn user_manual() -> Option<MenuAction> {
 // State hooks
 // ---------------------------------------------------------------------------
 
-/// Whether the background scraper runs (`ThreadedScraper::isRunning`,
-/// wave 3c).
+/// Whether the background scraper runs (`ThreadedScraper::isRunning`).
 pub fn scraper_is_running() -> bool {
     crate::app::scrapers::threaded_scraper::is_running()
 }
 
-/// Stops the background scraper (`ThreadedScraper::stop`, wave 3c).
+/// Stops the background scraper (`ThreadedScraper::stop`).
 pub fn stop_scraper() {
     crate::app::scrapers::threaded_scraper::stop();
 }
 
 // ---------------------------------------------------------------------------
-// MiSTer system menus (SYSTEM SETTINGS, wave 4; feature `mister-system`)
+// MiSTer system menus (SYSTEM SETTINGS; feature `mister-system`)
 // ---------------------------------------------------------------------------
 //
 // SYSTEM SETTINGS is shown in MiSTer mode (`mister::system::enabled()`,
-// no setting to turn it off) when at least one of these entries is filled
-// in. The backends are in `src/app/mister/system/`.
+// no setting to turn it off) when at least one of these entries is
+// available. The backends are in `src/app/mister/system/`.
 
 /// SYSTEM SETTINGS > NETWORK SETTINGS (Ethernet, Wi-Fi, shares).
 pub fn mister_network() -> Option<MenuAction> {

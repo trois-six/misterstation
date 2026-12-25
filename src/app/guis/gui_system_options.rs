@@ -1,6 +1,6 @@
-//! Batocera's option menus generated from the options engine (feature
-//! E5): ADVANCED SYSTEM OPTIONS (`GuiMenu::popSystemConfigurationGui`),
-//! ADVANCED GAME OPTIONS (`popGameConfigurationGui`), both built by
+//! Batocera's option menus generated from the options engine: ADVANCED
+//! SYSTEM OPTIONS (`GuiMenu::popSystemConfigurationGui`), ADVANCED GAME
+//! OPTIONS (`popGameConfigurationGui`), both built by
 //! `popSpecificConfigurationGui`, the global defaults of GAME SETTINGS
 //! and its PER SYSTEM ADVANCED CONFIGURATION list
 //! (`openGamesSettings`), with the rows `addFeatures` / `addFeatureItem`
@@ -17,13 +17,13 @@
 //! # Modes
 //!
 //! * Emulator mode: the EMULATOR list (emulator and core of the system or
-//!   game, D9/E2), then the options of that emulator and core
+//!   game), then the options of that emulator and core
 //!   (`custom_features::features_for`) except the MiSTer ones (`mister.`).
 //! * MiSTer mode (a `<mister>` launch on a MiSTer): a CORE list, and only
 //!   the MGL options (`mister.` keys); a system without `<emulators>`
 //!   takes the options of the catalog's `mister` emulator.
 //!
-//! Without `es_features.cfg` there are no options (gate-file, decision E4):
+//! Without `es_features.cfg` there are no options (gate-file):
 //! only the emulator choice and the startup game remain.
 //!
 //! # The emulator choice
@@ -134,8 +134,8 @@ fn has_options_in(system: &SystemData, lookups: &Lookups) -> bool {
     {
         return true;
     }
-    // no catalog, no options (decision E4; Batocera shows its built-in
-    // RetroArch options)
+    // no catalog, no options (Batocera shows its built-in RetroArch
+    // options)
     let Some(catalog) = lookups.catalog.get_or_init(custom_features::get) else {
         return false;
     };
@@ -570,7 +570,7 @@ fn add_core_variant(settings: &mut GuiSettings, ctx: &Context) {
     });
 }
 
-/// LAUNCH THIS GAME AT STARTUP (E10), in a game's menu.
+/// LAUNCH THIS GAME AT STARTUP, in a game's menu.
 fn add_startup_game(settings: &mut GuiSettings, ctx: &Context) {
     if let Some(file) = &ctx.file {
         // saved with the settings file, which keeps the system values
@@ -926,7 +926,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             }
             let list = option_list(name, &entries, &selected);
             // on a Batocera installation, `batocera-resolution`'s modes,
-            // listed while the menu is open (L2)
+            // listed while the menu is open
             if kind == Preset::VideoModes && crate::core::installation::is_batocera() {
                 super::gui_menu::fill_video_modes(&list, &selected, "", true);
             }

@@ -1,22 +1,22 @@
-//! The game menu (Batocera's `GuiGameOptions`, feature G-1), re-implemented
+//! The game menu (Batocera's `GuiGameOptions`), re-implemented
 //! from its behavior: what can be done with the selected game or folder,
 //! grouped as Batocera groups it (GAME, COLLECTIONS, OPTIONS), in ES's
 //! menu look.
 //!
-//! * GAME MEDIA (J1-J5): VIEW GAME MANUAL, VIEW GAME MAGAZINE, VIEW GAME
+//! * GAME MEDIA: VIEW GAME MANUAL, VIEW GAME MAGAZINE, VIEW GAME
 //!   MAP, VIEW FULLSCREEN VIDEO, VIEW GAME MEDIA, those the game has
 //!   (`gui_image_viewer::game_media_entries`).
-//! * GAME: SAVESTATES when the game keeps save states (K3: the SAVESTATE
-//!   MANAGER), else LAUNCH (OPEN for an image viewer system), FIND
-//!   SIMILAR GAMES... (F8), DELETE GAME (full UI mode).
-//! * COLLECTIONS (full UI mode, C7): add to / remove from the favorites
+//! * GAME: SAVESTATES when the game keeps save states (the SAVESTATE
+//!   MANAGER), else LAUNCH (OPEN for an image viewer system), FIND SIMILAR
+//!   GAMES..., DELETE GAME (full UI mode).
+//! * COLLECTIONS (full UI mode): add to / remove from the favorites
 //!   and any enabled custom collection; DELETE COLLECTION on a custom
 //!   collection's folder.
-//! * OPTIONS (full UI mode): SCRAPE (G-7), ADVANCED GAME OPTIONS (the
-//!   options engine, E4/E5: `gui_system_options::open_game_options`),
-//!   EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA. On a Batocera
-//!   installation with `evmapy`, EDIT / CREATE PADTOKEY PROFILE after
-//!   SCRAPE (`gui_key_mapping_editor`); VIEW PAD TO KEYBOARD INFORMATION
+//! * OPTIONS (full UI mode): SCRAPE, ADVANCED GAME OPTIONS (the options
+//!   engine: `gui_system_options::open_game_options`), EDIT THIS GAME'S
+//!   METADATA / EDIT FOLDER METADATA. On a Batocera installation with
+//!   `evmapy`, EDIT / CREATE PADTOKEY PROFILE after SCRAPE
+//!   (`gui_key_mapping_editor`); VIEW PAD TO KEYBOARD INFORMATION
 //!   instead of OPTIONS for a game with a mapping.
 //!
 //! Entries appear only when their feature is available: the netplay and
@@ -241,7 +241,7 @@ pub fn delete_game(file: &FileDataRef) {
 /// The most entries FIND SIMILAR GAMES lists (the most relevant first).
 pub const MAX_SIMILAR_GAMES: usize = 100;
 
-/// FIND SIMILAR GAMES (F8): the displayed games of every game system
+/// FIND SIMILAR GAMES: the displayed games of every game system
 /// similar to `name` (Batocera's relevance search), most relevant first,
 /// then by name.
 pub fn find_similar_games(name: &str) -> Vec<FileDataRef> {
@@ -354,7 +354,7 @@ pub fn pad_to_key_entry(game: &FileDataRef) -> Option<&'static str> {
 
 /// Opens the list of the games similar to `game`; picking one shows it
 /// in its system's game list.
-/// START A NETPLAY GAME (a Batocera installation, R3): HOST A NETPLAY
+/// START A NETPLAY GAME (a Batocera installation): HOST A NETPLAY
 /// GAME launches the game hosting a lobby (after the network check), with
 /// PUBLICLY ANNOUNCE GAME (`global.netplay_public_announce`), PLAYER
 /// PASSWORD and VIEWER PASSWORD (`global.netplay.password`,
@@ -564,7 +564,7 @@ impl State {
         self.close();
     }
 
-    /// SCRAPE (G-7): scrapes the game and merges the result at once.
+    /// SCRAPE: scrapes the game and merges the result at once.
     fn scrape(&self) {
         let game = self.game.get_source_file_data();
         let params = ScraperSearchParams {
@@ -669,7 +669,7 @@ impl GuiGameOptions {
                 .add_entry(label, false, Some(func), false, false, "", true);
         };
 
-        // Batocera's GAME MEDIA (J1-J5): each viewer, then the menu closes
+        // Batocera's GAME MEDIA: each viewer, then the menu closes
         let media = gui_image_viewer::game_media_entries(game);
         let cheevos = game.get_type() == FileType::Game && game.has_cheevos();
         if !media.is_empty() || cheevos {
@@ -684,7 +684,7 @@ impl GuiGameOptions {
                     }),
                 );
             }
-            // Batocera (H4): the game's achievements, with why they will
+            // Batocera: the game's achievements, with why they will
             // not unlock when the game's core lacks the `cheevos` feature
             if cheevos {
                 let (s, g) = (state.clone(), game.clone());
@@ -712,7 +712,7 @@ impl GuiGameOptions {
             menu.borrow_mut().add_group(tr("GAME"), false, true);
 
             if hooks::save_states_enabled(game) {
-                // Batocera's SAVESTATE MANAGER (K3): it launches the game
+                // Batocera's SAVESTATE MANAGER: it launches the game
                 // from the state picked
                 let (s, g) = (state.clone(), game.clone());
                 entry(
@@ -740,7 +740,7 @@ impl GuiGameOptions {
                 );
             }
 
-            // Batocera installation: START A NETPLAY GAME (R3)
+            // Batocera installation: START A NETPLAY GAME
             if crate::app::file_data::netplay::is_netplay_supported(game) {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
@@ -1028,7 +1028,7 @@ impl GuiComponent for GuiGameOptions {
         &mut self.base
     }
 
-    /// Batocera's `hitTest` (I8): always hit, as a full-screen GUI, so
+    /// Batocera's `hitTest`: always hit, as a full-screen GUI, so
     /// that a click outside the menu reaches it.
     fn hit_test(
         &mut self,
@@ -1042,7 +1042,7 @@ impl GuiComponent for GuiGameOptions {
         true
     }
 
-    /// Batocera's `onMouseClick` (I8): a press outside the menu closes
+    /// Batocera's `onMouseClick`: a press outside the menu closes
     /// it.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.menu.borrow().base().mouse_over;
@@ -1254,7 +1254,7 @@ pub(crate) mod tests {
         window::flush_deferred();
     }
 
-    /// Batocera's mouse (I8): a click outside the menu closes it, one on
+    /// Batocera's mouse: a click outside the menu closes it, one on
     /// the menu (its title) does not.
     #[test]
     fn a_click_outside_the_menu_closes_it() {
@@ -1430,7 +1430,7 @@ pub(crate) mod tests {
         ext::set_custom_collections(&[]);
 
         // never on a MiSTer; in plain ES mode with netplay on, for a
-        // command with %NETPLAY% (the owner's decision of 2026-11-21)
+        // command with %NETPLAY%
         crate::core::system_conf::set("global.netplay", "1");
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));
         assert!(!labels(&open(&contra)).contains(&"START A NETPLAY GAME".to_owned()));

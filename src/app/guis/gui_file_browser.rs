@@ -1,5 +1,4 @@
-//! A gamepad file and folder picker (Batocera's `GuiFileBrowser`, feature
-//! A9).
+//! A gamepad file and folder picker (Batocera's `GuiFileBrowser`).
 //!
 //! A menu listing one folder: `..` first, then the subfolders, then the
 //! files of the requested kinds ([`FileTypes`]), each group sorted by name
@@ -109,9 +108,9 @@ pub fn get_directory_files(path: &str) -> Vec<FileInfo> {
     list
 }
 
-/// `Paths::getScreenShotPath()` (`screenshots` in `emulationstation.ini`,
-/// feature A3). Unset (the default), the home folder stands in for it:
-/// Batocera shows an empty browser there.
+/// `Paths::getScreenShotPath()` (`screenshots` in `emulationstation.ini`).
+/// Unset (the default), the home folder stands in for it: Batocera shows an
+/// empty browser there.
 fn screenshots_path() -> String {
     let path = paths::get().screenshots.clone();
     if path.is_empty() {
@@ -164,9 +163,9 @@ fn file_icon(types: FileTypes, ext: &str) -> Option<&'static str> {
 
 // Batocera prefixes the entries with FontAwesome glyphs (U+F0A0 drive,
 // U+F07C folder, U+F03E image, U+F03D video, U+F02D document). The menu
-// font has no such glyphs until the icon font arrives (feature A5): the
-// files get no prefix, and the folders end with a `/` so they stay
-// distinguishable from the files.
+// font has no such glyphs until the icon font arrives: the files get no
+// prefix, and the folders end with a `/` so they stay distinguishable from
+// the files.
 const IMAGE_ICON: &str = "";
 const VIDEO_ICON: &str = "";
 const DOCUMENT_ICON: &str = "";

@@ -1,7 +1,6 @@
 //! MiSTer mode: where a new favorite goes in Main_MiSTer's favorites.
-//! Not an ES file (MiSTerStation addition, the owner's decision of
-//! 2026-12-15: Degauss's choice of a place); the favorites themselves are
-//! `mister::favorites`'s.
+//! Not an ES file (MiSTerStation addition: Degauss's choice of a place);
+//! the favorites themselves are `mister::favorites`'s.
 //!
 //! When ES's favorite flag of a game is set from the UI (the favorite
 //! action, the game menu, the metadata editor) and Main's favorites

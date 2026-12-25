@@ -7,7 +7,7 @@
 //! (`this` in ES: the editors, the metadata, the callbacks) is shared with
 //! them through `Inner`; `delete this` is [`window::remove_gui`].
 //!
-//! # Batocera (feature G-2)
+//! # Batocera
 //!
 //! Re-implemented from Batocera's behavior, ES's rows and look kept:
 //!
@@ -1029,7 +1029,7 @@ impl GuiComponent for GuiMetaDataEd {
         &mut self.base
     }
 
-    /// Batocera's `hitTest` (I8): always hit, as a full-screen GUI, so
+    /// Batocera's `hitTest`: always hit, as a full-screen GUI, so
     /// that a click outside the editor reaches it.
     fn hit_test(
         &mut self,
@@ -1043,12 +1043,11 @@ impl GuiComponent for GuiMetaDataEd {
         true
     }
 
-    /// Batocera's `onMouseClick` (I8): a press outside the editor closes
+    /// Batocera's `onMouseClick`: a press outside the editor closes
     /// it.
     ///
-    /// Owner's decision (review W2-3): it closes as BACK does (asking to
-    /// save the changes, when there are some); Batocera's `delete this`
-    /// discarded them.
+    /// It closes as BACK does (asking to save the changes, when there are
+    /// some); Batocera's `delete this` discarded them.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.background.borrow().base().mouse_over;
         crate::core::mouse::menu_background_click(button, pressed, over, || {
@@ -1289,7 +1288,7 @@ mod tests {
         "REGION",
     ];
 
-    /// Batocera's mouse (I8): a click outside the editor's frame closes it
+    /// Batocera's mouse: a click outside the editor's frame closes it
     /// without saving, one on the frame (its title) does not.
     #[test]
     fn a_click_outside_the_editor_closes_it() {
@@ -1314,7 +1313,7 @@ mod tests {
         assert!(window::peek_gui_id() != Some(id));
         assert!(log.borrow().is_empty(), "{:?}", log.borrow());
 
-        // with a change, it asks to save, as BACK does (review W2-3)
+        // with a change, it asks to save, as BACK does
         let gui = open(&zelda, false, &log);
         let (name, _) = editor(&gui, "name");
         name.borrow_mut().set_value("Zelda II");

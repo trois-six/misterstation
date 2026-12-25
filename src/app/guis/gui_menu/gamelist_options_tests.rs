@@ -1,6 +1,6 @@
-//! The global game list rows of Batocera's USER INTERFACE SETTINGS (F4,
-//! F5, V4 to V7: GAMELIST OPTIONS and ICONS) in ES's UI SETTINGS, outside
-//! a Batocera installation (RetroPie / ES files and MiSTer): the rows, the
+//! The global game list rows of Batocera's USER INTERFACE SETTINGS
+//! (GAMELIST OPTIONS and ICONS) in ES's UI SETTINGS, outside a Batocera
+//! installation (RetroPie / ES files and MiSTer): the rows, the
 //! keys they save, the per-system overrides of VIEW CUSTOMIZATION winning
 //! over them, and the game lists following them.
 

@@ -144,7 +144,7 @@ fn game_settings_rows() {
         ]
     ));
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
-    // the modes come from another thread (L2): AUTO until then
+    // the modes come from another thread: AUTO until then
     let (names, _) = options::<String>(&menu, pos(&labels, "VIDEO MODE"));
     assert_eq!(names, ["AUTO"]);
     run_posted();
@@ -1087,7 +1087,7 @@ fn run_posted() {
     }
 }
 
-/// L2: the stored mode shows until the modes come, then stays selected
+/// The stored mode shows until the modes come, then stays selected
 /// when offered, else AUTO (Batocera); a choice made meanwhile is kept.
 #[test]
 fn video_modes_come_while_the_menu_is_open() {

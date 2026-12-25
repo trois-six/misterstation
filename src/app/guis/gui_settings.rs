@@ -23,7 +23,7 @@
 //! controller" is "the stack holds more than one GUI" (see
 //! [`delete_guis_above_view_controller`]).
 //!
-//! # Settings-menu framework (Batocera, features A4 and A9)
+//! # Settings-menu framework (Batocera)
 //!
 //! Batocera builds every new menu from this template, with one-line
 //! helpers: rows bound to a setting ([`GuiSettings::add_switch`],
@@ -38,7 +38,7 @@
 //!
 //! Batocera's `storeInSettings = false` stores into `batocera.conf`
 //! (`SystemConf`); the port's system-level keys live in `es_settings.cfg`
-//! too (feature A1, [`system_conf`]).
+//! too ([`system_conf`]).
 
 use std::cell::{Cell, RefCell};
 #[cfg(test)]
@@ -925,14 +925,14 @@ impl GuiComponent for GuiSettings {
         &mut self.base
     }
 
-    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it.
+    /// Batocera's `onMouseClick`: a click outside the menu closes it.
     ///
-    /// Owner's decision (review W2-3): it closes as BACK does (`close()`:
-    /// saved, then the finalize step), so what the menu changed is applied
-    /// and written. Batocera's `delete this` discarded it (its
-    /// `~GuiSettings` is empty), while RetroPie's destructor saves without
-    /// finalizing: the collections menu, the scraper settings or the
-    /// keyboard-to-pads menu were left half applied.
+    /// It closes as BACK does (`close()`: saved, then the finalize step),
+    /// so what the menu changed is applied and written. Batocera's `delete
+    /// this` discarded it (its `~GuiSettings` is empty), while RetroPie's
+    /// destructor saves without finalizing: the collections menu, the
+    /// scraper settings or the keyboard-to-pads menu were left half
+    /// applied.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.menu.borrow().base().mouse_over;
         crate::core::mouse::menu_background_click(button, pressed, over, || self.close())
@@ -1339,9 +1339,8 @@ mod tests {
         settings::set_bool("QuickSystemSelect", true);
     }
 
-    /// The mouse (I8, review W2-3): a click outside the menu closes it as
-    /// BACK does: saved and finalized; a click on it (its title) does
-    /// not.
+    /// The mouse: a click outside the menu closes it as BACK does: saved
+    /// and finalized; a click on it (its title) does not.
     #[test]
     fn a_click_outside_saves_finalizes_and_closes() {
         use crate::core::mouse::test_util as mouse;
@@ -1382,11 +1381,11 @@ mod tests {
         (p.x as i32, p.y as i32)
     }
 
-    /// Owner's decision (2026-11-27), a deviation from Batocera: in a menu
-    /// a gun's shot that hits no element confirms the selected row, on
-    /// the menu's title or outside its frame (a mouse click there closes
-    /// it); a shot on a row selects and confirms it; the off-screen
-    /// trigger is BACK; with no row, a shot does nothing.
+    /// Deviation from Batocera: in a menu a gun's shot that hits no element
+    /// confirms the selected row, on the menu's title or outside its frame
+    /// (a mouse click there closes it); a shot on a row selects and
+    /// confirms it; the off-screen trigger is BACK; with no row, a shot
+    /// does nothing.
     #[test]
     fn a_gun_shot_on_no_element_confirms_the_selected_row() {
         use crate::core::mouse::test_util as mouse;
@@ -1457,7 +1456,7 @@ mod tests {
             window::flush_deferred();
             assert_eq!(window::peek_gui_id(), Some(id));
         }
-        // the second button (off screen trigger): BACK, as before
+        // the second button (off screen trigger): BACK
         mouse::gun_button(3, true, 1, 1);
         mouse::gun_button(3, false, 1, 1);
         window::flush_deferred();

@@ -314,7 +314,7 @@ fn the_scraper_settings_rows() {
             "Libretro"
         ]
     );
-    // Libretro only when chosen (the owner's decision of 2026-12-18)
+    // Libretro only when chosen
     assert_eq!(
         ticked,
         [

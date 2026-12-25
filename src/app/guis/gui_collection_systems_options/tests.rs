@@ -586,9 +586,8 @@ fn named_dynamic_collection_opens_its_filters() {
     set_defaults();
 }
 
-/// Off a Batocera installation the defaults are ES's order (owner's
-/// decision of 2026-11-11): SORT SYSTEMS shows NO, and closing the menu
-/// untouched writes no sort.
+/// Off a Batocera installation the defaults are ES's order: SORT SYSTEMS
+/// shows NO, and closing the menu untouched writes no sort.
 #[test]
 fn the_system_sort_shows_es_order_by_default() {
     let env = Env::new();

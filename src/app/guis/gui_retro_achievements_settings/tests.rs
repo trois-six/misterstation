@@ -80,8 +80,8 @@ const HARDCORE_ROW: usize = 4;
 
 /// On a MiSTer whose Main_MiSTer earns achievements: the menu shows the
 /// account and hardcore switch of Main_MiSTer's configuration, and a
-/// close changes in it only what the user changed (review W2-1: a close
-/// erased the hand-written account and reset hardcore).
+/// close changes in it only what the user changed (not a hand-written
+/// account, nor hardcore).
 #[test]
 fn mister_with_unlocking_edits_main_mister_s_configuration() {
     let (_env, _t) = setup();

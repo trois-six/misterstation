@@ -1,7 +1,6 @@
 //! The netplay lobby of a Batocera installation and of plain ES mode
-//! (Batocera 43.1's `GuiNetPlay`, feature R2 of the Batocera inventory),
-//! re-implemented from its behavior. Not part of RetroPie ES, never shown
-//! on a MiSTer (`netplay::is_offered`).
+//! (Batocera 43.1's `GuiNetPlay`), re-implemented from its behavior. Not
+//! part of RetroPie ES, never shown on a MiSTer (`netplay::is_offered`).
 //!
 //! CONNECT TO NETPLAY lists the RetroArch games open to join: the rooms
 //! of the libretro lobby (`global.netplay.lobby`, else
@@ -45,8 +44,8 @@
 //!   ordering (undefined behavior of `std::sort`): a stable sort on the
 //!   same keys (same ROM first, then core here among the others);
 //! * the address, port and relay session of a room went into the launch
-//!   command as arguments, straight from a list fetched over plain HTTP
-//!   (SEC-13): a room announcing a value an emulator cannot be given
+//!   command as arguments, straight from a list fetched over plain HTTP: a
+//!   room announcing a value an emulator cannot be given
 //!   ([`is_room_joinable`]) is logged and left out of the list.
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -239,7 +238,7 @@ pub fn parse_lobby(json: &str, only_relay: bool) -> Option<Vec<Room>> {
         if only_relay && room.host_method != 3 {
             continue;
         }
-        // SEC-13: the list comes over plain HTTP; a room announcing an
+        // The list comes over plain HTTP; a room announcing an
         // address, a port or a relay session an emulator cannot be given
         // is refused here, so that it is never shown nor joined
         if !is_room_joinable(&room) {
@@ -281,7 +280,7 @@ pub fn parse_ad_packet(packet: &[u8], ip: &str) -> Option<Room> {
     let content = field(NETPLAY_HOST_LONGSTR_LEN);
     let subsystem_name = field(NETPLAY_HOST_LONGSTR_LEN);
     let has_password = be(12) != 0;
-    // SEC-13: the port is read from the answer of a host on the network
+    // The port is read from the answer of a host on the network
     let port = i32::try_from(be(8)).unwrap_or(0);
     if !netplay::is_valid_port(port) {
         log::error!("GuiNetPlay - a LAN host announced {port} as its port");
@@ -964,7 +963,7 @@ impl State {
         let Some(file) = entry.file_data.clone() else {
             return;
         };
-        // SEC-13: the lists leave such a room out; the last barrier
+        // The lists leave such a room out; the last barrier
         if !is_room_joinable(&entry.room) {
             return;
         }
@@ -1015,8 +1014,8 @@ impl State {
 
 /// Whether `room` can be joined: the address, port and relay session it
 /// announces are ones an emulator can be given
-/// ([`netplay::are_options_usable`], SEC-13). A room that cannot is
-/// logged once and left out of the list.
+/// ([`netplay::are_options_usable`]). A room that cannot is logged once and
+/// left out of the list.
 #[must_use]
 pub fn is_room_joinable(room: &Room) -> bool {
     netplay::are_options_usable(&client_options(room))
@@ -1198,7 +1197,7 @@ impl GuiComponent for GuiNetPlay {
         &mut self.base
     }
 
-    /// Batocera's `hitTest` (I8): always hit, as a full-screen GUI, so
+    /// Batocera's `hitTest`: always hit, as a full-screen GUI, so
     /// that a click outside the lobby reaches it.
     fn hit_test(
         &mut self,
@@ -1212,7 +1211,7 @@ impl GuiComponent for GuiNetPlay {
         true
     }
 
-    /// Batocera's `onMouseClick` (I8): a press outside the lobby closes
+    /// Batocera's `onMouseClick`: a press outside the lobby closes
     /// it.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         let over = self.menu.borrow().base().mouse_over;
