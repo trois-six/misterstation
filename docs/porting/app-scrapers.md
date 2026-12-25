@@ -5,14 +5,14 @@ description: "How scraping works: ES's TheGamesDB and ScreenScraper scrapers in 
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
 sources:
-  - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
-  - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
-  - { id: es-gamesdb, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/GamesDBJSONScraper.cpp, title: GamesDBJSONScraper.cpp }
-  - { id: es-gamesdb-res, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/GamesDBJSONScraperResources.cpp, title: GamesDBJSONScraperResources.cpp }
-  - { id: es-screenscraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.cpp, title: ScreenScraper.cpp }
-  - { id: es-screenscraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.h, title: ScreenScraper.h }
-  - { id: es-cmdline, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/ScraperCmdLine.cpp, title: ScraperCmdLine.cpp }
-  - { id: es-search-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/ScraperSearchComponent.cpp, title: ScraperSearchComponent.cpp }
+  - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
+  - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/Scraper.h, title: Scraper.h }
+  - { id: es-gamesdb, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/GamesDBJSONScraper.cpp, title: GamesDBJSONScraper.cpp }
+  - { id: es-gamesdb-res, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/GamesDBJSONScraperResources.cpp, title: GamesDBJSONScraperResources.cpp }
+  - { id: es-screenscraper, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/ScreenScraper.cpp, title: ScreenScraper.cpp }
+  - { id: es-screenscraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/scrapers/ScreenScraper.h, title: ScreenScraper.h }
+  - { id: es-cmdline, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/ScraperCmdLine.cpp, title: ScraperCmdLine.cpp }
+  - { id: es-search-component, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/components/ScraperSearchComponent.cpp, title: ScraperSearchComponent.cpp }
   - { id: rapidjson, resource: https://github.com/Tencent/rapidjson/blob/v1.1.0/include/rapidjson/reader.h, title: RapidJSON 1.1.0 reader.h }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }

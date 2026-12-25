@@ -6,16 +6,16 @@ tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
 sources:
   - id: es-gl14
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer_GL14.cpp
     title: ES Renderer_GL14.cpp
   - id: es-gles10
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GLES10.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer_GLES10.cpp
     title: ES Renderer_GLES10.cpp
   - id: es-renderer
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer.cpp
     title: ES Renderer.cpp (createWindow, init)
   - id: es-cmake
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/CMakeLists.txt
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/CMakeLists.txt
     title: ES CMakeLists.txt (GLSystem, USE_GL21, USE_GLES1)
   - id: glx-create-context
     resource: https://registry.khronos.org/OpenGL/extensions/ARB/GLX_ARB_create_context.txt

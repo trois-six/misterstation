@@ -5,7 +5,7 @@ resources/opensans_hebrew_condensed_regular.ttf)
 resources/opensans_hebrew_condensed_light.ttf and
 resources/opensans_hebrew_condensed_regular.ttf are EmulationStation's
 Open Sans Hebrew Condensed fonts (resources/ of RetroPie
-EmulationStation d9efd746a983a382d9fe031b5336317455dd0d4d), unmodified:
+EmulationStation 3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7), unmodified:
 ES's menu fonts. EmulationStation's licence text for them
 (opensans_license.txt, which named their place in ES's tree,
 data/resources/ and data/converted) follows:

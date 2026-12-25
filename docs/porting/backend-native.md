@@ -6,13 +6,13 @@ tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano
 status: stable
 sources:
   - id: es-inputmanager
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/InputManager.cpp
     title: EmulationStation InputManager.cpp
   - id: es-inputconfig
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/InputConfig.h
     title: EmulationStation InputConfig.h
   - id: es-renderer
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer.cpp
     title: EmulationStation Renderer.cpp
   - id: sdl-sysjoystick
     resource: https://github.com/libsdl-org/SDL/blob/release-2.26.5/src/joystick/linux/SDL_sysjoystick.c

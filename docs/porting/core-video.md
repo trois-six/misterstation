@@ -5,17 +5,17 @@ description: "How MiSTerStation plays videos: ES's component with its libVLC and
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
 sources:
-  - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
-  - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
-  - { id: es-vlc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoVlcComponent.cpp, title: VideoVlcComponent.cpp }
-  - { id: es-vlc-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoVlcComponent.h, title: VideoVlcComponent.h }
-  - { id: es-omx, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoPlayerComponent.cpp, title: VideoPlayerComponent.cpp }
-  - { id: es-video-view, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/VideoGameListView.cpp, title: VideoGameListView.cpp }
-  - { id: es-grid-view, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/GridGameListView.cpp, title: GridGameListView.cpp }
-  - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
-  - { id: es-theme, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
-  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
-  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+  - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
+  - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
+  - { id: es-vlc, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/VideoVlcComponent.cpp, title: VideoVlcComponent.cpp }
+  - { id: es-vlc-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/VideoVlcComponent.h, title: VideoVlcComponent.h }
+  - { id: es-omx, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/VideoPlayerComponent.cpp, title: VideoPlayerComponent.cpp }
+  - { id: es-video-view, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/views/gamelist/VideoGameListView.cpp, title: VideoGameListView.cpp }
+  - { id: es-grid-view, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/views/gamelist/GridGameListView.cpp, title: GridGameListView.cpp }
+  - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
+  - { id: es-theme, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
+  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Settings.cpp, title: Settings.cpp }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/main.cpp, title: main.cpp }
   - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz, title: FFmpeg 9.0.3 }
   - { id: vlc-subtitles, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/subtitles.c, title: "libVLC 3.0 subtitles_Detect (src/input/subtitles.c)" }
   - { id: vlc-input, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/input.c, title: "libVLC 3.0 LoadSlaves (src/input/input.c)" }

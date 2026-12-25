@@ -10,15 +10,15 @@ sources:
   - { id: b-log, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Log.cpp, title: "Batocera Log.cpp" }
   - { id: app-data, resource: /porting/app-data.md, title: "Data model porting notes" }
   - { id: batocera-theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect porting notes" }
-  - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
-  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSettings.cpp, title: GuiSettings.cpp }
-  - { id: es-ss-options, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiScreensaverOptions.cpp, title: GuiScreensaverOptions.cpp }
-  - { id: es-ss-general, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: GuiGeneralScreensaverOptions.cpp }
-  - { id: es-ss-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiVideoScreensaverOptions.cpp, title: GuiVideoScreensaverOptions.cpp }
-  - { id: es-ss-slideshow, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp, title: GuiSlideshowScreensaverOptions.cpp }
-  - { id: es-collections, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: GuiCollectionSystemsOptions.cpp }
-  - { id: es-random, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiRandomCollectionOptions.cpp, title: GuiRandomCollectionOptions.cpp }
-  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+  - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
+  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiSettings.cpp, title: GuiSettings.cpp }
+  - { id: es-ss-options, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiScreensaverOptions.cpp, title: GuiScreensaverOptions.cpp }
+  - { id: es-ss-general, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: GuiGeneralScreensaverOptions.cpp }
+  - { id: es-ss-video, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiVideoScreensaverOptions.cpp, title: GuiVideoScreensaverOptions.cpp }
+  - { id: es-ss-slideshow, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp, title: GuiSlideshowScreensaverOptions.cpp }
+  - { id: es-collections, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: GuiCollectionSystemsOptions.cpp }
+  - { id: es-random, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiRandomCollectionOptions.cpp, title: GuiRandomCollectionOptions.cpp }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/main.cpp, title: main.cpp }
   - { id: core-guis, resource: /porting/core-guis.md, title: Core GUIs porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }

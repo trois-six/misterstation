@@ -6,7 +6,7 @@ tags: [renderer, software, motion, half-size, de10-nano, mister, performance]
 status: stable
 sources:
   - id: es-image-component
-    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp
+    resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ImageComponent.cpp
     title: EmulationStation ImageComponent.cpp
 ---
 

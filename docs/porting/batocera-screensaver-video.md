@@ -5,7 +5,7 @@ description: "Batocera's screensaver options (game info, clock, decorations, cus
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
 sources:
-  - { id: es-screensaver, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp", title: "EmulationStation SystemScreenSaver.cpp" }
+  - { id: es-screensaver, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemScreenSaver.cpp", title: "EmulationStation SystemScreenSaver.cpp" }
   - { id: b-screensaver, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemScreenSaver.cpp", title: "Batocera SystemScreenSaver.cpp" }
   - { id: core-video, resource: "/porting/core-video.md", title: "Video porting notes" }
   - { id: b43-screensaver, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SystemScreenSaver.cpp", title: "Batocera 43.1 SystemScreenSaver.cpp (suspend)" }

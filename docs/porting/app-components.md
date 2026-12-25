@@ -5,10 +5,10 @@ description: "The components game lists are made of (text list, rating stars, im
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
 sources:
-  - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
-  - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
-  - { id: es-gridtile, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/GridTileComponent.cpp, title: GridTileComponent.cpp }
-  - { id: es-imagegrid, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageGridComponent.h, title: ImageGridComponent.h }
+  - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
+  - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
+  - { id: es-gridtile, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/GridTileComponent.cpp, title: GridTileComponent.cpp }
+  - { id: es-imagegrid, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ImageGridComponent.h, title: ImageGridComponent.h }
 ---
 
 # Game list components

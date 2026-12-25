@@ -5,19 +5,19 @@ description: "The components every screen is made of (images, texts, buttons, sw
 tags: [porting, es-core, components, window, help, theme]
 status: draft
 sources:
-  - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
-  - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
-  - { id: es-text, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/TextComponent.cpp, title: TextComponent.cpp }
-  - { id: es-animated, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/AnimatedImageComponent.cpp, title: AnimatedImageComponent.cpp }
-  - { id: es-busy, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/BusyComponent.cpp, title: BusyComponent.cpp }
-  - { id: es-button, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ButtonComponent.cpp, title: ButtonComponent.cpp }
-  - { id: es-switch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/SwitchComponent.cpp, title: SwitchComponent.cpp }
-  - { id: es-slider, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/SliderComponent.cpp, title: SliderComponent.cpp }
-  - { id: es-help, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/HelpComponent.cpp, title: HelpComponent.cpp }
-  - { id: es-grid, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentGrid.cpp, title: ComponentGrid.cpp }
-  - { id: es-help-style, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HelpStyle.cpp, title: HelpStyle.cpp }
-  - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: Window.cpp }
-  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
+  - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
+  - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
+  - { id: es-text, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/TextComponent.cpp, title: TextComponent.cpp }
+  - { id: es-animated, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/AnimatedImageComponent.cpp, title: AnimatedImageComponent.cpp }
+  - { id: es-busy, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/BusyComponent.cpp, title: BusyComponent.cpp }
+  - { id: es-button, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ButtonComponent.cpp, title: ButtonComponent.cpp }
+  - { id: es-switch, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/SwitchComponent.cpp, title: SwitchComponent.cpp }
+  - { id: es-slider, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/SliderComponent.cpp, title: SliderComponent.cpp }
+  - { id: es-help, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/HelpComponent.cpp, title: HelpComponent.cpp }
+  - { id: es-grid, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ComponentGrid.cpp, title: ComponentGrid.cpp }
+  - { id: es-help-style, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/HelpStyle.cpp, title: HelpStyle.cpp }
+  - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Window.cpp, title: Window.cpp }
+  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
 ---
 
 # Base components and Window

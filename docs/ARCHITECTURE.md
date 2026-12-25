@@ -6,7 +6,7 @@ tags: [architecture, porting, rendering, ownership]
 status: stable
 sources:
   - id: es
-    resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
+    resource: https://github.com/RetroPie/EmulationStation/tree/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7
     title: EmulationStation (RetroPie fork)
   - id: main-mister
     resource: https://github.com/MiSTer-devel/Main_MiSTer
@@ -19,7 +19,7 @@ sources:
 # MiSTerStation architecture and porting rules
 
 MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie
-fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`)[^es]. It
+fork, `github.com/RetroPie/EmulationStation`, commit `3ab8be6c`)[^es]. It
 looks and behaves like ES; its code may be organized differently, because
 only what can be observed matters to a user, a theme or a file. On top of ES
 it adds Batocera's features and the MiSTer's system settings
@@ -286,7 +286,7 @@ Read-only checkouts for porting (do not modify):
 
 * ES: `target/ref/es`, a clone of
   `https://github.com/RetroPie/EmulationStation` at
-  `d9efd746a983a382d9fe031b5336317455dd0d4d`
+  `3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7`
 * Main_MiSTer: `target/ref/main`, a clone of
   `https://github.com/MiSTer-devel/Main_MiSTer`
 

@@ -9,7 +9,7 @@ sources:
   - { id: degauss-zip, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/docs/zip-libraries.md", title: "Degauss docs/zip-libraries.md v1.3.4 (behaviour only)" }
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, findPrefixDir)" }
   - { id: main-mra, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/arcade/mra_loader.cpp", title: "Main_MiSTer support/arcade/mra_loader.cpp (set_arcade_root, get_arcade_root, the rom and part zips)" }
-  - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (populateFolder)" }
+  - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (populateFolder)" }
 ---
 
 # Scope

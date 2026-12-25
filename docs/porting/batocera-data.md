@@ -13,7 +13,7 @@ sources:
   - { id: bato-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp (checkCrc32, checkMd5)" }
   - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
   - { id: bato-resources, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/resources, title: "Batocera resources (genres.xml, gamesdb.xml, arcaderoms.xml)" }
-  - { id: es-mamenames, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: "EmulationStation MameNames.cpp" }
+  - { id: es-mamenames, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/MameNames.cpp, title: "EmulationStation MameNames.cpp" }
 ---
 
 # Batocera reference data

@@ -5,7 +5,7 @@ description: "How MiSTerStation recognizes a Batocera theme, loads it with Batoc
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
 sources:
-  - { id: es-theme-data, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp", title: "RetroPie ThemeData.cpp" }
+  - { id: es-theme-data, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/ThemeData.cpp", title: "RetroPie ThemeData.cpp" }
   - { id: batocera-theme-data, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp", title: "Batocera ThemeData.cpp" }
   - { id: theme-format, resource: "/porting/batocera-theme-format.md", title: "Batocera theme format" }
   - { id: batocera-platform, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/Platform.cpp", title: "Batocera Platform.cpp (getArchString)" }

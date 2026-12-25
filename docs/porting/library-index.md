@@ -7,8 +7,8 @@ status: draft
 sources:
   - { id: study, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: app-data, resource: app-data.md, title: "App data model: porting notes (Threaded loading, Gamelist recovery)" }
-  - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (populateFolder, loadSystem)" }
-  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist)" }
+  - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (populateFolder, loadSystem)" }
+  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist)" }
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss", title: "Degauss README (a persistent index of about 300 bytes a game)" }
 ---
 

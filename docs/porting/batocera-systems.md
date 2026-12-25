@@ -10,7 +10,7 @@ sources:
   - { id: batocera-file-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp (content files)" }
   - { id: batocera-platform-id, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/PlatformId.cpp, title: "Batocera PlatformId.cpp" }
   - { id: batocera-fs, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/FileSystemUtil.cpp, title: "Batocera FileSystemUtil.cpp (FileCache, preloadFileSystemCache)" }
-  - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp, title: "RetroPie SystemData.cpp" }
+  - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp, title: "RetroPie SystemData.cpp" }
 ---
 
 # Batocera systems

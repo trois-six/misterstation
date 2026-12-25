@@ -12,7 +12,7 @@ sources:
   - { id: lr-db, resource: "https://github.com/libretro/libretro-database", title: "libretro-database (rdb/, CC BY-SA 4.0)" }
   - { id: lr-thumbs, resource: "https://github.com/libretro-thumbnails/libretro-thumbnails", title: "libretro-thumbnails (Named_Boxarts, Named_Snaps, Named_Titles)" }
   - { id: lr-docs, resource: "https://docs.libretro.com/guides/roms-playlists-thumbnails/", title: "libretro docs: ROMs, playlists and thumbnails (thumbnail file names)" }
-  - { id: es-multi, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiScraperMulti.cpp", title: "EmulationStation GuiScraperMulti::acceptResult (updateGamelist per game)" }
+  - { id: es-multi, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/guis/GuiScraperMulti.cpp", title: "EmulationStation GuiScraperMulti::acceptResult (updateGamelist per game)" }
   - { id: bat-threaded, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ThreadedScraper.cpp", title: "Batocera ThreadedScraper::acceptResult (saveToGamelistRecovery)" }
   - { id: scrapers, resource: /porting/app-scrapers.md, title: "Scrapers porting notes" }
   - { id: update, resource: /porting/mister-system-update.md, title: "MiSTer native updater (optional databases)" }

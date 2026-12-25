@@ -14,7 +14,7 @@ sources:
   - { id: b43-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (getlaunchCommand)" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: retroarch, resource: https://github.com/libretro/RetroArch/blob/v1.19.1/retroarch.c, title: "RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)" }
-  - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
+  - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
 ---
 
 # Batocera file data and launch

@@ -45,7 +45,7 @@ set -eu
 cd "$(dirname "$0")/.."
 root_dir=$(pwd)
 
-es_commit=d9efd746a983a382d9fe031b5336317455dd0d4d
+es_commit=3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7
 pugixml_commit=ee86beb30e4973f5feffe3ce63bfa4fbadf72f38 # v1.15, ES's submodule
 carbon_commit=b09973e0b0c589cb11fe772c169a6ff5d588b390
 

@@ -18,8 +18,8 @@ sources:
   - { id: main-advanced-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/menu.cpp", title: "Main_MiSTer menu.cpp at fb7d444c (Button/Key remap: MENU_JOYKBDMAP, MENU_ADVANCED_MAP_*)" }
   - { id: main-advanced-capture, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/joymapping.cpp", title: "Main_MiSTer joymapping.cpp at fb7d444c (map_advanced_key, get_jkmap_name, load_map, finish_map_setting)" }
   - { id: main-autofire, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/autofire.cpp", title: "Main_MiSTer autofire.cpp at fb7d444c (autofire rates and their names)" }
-  - { id: es-inputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp", title: "EmulationStation InputConfig.cpp" }
-  - { id: es-guiinputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp", title: "EmulationStation GuiInputConfig.cpp" }
+  - { id: es-inputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/InputConfig.cpp", title: "EmulationStation InputConfig.cpp" }
+  - { id: es-guiinputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiInputConfig.cpp", title: "EmulationStation GuiInputConfig.cpp" }
   - { id: sdl, resource: "https://github.com/libsdl-org/SDL/blob/release-2.26.5/src/joystick/linux/SDL_sysjoystick.c", title: "SDL 2.26.5 Linux joystick driver (button, axis and hat numbering)" }
 ---
 

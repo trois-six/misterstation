@@ -17,9 +17,9 @@ sources:
   - { id: main-sxmlc, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/sxmlc.c", title: "Main_MiSTer sxmlc.c (XML parser: entity decoding)" }
   - { id: main-audio, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/audio.cpp", title: "Main_MiSTer audio.cpp (set_volume)" }
   - { id: kernel-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb kernel framebuffer driver" }
-  - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData::launchGame" }
-  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData::loadSystem" }
-  - { id: es-systems-md, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/SYSTEMS.md", title: "EmulationStation SYSTEMS.md" }
+  - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/FileData.cpp", title: "EmulationStation FileData::launchGame" }
+  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp", title: "EmulationStation SystemData::loadSystem" }
+  - { id: es-systems-md, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/SYSTEMS.md", title: "EmulationStation SYSTEMS.md" }
   - { id: zaparoo-mgl, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/mgl/mgl.go", title: "Zaparoo MGL generator" }
   - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
   - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }

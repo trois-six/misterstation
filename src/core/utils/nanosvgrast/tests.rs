@@ -200,7 +200,7 @@ fn fnv1a(data: &[u8]) -> u64 {
 }
 
 /// Rasters compared with ES's nanosvg (`nanosvg.h` and `nanosvgrast.h`
-/// of ES `d9efd746`, compiled as ES compiles them: C++, GCC `-O2`,
+/// of ES `3ab8be6c`, compiled as ES compiles them: C++, GCC `-O2`,
 /// x86-64): their FNV-1a hashes. The SVG files of the resources and of the
 /// carbon theme are compared with ES itself by the reference tests
 /// (`tests/es_reference_font.rs`, `svg_pixels`).

@@ -6,7 +6,7 @@ tags: [rules, porting, conventions]
 status: stable
 sources:
   - id: es
-    resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
+    resource: https://github.com/RetroPie/EmulationStation/tree/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7
     title: EmulationStation (RetroPie fork)
   - id: okf
     resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/a1a9aa5d954a24e75389cf54f73d9aefd8b824cb/okf/SPEC.md
@@ -19,7 +19,7 @@ sources:
 # Project
 
 MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie fork,
-commit `d9efd746`)[^es]. Every feature, screen, setting, behavior and
+commit `3ab8be6c`)[^es]. Every feature, screen, setting, behavior and
 quirk of ES must be reproduced. Nothing is simplified, skipped or
 "improved" in behavior; the port must only be faster and lighter. The one
 exception: **ES bugs are fixed, not copied** (see the porting rules). ES
@@ -162,7 +162,7 @@ The full rules, layout and ownership model are in
 
 ES reference checkout (read-only) for porting work: `target/ref/es`
 (if missing, clone `https://github.com/RetroPie/EmulationStation` there
-and check out `d9efd746a983a382d9fe031b5336317455dd0d4d`). Main_MiSTer:
+and check out `3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7`). Main_MiSTer:
 `target/ref/main` (clone of `https://github.com/MiSTer-devel/Main_MiSTer`).
 
 # Language
@@ -212,7 +212,7 @@ frontmatter as a table) and points to `docs/` for the details.
   * `status`: `draft`, `stable` or `deprecated`;
   * `sources`: the material the document derives from, each entry
     `{ id, resource, title }` (ES files as
-    `https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/<path>`).
+    `https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/<path>`).
 * **Body**: structural markdown (headings, lists, tables, fenced code).
   Attribute specific claims with footnotes keyed by a `sources[].id`
   (`...[^es]` + `[^es]: EmulationStation`).

@@ -17,13 +17,13 @@ sources:
   - { id: b-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
   - { id: sdl-mixer-music, resource: https://github.com/libsdl-org/SDL_mixer/blob/release-2.6.3/src/music.c, title: SDL_mixer 2.6 music.c }
   - { id: alsa-lib-mixer, resource: https://github.com/alsa-project/alsa-lib/blob/master/src/mixer/mixer.c, title: alsa-lib mixer.c }
-  - { id: es-audio-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.cpp, title: AudioManager.cpp }
-  - { id: es-audio-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.h, title: AudioManager.h }
-  - { id: es-sound, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Sound.cpp, title: Sound.cpp }
-  - { id: es-sound-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Sound.h, title: Sound.h }
-  - { id: es-power-saver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/PowerSaver.cpp, title: PowerSaver.cpp }
-  - { id: es-volume-control, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/VolumeControl.cpp, title: VolumeControl.cpp }
-  - { id: es-volume-control-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/VolumeControl.h, title: VolumeControl.h }
+  - { id: es-audio-manager, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/AudioManager.cpp, title: AudioManager.cpp }
+  - { id: es-audio-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/AudioManager.h, title: AudioManager.h }
+  - { id: es-sound, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Sound.cpp, title: Sound.cpp }
+  - { id: es-sound-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Sound.h, title: Sound.h }
+  - { id: es-power-saver, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/PowerSaver.cpp, title: PowerSaver.cpp }
+  - { id: es-volume-control, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/VolumeControl.cpp, title: VolumeControl.cpp }
+  - { id: es-volume-control-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/VolumeControl.h, title: VolumeControl.h }
   - { id: sdl-wave, resource: https://github.com/libsdl-org/SDL/blob/release-2.26.0/src/audio/SDL_wave.c, title: SDL 2.26 SDL_wave.c }
   - { id: sdl-audiocvt, resource: https://github.com/libsdl-org/SDL/blob/release-2.26.4/src/audio/SDL_audiocvt.c, title: SDL 2.26.4 SDL_audiocvt.c }
   - { id: sdl-audiotypecvt, resource: https://github.com/libsdl-org/SDL/blob/release-2.26.0/src/audio/SDL_audiotypecvt.c, title: SDL 2.26 SDL_audiotypecvt.c }

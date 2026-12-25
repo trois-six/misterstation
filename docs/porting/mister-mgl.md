@@ -9,8 +9,8 @@ sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (ScanDirectory, get_display_name, names.txt, isXmlName, getRootDir)" }
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (load_core of the command FIFO)" }
   - { id: main-mra-loader, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/arcade/mra_loader.cpp", title: "Main_MiSTer mra_loader.cpp (xml_load, get_rbf, get_rbf_path, set_arcade_root, scan_mgl, mgl_games_path)" }
-  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp (populateFolder, getGamelistPath, setIsGameSystemStatus)" }
-  - { id: es-collections, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp (auto collections: all, favorites, recent; toggleGameInCollection)" }
+  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp (populateFolder, getGamelistPath, setIsGameSystemStatus)" }
+  - { id: es-collections, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp (auto collections: all, favorites, recent; toggleGameInCollection)" }
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/f1f0d53/README.md", title: "Degauss README, favourites, Cores browser, PC (DOS) folders (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-systems, resource: "https://github.com/giancarloerra/Degauss/blob/main/assets/systems.toml", title: "Degauss systems table: PC (DOS) folders, mgl in every system (behaviour only)" }
 ---

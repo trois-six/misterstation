@@ -1,6 +1,6 @@
 Regarding the code ported from nanosvg as vendored by EmulationStation
 (external/nanosvg/nanosvg.h and nanosvgrast.h of RetroPie EmulationStation
-d9efd746a983a382d9fe031b5336317455dd0d4d; src/core/utils/nanosvg.rs: the
+3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7; src/core/utils/nanosvg.rs: the
 SVG parser; src/core/utils/nanosvgrast.rs: the rasterizer):
 
 Altered source versions: the C code was translated to Rust, and the

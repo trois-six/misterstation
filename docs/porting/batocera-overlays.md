@@ -14,8 +14,8 @@ sources:
   - { id: bato-msgbox, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiMsgBox.cpp", title: "Batocera GuiMsgBox.cpp" }
   - { id: bato-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp" }
   - { id: bato43-window, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp", title: "Batocera 43.1 Window.cpp (init, update, render, onThemeChanged)" }
-  - { id: es-window, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp", title: "Window.cpp" }
-  - { id: es-msgbox, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp", title: "GuiMsgBox.cpp" }
+  - { id: es-window, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Window.cpp", title: "Window.cpp" }
+  - { id: es-msgbox, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiMsgBox.cpp", title: "GuiMsgBox.cpp" }
 ---
 
 # Batocera window overlays, frame-rate box, frame limit and message box icons

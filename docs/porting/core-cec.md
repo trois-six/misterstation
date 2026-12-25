@@ -5,12 +5,12 @@ description: "How the TV's remote control drives the UI through HDMI-CEC, with l
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
 sources:
-  - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
-  - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
-  - { id: es-inputmanager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: InputManager.cpp }
-  - { id: es-cmake, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/CMakeLists.txt, title: CMakeLists.txt }
-  - { id: es-findlibcec, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/CMake/Packages/FindlibCEC.cmake, title: FindlibCEC.cmake }
-  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+  - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/CECInput.cpp, title: CECInput.cpp }
+  - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/CECInput.h, title: CECInput.h }
+  - { id: es-inputmanager, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/InputManager.cpp, title: InputManager.cpp }
+  - { id: es-cmake, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/CMakeLists.txt, title: CMakeLists.txt }
+  - { id: es-findlibcec, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/CMake/Packages/FindlibCEC.cmake, title: FindlibCEC.cmake }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/main.cpp, title: main.cpp }
   - { id: libcec-types, resource: https://github.com/Pulse-Eight/libcec/blob/master/include/cectypes.h, title: libCEC cectypes.h (8.1.7 installed as /usr/include/libcec/cectypes.h) }
   - { id: libcec-cecc, resource: https://github.com/Pulse-Eight/libcec/blob/master/include/cecc.h, title: libCEC C API cecc.h }
   - { id: libcec-loader, resource: https://github.com/Pulse-Eight/libcec/blob/master/include/cecloader.h, title: libCEC cecloader.h }

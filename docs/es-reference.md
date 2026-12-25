@@ -5,13 +5,13 @@ description: How MiSTerStation is checked against the real EmulationStation - bu
 tags: [testing, differential, reference, emulationstation, theme-sweep, freetype, gpu, mister]
 status: draft
 sources:
-  - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork)" }
-  - { id: es-cmake, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/CMakeLists.txt", title: "CMakeLists.txt" }
-  - { id: es-string-util, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp", title: "StringUtil.cpp" }
-  - { id: es-time-util, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/TimeUtil.cpp", title: "TimeUtil.cpp" }
-  - { id: es-font, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/Font.cpp", title: "Font.cpp" }
-  - { id: es-renderer-gl21, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL21.cpp", title: "Renderer_GL21.cpp" }
-  - { id: es-menu-component, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/MenuComponent.cpp", title: "MenuComponent.cpp" }
+  - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7", title: "EmulationStation (RetroPie fork)" }
+  - { id: es-cmake, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/CMakeLists.txt", title: "CMakeLists.txt" }
+  - { id: es-string-util, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/StringUtil.cpp", title: "StringUtil.cpp" }
+  - { id: es-time-util, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/TimeUtil.cpp", title: "TimeUtil.cpp" }
+  - { id: es-font, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/Font.cpp", title: "Font.cpp" }
+  - { id: es-renderer-gl21, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer_GL21.cpp", title: "Renderer_GL21.cpp" }
+  - { id: es-menu-component, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/MenuComponent.cpp", title: "MenuComponent.cpp" }
   - { id: gl21-spec, resource: "https://registry.khronos.org/OpenGL/specs/gl/glspec21.pdf", title: "The OpenGL Graphics System 2.1, sections 3.8.8 (texture minification) and 3.8.9 (magnification)" }
   - { id: sdl-offscreen, resource: "https://github.com/libsdl-org/SDL/blob/release-3.2.x/src/video/SDL_egl.c", title: "SDL3 SDL_egl.c (the offscreen driver's EGL device, SDL_HINT_EGL_DEVICE)" }
   - { id: egl-device, resource: "https://registry.khronos.org/EGL/extensions/EXT/EGL_EXT_platform_device.txt", title: "EGL_EXT_platform_device" }
@@ -57,7 +57,7 @@ checkout at the right commit and rebuilds what changed. Everything goes to
 
 | Path | Content |
 |---|---|
-| `src/` | ES at `d9efd746`, with pugixml at the commit of ES's submodule[^pugixml] |
+| `src/` | ES at `3ab8be6c`, with pugixml at the commit of ES's submodule[^pugixml] |
 | `src/emulationstation` | the ES program (ES's CMake writes it in the source tree)[^es-cmake] |
 | `build/`, `build.log` | ES's build |
 | `harness-build/es-harness` | the harness of the differential tests |

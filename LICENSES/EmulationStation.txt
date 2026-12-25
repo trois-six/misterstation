@@ -3,7 +3,7 @@ EmulationStation (RetroPie fork)
 
 MiSTerStation is a port of RetroPie's EmulationStation
 (https://github.com/RetroPie/EmulationStation, commit
-d9efd746a983a382d9fe031b5336317455dd0d4d) to Rust: its source code is
+3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7) to Rust: its source code is
 translated, and its data files below are copied, unmodified, from ES's
 resources/ directory, under ES's MIT licence reproduced at the end of
 this file.

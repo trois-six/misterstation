@@ -5,11 +5,11 @@ description: "The core's four screens: message box, text popup, device detection
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
 sources:
-  - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
-  - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
-  - { id: es-detect, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiDetectDevice.cpp, title: GuiDetectDevice.cpp }
-  - { id: es-inputconfig-gui, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
-  - { id: es-gui-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/GuiComponent.cpp, title: GuiComponent.cpp }
+  - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
+  - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
+  - { id: es-detect, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiDetectDevice.cpp, title: GuiDetectDevice.cpp }
+  - { id: es-inputconfig-gui, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
+  - { id: es-gui-component, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/GuiComponent.cpp, title: GuiComponent.cpp }
 ---
 
 # Core screens

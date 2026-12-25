@@ -5,29 +5,29 @@ description: "The base layer of the program: strings, files, dates, numbers, XML
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
 sources:
-  - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
-  - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
-  - { id: es-fs-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/FileSystemUtil.cpp, title: FileSystemUtil.cpp }
-  - { id: es-fs-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/FileSystemUtil.h, title: FileSystemUtil.h }
-  - { id: es-time-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/TimeUtil.cpp, title: TimeUtil.cpp }
-  - { id: es-time-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/TimeUtil.h, title: TimeUtil.h }
-  - { id: es-thread-pool, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/ThreadPool.cpp, title: ThreadPool.cpp }
-  - { id: es-thread-pool-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/ThreadPool.h, title: ThreadPool.h }
-  - { id: es-profiling, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/ProfilingUtil.cpp, title: ProfilingUtil.cpp }
-  - { id: es-profiling-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/ProfilingUtil.h, title: ProfilingUtil.h }
-  - { id: es-log, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Log.cpp, title: Log.cpp }
-  - { id: es-log-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Log.h, title: Log.h }
-  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
-  - { id: es-settings-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.h, title: Settings.h }
-  - { id: es-platform, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/platform.cpp, title: platform.cpp }
-  - { id: es-platform-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/platform.h, title: platform.h }
-  - { id: es-scripting, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Scripting.cpp, title: Scripting.cpp }
-  - { id: es-scripting-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Scripting.h, title: Scripting.h }
-  - { id: es-power-saver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/PowerSaver.cpp, title: PowerSaver.cpp }
-  - { id: es-power-saver-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/PowerSaver.h, title: PowerSaver.h }
-  - { id: es-http-req, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.cpp, title: HttpReq.cpp }
-  - { id: es-http-req-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.h, title: HttpReq.h }
-  - { id: es-async-handle, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AsyncHandle.h, title: AsyncHandle.h }
+  - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
+  - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/StringUtil.h, title: StringUtil.h }
+  - { id: es-fs-util, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/FileSystemUtil.cpp, title: FileSystemUtil.cpp }
+  - { id: es-fs-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/FileSystemUtil.h, title: FileSystemUtil.h }
+  - { id: es-time-util, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/TimeUtil.cpp, title: TimeUtil.cpp }
+  - { id: es-time-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/TimeUtil.h, title: TimeUtil.h }
+  - { id: es-thread-pool, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/ThreadPool.cpp, title: ThreadPool.cpp }
+  - { id: es-thread-pool-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/ThreadPool.h, title: ThreadPool.h }
+  - { id: es-profiling, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/ProfilingUtil.cpp, title: ProfilingUtil.cpp }
+  - { id: es-profiling-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/utils/ProfilingUtil.h, title: ProfilingUtil.h }
+  - { id: es-log, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Log.cpp, title: Log.cpp }
+  - { id: es-log-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Log.h, title: Log.h }
+  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Settings.cpp, title: Settings.cpp }
+  - { id: es-settings-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Settings.h, title: Settings.h }
+  - { id: es-platform, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/platform.cpp, title: platform.cpp }
+  - { id: es-platform-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/platform.h, title: platform.h }
+  - { id: es-scripting, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Scripting.cpp, title: Scripting.cpp }
+  - { id: es-scripting-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/Scripting.h, title: Scripting.h }
+  - { id: es-power-saver, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/PowerSaver.cpp, title: PowerSaver.cpp }
+  - { id: es-power-saver-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/PowerSaver.h, title: PowerSaver.h }
+  - { id: es-http-req, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/HttpReq.cpp, title: HttpReq.cpp }
+  - { id: es-http-req-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/HttpReq.h, title: HttpReq.h }
+  - { id: es-async-handle, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/AsyncHandle.h, title: AsyncHandle.h }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: glibc-strftime, resource: https://sourceware.org/glibc/manual/latest/html_node/Formatting-Calendar-Time.html, title: GNU C Library manual, Formatting Calendar Time }
   - { id: appnote, resource: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT, title: "ZIP File Format Specification (APPNOTE.TXT)" }

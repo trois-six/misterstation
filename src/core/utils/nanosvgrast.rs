@@ -1,5 +1,5 @@
 //! Port of nanosvg's rasterizer (`external/nanosvg/nanosvgrast.h`, as
-//! vendored by ES at `d9efd746`), which rasterizes ES's SVG textures
+//! vendored by ES at `3ab8be6c`), which rasterizes ES's SVG textures
 //! (`TextureData::initSVGFromMemory`). Not an ES file: SVG images must be
 //! pixel identical to ES's, so every function is ported in nanosvg's order
 //! with its comments, the same float operations in the same order, the

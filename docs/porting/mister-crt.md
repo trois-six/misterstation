@@ -9,7 +9,7 @@ sources:
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/cfg.cpp", title: "Main_MiSTer cfg.cpp at ac2e102 (ini_get_section, fb_terminal 0-2)" }
   - { id: menu, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/tree/fa0127c77c2ddb80e3aaf77fb73fb2c725f2e879", title: "Menu_MiSTer (rtl/console_out.sv, menu_20261010.rbf and later)" }
   - { id: batocera, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (SCREEN ROTATION, display.rotate)" }
-  - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow (ScreenRotate, ScreenOffsetX/Y)" }
+  - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow (ScreenRotate, ScreenOffsetX/Y)" }
   - { id: menus, resource: /porting/mister-system-menus.md, title: "Porting notes: MiSTer system menus" }
   - { id: main-osd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/osd.cpp", title: "Main_MiSTer osd.cpp at ac2e102 (OsdGetRotation, osd_enable)" }
   - { id: main-ini, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/MiSTer.ini", title: "Main_MiSTer MiSTer.ini at ac2e102 (osd_rotate)" }

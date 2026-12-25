@@ -5,21 +5,21 @@ description: "How MiSTerStation finds resources, decodes images and SVGs, keeps 
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
 sources:
-  - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
-  - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
-  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
-  - { id: es-texture-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.h, title: TextureData.h }
-  - { id: es-texture-data-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureDataManager.cpp, title: TextureDataManager.cpp }
-  - { id: es-texture-data-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureDataManager.h, title: TextureDataManager.h }
-  - { id: es-texture-resource, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureResource.cpp, title: TextureResource.cpp }
-  - { id: es-texture-resource-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureResource.h, title: TextureResource.h }
-  - { id: es-font, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/Font.cpp, title: Font.cpp }
-  - { id: es-font-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/Font.h, title: Font.h }
-  - { id: es-image-io, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ImageIO.cpp, title: ImageIO.cpp }
-  - { id: es-mame-names, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: MameNames.cpp }
-  - { id: es-image-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
-  - { id: nanosvg, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvg.h, title: nanosvg.h (as vendored by ES) }
-  - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
+  - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
+  - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
+  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
+  - { id: es-texture-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureData.h, title: TextureData.h }
+  - { id: es-texture-data-manager, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureDataManager.cpp, title: TextureDataManager.cpp }
+  - { id: es-texture-data-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureDataManager.h, title: TextureDataManager.h }
+  - { id: es-texture-resource, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureResource.cpp, title: TextureResource.cpp }
+  - { id: es-texture-resource-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/TextureResource.h, title: TextureResource.h }
+  - { id: es-font, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/Font.cpp, title: Font.cpp }
+  - { id: es-font-h, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/resources/Font.h, title: Font.h }
+  - { id: es-image-io, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/ImageIO.cpp, title: ImageIO.cpp }
+  - { id: es-mame-names, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/MameNames.cpp, title: MameNames.cpp }
+  - { id: es-image-component, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
+  - { id: nanosvg, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/external/nanosvg/nanosvg.h, title: nanosvg.h (as vendored by ES) }
+  - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
   - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/resources/Font.cpp, title: "Batocera's Font.cpp (fallback font list)" }

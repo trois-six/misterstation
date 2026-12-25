@@ -1,5 +1,5 @@
 //! Port of nanosvg's SVG parser (`external/nanosvg/nanosvg.h`, as vendored
-//! by ES at `d9efd746`, built with `NANOSVG_ALL_COLOR_KEYWORDS`), the parser
+//! by ES at `3ab8be6c`, built with `NANOSVG_ALL_COLOR_KEYWORDS`), the parser
 //! behind ES's `TextureData::initSVGFromMemory`. Not an ES file: theme and
 //! resource SVGs must parse exactly as in ES, so every function is ported
 //! in nanosvg's order with its comments, its float and double arithmetic

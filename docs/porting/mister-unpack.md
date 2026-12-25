@@ -14,8 +14,8 @@ sources:
   - { id: main-uef, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/uef/uef_reader.cpp", title: "Main_MiSTer support/uef/uef_reader.cpp (gzipped UEF tapes inflated)" }
   - { id: main-user-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/user_io.cpp", title: "Main_MiSTer user_io.cpp (user_io_file_tx, process_ss)" }
   - { id: msx-core, resource: "https://github.com/MiSTer-devel/MSX1_MiSTer/blob/master/MSX.sv", title: "MSX core MSX.sv (CONF_STR: slot 1 ROM load, F3)" }
-  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
-  - { id: es-csm, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp" }
+  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
+  - { id: es-csm, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp" }
   - { id: bato-loading, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiLoading.h", title: "Batocera GuiLoading.h" }
 ---
 

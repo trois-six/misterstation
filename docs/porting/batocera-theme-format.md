@@ -5,8 +5,8 @@ description: "Reference of the Batocera theme format as MiSTerStation accepts it
 tags: [batocera, theme, xml, reference, variables, expressions, bindings, storyboards]
 status: draft
 sources:
-  - { id: es-themes, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/THEMES.md", title: "EmulationStation THEMES.md (the base format)" }
-  - { id: es-theme-data, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp", title: "EmulationStation ThemeData.cpp" }
+  - { id: es-themes, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/THEMES.md", title: "EmulationStation THEMES.md (the base format)" }
+  - { id: es-theme-data, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/ThemeData.cpp", title: "EmulationStation ThemeData.cpp" }
   - { id: bato-themes, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/THEMES.md", title: "Batocera THEMES.md" }
   - { id: bato-bindings, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/THEMES_BINDINGS.md", title: "Batocera THEMES_BINDINGS.md" }
   - { id: bato-theme-data, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp", title: "Batocera ThemeData.cpp" }

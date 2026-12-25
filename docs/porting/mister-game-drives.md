@@ -10,8 +10,8 @@ sources:
   - { id: bato-http, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/services/HttpServerThread.cpp", title: "Batocera HttpServerThread.cpp (POST /storage/event)" }
   - { id: bato-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openUnmountDriveSettings)" }
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/file_io.cpp", title: "Main_MiSTer file_io.cpp (findPrefixDir, getRootDir)" }
-  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp (populateFolder, getGamelistPath)" }
-  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
+  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp (populateFolder, getGamelistPath)" }
+  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
   - { id: exfat-spec, resource: "https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification", title: "Microsoft exFAT file system specification" }
   - { id: kernel-exfat, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/exfat/nls.c", title: "Linux exfat nls.c (up-case table loading)" }
   - { id: proc-mounts, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/proc_namespace.c", title: "Linux proc_namespace.c (mounts_poll)" }

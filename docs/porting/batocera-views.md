@@ -5,8 +5,8 @@ description: "What the system view and the game lists take from Batocera: transi
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
 sources:
-  - { id: es-vc, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp", title: "RetroPie ViewController.cpp" }
-  - { id: es-sv, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp", title: "RetroPie SystemView.cpp" }
+  - { id: es-vc, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/views/ViewController.cpp", title: "RetroPie ViewController.cpp" }
+  - { id: es-sv, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/views/SystemView.cpp", title: "RetroPie SystemView.cpp" }
   - { id: b-vc, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp", title: "Batocera ViewController.cpp" }
   - { id: b-sv, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp", title: "Batocera SystemView.cpp" }
   - { id: notifications, resource: "/porting/batocera-notifications.md", title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
@@ -17,7 +17,7 @@ sources:
   - { id: b-details, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/DetailedContainer.cpp", title: "Batocera DetailedContainer.cpp" }
   - { id: b-formatter, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/GameNameFormatter.cpp", title: "Batocera GameNameFormatter.cpp" }
   - { id: flag-icons, resource: "https://github.com/lipis/flag-icons/tree/ac7e0eb3259eb62aa6100c435607e2fe03896a97", title: "flag-icons 7.6.0 (MIT)" }
-  - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h", title: "RetroPie TextListComponent.h" }
+  - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-app/src/components/TextListComponent.h", title: "RetroPie TextListComponent.h" }
   - { id: b-settings, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp", title: "Batocera Settings.cpp" }
   - { id: b-sv-master, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/views/SystemView.cpp", title: "Batocera SystemView.cpp and SystemViewControlWrapper.h (master)" }
 ---
