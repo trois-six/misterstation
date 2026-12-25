@@ -103,57 +103,6 @@ use crate::core::{input_manager, power_saver, scripting, settings, text_to_speec
 mod control;
 mod mouse;
 
-/// The transparent pixels around a logo drawn into its sprite source.
-const SPRITE_PAD: f32 = 4.0;
-
-/// MiSTer's menu core (not in ES): carousel logo `index`, drawn at
-/// `logo_trans` with its scale set, as a sprite candidate (see
-/// `renderer::sprites`) when it is only moved and scaled (no rotation, a
-/// carousel transform that only moves): where its source lies on the
-/// screen, and the transform drawing it into its source, at scale 1, its
-/// corner [`SPRITE_PAD`] pixels in. Its key is its entry (its content is
-/// compared too).
-fn logo_sprite(
-    comp: &mut dyn GuiComponent,
-    logo_trans: &Transform,
-    index: usize,
-    opacity: u8,
-) -> Option<(renderer::SpriteSpec, Transform)> {
-    // (the matrix's entries as set: exact values, not computed ones)
-    #[allow(clippy::float_cmp)]
-    let moves_only = |t: &Transform, scale: f32| {
-        let m = &t.m;
-        m[1] == 0.0 && m[4] == 0.0 && m[0] == scale && m[5] == scale && m[10] == 1.0
-    };
-    if !moves_only(logo_trans, 1.0) {
-        return None;
-    }
-    let scale = comp.get_scale();
-    let frame = comp.get_transform();
-    if scale.is_nan() || scale <= 0.0 || !moves_only(&frame, scale) {
-        return None;
-    }
-    comp.set_scale(1.0);
-    let at_one = comp.get_transform().translation();
-    comp.set_scale(scale);
-    let size = comp.get_size();
-    let corner = logo_trans.translation() + frame.translation();
-    #[allow(clippy::cast_possible_truncation)] // (a logo's size)
-    let padded = |v: f32| (v.max(0.0).ceil() + 2.0 * SPRITE_PAD) as i32;
-    let spec = renderer::SpriteSpec {
-        key: index as u64 + 1,
-        x: corner.x - scale * SPRITE_PAD,
-        y: corner.y - scale * SPRITE_PAD,
-        scale,
-        opacity,
-        width: padded(size.x),
-        height: padded(size.y),
-    };
-    let source =
-        Transform::from_translation(Vec3::new(SPRITE_PAD - at_one.x, SPRITE_PAD - at_one.y, 0.0));
-    Some((spec, source))
-}
-
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
 /// an empty value) is `theme_transition` (the theme's system view
 /// transition) when it is one of `instant`, `fade`, `slide`,
@@ -455,7 +404,7 @@ pub struct SystemView {
     /// The system whose extras stay shown until the transition ends (the
     /// old one, still drawn while it slides or fades out), -1 for none.
     extras_kept: i32,
-    /// Not in Batocera (MiSTer's menu core, ABI 1.7): the pictures of the
+    /// Not in Batocera (MiSTer's menu core): the pictures of the
     /// next steps were named to the core ([`Self::name_next_pictures`]).
     pictures_named: bool,
     /// Set by the transition's finished callback: the extras of the
@@ -1088,7 +1037,7 @@ impl SystemView {
         }
     }
 
-    /// Not in Batocera (MiSTer's menu core, ABI 1.7, see
+    /// Not in Batocera (MiSTer's menu core, see
     /// `mister::compositor::picture`): the pictures the next steps would
     /// draw where the selected system's large picture is, nearest first,
     /// both directions: each system's lowest visible image extra drawn over
@@ -1833,9 +1782,6 @@ impl SystemView {
 
         // draw logos
         let rotation_origin = self.carousel.logo_rotation_origin;
-        // MiSTer's menu core: the logos may be shown by its sprite layer
-        // (not in ES; the same commands in the frame)
-        let sprites = renderer::sprites_wanted();
         let clip = (clip_pos, self.carousel.size);
         let moving = self.assets_wait();
         self.for_each_carousel_logo(
@@ -1870,22 +1816,7 @@ impl SystemView {
                 }
                 comp.set_scale(scale);
                 comp.set_opacity(opacity);
-                let sprite = (sprites && rotation.is_none())
-                    .then(|| logo_sprite(&mut *comp, &logo_trans, index, opacity))
-                    .flatten();
-                if let Some((spec, source_trans)) = sprite {
-                    renderer::begin_sprite(spec, || {
-                        comp.set_scale(1.0);
-                        comp.set_opacity(0xFF);
-                        comp.render(&source_trans);
-                        comp.set_scale(scale);
-                        comp.set_opacity(opacity);
-                    });
-                    comp.render(&logo_trans);
-                    renderer::end_sprite();
-                } else {
-                    comp.render(&logo_trans);
-                }
+                comp.render(&logo_trans);
             },
         );
         renderer::pop_clip_rect();
@@ -1994,22 +1925,21 @@ impl SystemView {
         )
     }
 
-    /// MiSTer's menu core (not in ES; stage A of the FPGA layered
-    /// composition, see `renderer::pages`): while the extras slide (the
-    /// move's style is `slide`, its animation playing), the camera group
-    /// of their lowest ones: a page of the two systems the camera moves
-    /// between (`cam`'s floor and the next), side by side or stacked, the
-    /// screen at `cam`'s fraction of the way. Only for a view covering
-    /// the screen at its place (not while the views slide: their own
-    /// group holds it), when the renderer can show pages.
+    /// MiSTer's menu core (not in ES; see `renderer::pages`): while the
+    /// extras slide (the move's style is `slide`, its animation playing),
+    /// the camera group of their lowest ones: a page of the two systems the
+    /// camera moves between (`cam`'s floor and the next), side by side or
+    /// stacked, the screen at `cam`'s fraction of the way. Only for a view
+    /// covering the screen at its place (not while the views slide: their
+    /// own group holds it), when the renderer can show pages.
     ///
-    /// At rest (the owner's decision 9 of 2026-11-29), the group of a page
-    /// of the next move, drawn ahead by the renderer while nothing
-    /// changes on the screen ([`renderer::pages_ahead`]): the move to the
-    /// next system first (the camera at the page's start), then the move
-    /// to the previous one (the camera at its second screen) when the
-    /// renderer holds two pages; none once they are ready. With the
-    /// system the page starts with (relative to the cursor's, unwrapped).
+    /// At rest, the group of a page of the next move, drawn ahead by the
+    /// renderer while nothing changes on the screen
+    /// ([`renderer::pages_ahead`]): the move to the next system first (the
+    /// camera at the page's start), then the move to the previous one (the
+    /// camera at its second screen) when the renderer holds two pages; none
+    /// once they are ready. With the system the page starts with (relative
+    /// to the cursor's, unwrapped).
     #[allow(clippy::cast_possible_truncation)] // (the camera: a system's index)
     fn extras_page(
         &self,

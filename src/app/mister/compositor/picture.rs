@@ -1,15 +1,14 @@
 //! Two large pictures under the UI, composed by the menu core's background
-//! layer and its twin, layer 2 (ABI 1.7; step 2 of
-//! `docs/research/mister-fpga-background-layer.md`): a cross-fade (the
-//! outgoing picture fading out, the incoming one over it fading or sliding
-//! in) or a slide (two pictures side by side), which the software renderer
-//! finds in the display list whatever the theme or view (its `background`
-//! module), shown while a half-size motion goes on, from pictures uploaded
-//! **ahead, while the screen rests**: a motion only changes the table.
+//! layer and its twin, layer 2: a cross-fade (the outgoing picture fading
+//! out, the incoming one over it fading or sliding in) or a slide (two
+//! pictures side by side), which the software renderer finds in the display
+//! list whatever the theme or view (its `background` module), shown while a
+//! half-size motion goes on, from pictures uploaded **ahead, while the
+//! screen rests**: a motion only changes the table.
 //!
 //! * **The pictures** lie in the cores' DDR3 (free while the menu core
 //!   runs, cleared at its load), [`SLOTS`] slots of [`SLOT_BYTES`] from
-//!   [`PICTURES_ADDR`], after the camera pages and the sprites: XRGB8888,
+//!   [`PICTURES_ADDR`], after the camera pages: XRGB8888,
 //!   rows top first, tinted as the renderer modulates a texel. A picture is
 //!   named by its file ([`crate::core::renderer::picture_source`] of its
 //!   path), its decoded size, its row order and its tint: a texture made
@@ -28,16 +27,16 @@
 //!   names (an empty one when the cursor moves) cancels it: the picture
 //!   being written is dropped, the next rest goes on from what is missing.
 //!   No upload starts during a motion.
-//! * **Shown** ([`show_pair`]): both pictures in slots, a core of ABI 1.7
-//!   whose clear of its DDR3 ended, the video layer's conditions (two UI
+//! * **Shown** ([`show_pair`]): both pictures in slots, the core's clear
+//!   of its DDR3 ended, the video layer's conditions (two UI
 //!   pages, no video, a framebuffer keeping the alpha), and the pair under
 //!   [`PORT_BUDGET`] bytes a line of the core's second port. The table at
 //!   the end of the frame shows the lower picture in the background layer
 //!   and the upper one in layer 2, the UI premultiplied.
 //!
 //! Nothing is mapped, read, decoded or started before a frame at rest
-//! confirms a named picture on a core of ABI 1.7; without the core, one
-//! thread-local read per call.
+//! confirms a named picture; without the core, one thread-local read per
+//! call.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -50,7 +49,7 @@ use crate::core::renderer::{BackgroundQuad, TextureRef, picture_source};
 use crate::core::sys::mmap::DeviceMap;
 
 /// Where the pictures lie: after the camera pages (`0x24000000` -
-/// `0x27FFFFFF`) and the sprites (`0x28000000` - `0x2900FFFF`).
+/// `0x27FFFFFF`).
 pub(super) const PICTURES_ADDR: u32 = 0x2A00_0000;
 /// The slots (192 MiB of the cores' 448 MiB, to `0x35FFFFFF`).
 pub(super) const SLOTS: usize = 24;
@@ -192,7 +191,7 @@ struct Worker {
 /// The pictures' part of the compositor's state.
 #[derive(Default)]
 pub(super) struct PicState {
-    /// The core composes layer 2 (ABI 1.7) and its DDR3 is cleared.
+    /// The core's clear of its DDR3 ended.
     possible: bool,
     slots: [Option<Key>; SLOTS],
     used: [u64; SLOTS],
@@ -278,16 +277,14 @@ fn slot_base(slot: usize) -> u32 {
     PICTURES_ADDR + u32::try_from(slot).unwrap_or(0) * SLOT_BYTES
 }
 
-/// Whether the core can compose two pictures now: ABI 1.7, its DDR3
-/// cleared (checked once, then kept), and the video layer's conditions.
+/// Whether the core can compose two pictures now: its DDR3 cleared
+/// (checked once, then kept).
 fn possible(c: &Compositor, st: &mut State) -> bool {
     if !st.pics.possible {
-        let s = c.mem.status();
-        st.pics.possible =
-            abi::has_minor(s.version, abi::MINOR_LAYER2) && s.state & abi::ST_DDR3_CLEARED != 0;
+        st.pics.possible = c.mem.status().state & abi::ST_DDR3_CLEARED != 0;
         if st.pics.possible {
             log::info!(
-                "MiSTer compositor: two picture layers (ABI 1.7), {SLOTS} pictures in the cores' DDR3"
+                "MiSTer compositor: two picture layers, {SLOTS} pictures in the cores' DDR3"
             );
         }
     }

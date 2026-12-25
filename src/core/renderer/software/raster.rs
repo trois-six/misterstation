@@ -1,5 +1,5 @@
 //! A half-size motion frame drawn by MiSTer's menu core (MiSTerStation,
-//! not in ES; phase P1 of `docs/research/mister-fpga-rasterizer.md`).
+//! not in ES; `docs/porting/mister-fpga.md`).
 //!
 //! When the surface has a rasterizer ([`Surface::raster_frames`]), a
 //! frame of a motion is drawn at half the size by the core instead of the
@@ -11,23 +11,22 @@
 //! the surface shows next, and the CPU only translates the list.
 //!
 //! **What it takes**: axis-aligned quads (solid or textured, RGBA or alpha
-//! texels, clamped), of one color, blended source-over or copied; from
-//! the core's phase P3 (`turned`), turned textured triangles of one flat
-//! color too, as rows of the pixels the software's affine stepping draws
-//! with their 32.32 starts (`triangle::raster_rows`): the same pixels, bit
-//! for bit. A frame with anything else (lines, other triangles, gradient
-//! quads, a repeated texture, other blend factors, a video key, more than
-//! [`MAX_QUADS`] quads or [`MAX_ROWS`] rows) or with a texture not
-//! resident yet is drawn by the CPU as before ([`Refusal`]): the
-//! rasterizer is a path of the same frames, never a different picture of
-//! the screen than the motion's rule allows.
+//! texels, clamped), of one color, blended source-over or copied; and
+//! turned textured triangles of one flat color, as rows of the pixels the
+//! software's affine stepping draws with their 32.32 starts
+//! (`triangle::raster_rows`): the same pixels, bit for bit. A frame with
+//! anything else (lines, untextured or gradient triangles, a repeated
+//! texture, other blend factors, a video key, more than [`MAX_QUADS`] quads
+//! or [`MAX_ROWS`] rows) or with a texture not resident yet is drawn by the
+//! CPU as before ([`Refusal`]): the rasterizer is a path of the same
+//! frames, never a different picture of the screen than the motion's rule
+//! allows.
 //!
 //! **Its pixels**: the core's arithmetic is the software renderer's
 //! (mul255, the two-step 8-bit lerp, the blend); its texel coordinates
 //! are 16.16 steppers (nearest columns as the loops step them, rows and
 //! `GL_LINEAR` taps within a 1/256 step of the loops' floats): motion
-//! frames only, as the owner's decision of 2026-11-27 allows what the FPGA
-//! composes.
+//! frames only.
 //!
 //! **The uploads come last**: a texture is written to the core's memory
 //! only while the core draws no frame (the frame before may still be
@@ -120,8 +119,7 @@ fn defer_uploads() -> bool {
 
 /// Translates `list` (a frame of `width` x `height` pixels) into `quads`
 /// for the rasterizer (`rows`: the turned triangles'), making the textures
-/// resident through `surface`; `turned`: the surface's rasterizer takes
-/// turned triangles.
+/// resident through `surface`.
 #[cfg(test)]
 pub(super) fn translate(
     list: &DisplayList,
@@ -129,10 +127,9 @@ pub(super) fn translate(
     height: i32,
     surface: &mut dyn Surface,
     out: (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
-    turned: bool,
 ) -> Result<(), Refusal> {
     let whole = Rect::new(0, 0, width, height);
-    translate_area(list, (width, height), whole, surface, out, turned)
+    translate_area(list, (width, height), whole, surface, out)
 }
 
 /// [`translate`] of the part `area` of the frame alone: the commands
@@ -144,21 +141,12 @@ pub(super) fn translate_area(
     area: Rect,
     surface: &mut dyn Surface,
     (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
-    turned: bool,
 ) -> Result<(), Refusal> {
     let mut deferred = DEFERRED.take();
     deferred.clear();
     let defer = defer_uploads().then_some(&mut deferred);
-    let out = translate_list(
-        list,
-        (width, height),
-        area,
-        surface,
-        (quads, rows),
-        turned,
-        defer,
-    )
-    .and_then(|()| upload_deferred(&deferred, surface, quads));
+    let out = translate_list(list, (width, height), area, surface, (quads, rows), defer)
+        .and_then(|()| upload_deferred(&deferred, surface, quads));
     // (no texture held past the frame)
     deferred.clear();
     DEFERRED.set(deferred);
@@ -173,7 +161,6 @@ fn translate_list(
     area: Rect,
     surface: &mut dyn Surface,
     (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
-    turned: bool,
     mut deferred: Option<&mut Vec<Deferred>>,
 ) -> Result<(), Refusal> {
     quads.clear();
@@ -207,7 +194,7 @@ fn translate_list(
                         // (a strip's link between two quads, glyphs': no
                         // pixel, as the loops' triangle draws none)
                         i += 1;
-                    } else if turned {
+                    } else {
                         triangle(
                             cmd,
                             [&v[i], &v[i + 1], &v[i + 2]],
@@ -217,9 +204,6 @@ fn translate_list(
                             rows,
                         )?;
                         i += 1;
-                    } else {
-                        turned_once(cmd, v);
-                        return Err(Refusal::Turned);
                     }
                     if let Some([one]) = deferred.as_deref_mut().and_then(|d| d.get_mut(d0..)) {
                         one.quads = (q0, quads.len());
@@ -264,7 +248,7 @@ fn upload_deferred(
     Ok(())
 }
 
-/// A turned triangle `t` of `cmd` inside `screen` (P3): the rows the
+/// A turned triangle `t` of `cmd` inside `screen`: the rows the
 /// software's affine stepping draws ([`super::triangle::raster_rows`]),
 /// as one AFFINE quad; nothing for a triangle that draws nothing.
 fn triangle(
@@ -940,7 +924,7 @@ mod tests {
         let (mut quads, mut rows) = (Vec::new(), Vec::new());
         let mut frame = |area: Rect, s: &mut Raster| {
             assert_eq!(
-                translate_area(&list, (64, 48), area, s, (&mut quads, &mut rows), true),
+                translate_area(&list, (64, 48), area, s, (&mut quads, &mut rows)),
                 Ok(())
             );
             // (the mock's bases, by the textures' sizes)
@@ -1016,7 +1000,6 @@ mod tests {
             48,
             s,
             (&mut quads, &mut rows),
-            false,
         )
     }
 
@@ -1033,7 +1016,7 @@ mod tests {
         let mut s = Raster::default();
         let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
-            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows)),
             Ok(())
         );
         assert_eq!(quads.len(), 3);
@@ -1060,9 +1043,9 @@ mod tests {
         assert_eq!(s.uploads.len(), 1);
     }
 
-    /// P3: with a core that draws turned triangles, a turned image is two
-    /// AFFINE quads (one a triangle of its strip), each a row a pixel row
-    /// of its box, in the frame's rows; without, the frame is the CPU's.
+    /// A turned image is two AFFINE quads (one a triangle of its strip),
+    /// each a row a pixel row of its box, in the frame's rows; without a
+    /// texture, the frame is the CPU's.
     #[test]
     fn a_turned_image_is_two_affine_triangles() {
         let _lock = crate::core::test_lock::lock();
@@ -1073,15 +1056,14 @@ mod tests {
             let d = v.pos - Vec2::new(18.0, 14.0);
             v.pos = Vec2::new(18.0 + d.x * cos - d.y * sin, 14.0 + d.x * sin + d.y * cos);
         }
-        let list = DisplayList::from_cmds(&[turned]);
         let mut s = Raster::default();
+        let mut plain = turned.clone();
+        plain.texture = None;
+        assert_eq!(one(plain, &mut s), Err(Refusal::Turned));
+        let list = DisplayList::from_cmds(&[turned]);
         let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
-            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
-            Err(Refusal::Turned)
-        );
-        assert_eq!(
-            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), true),
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows)),
             Ok(())
         );
         assert_eq!(quads.len(), 2);
@@ -1158,7 +1140,6 @@ mod tests {
                 48,
                 &mut s,
                 (&mut quads, &mut rows),
-                false
             ),
             Err(Refusal::TooMany)
         );
@@ -1187,7 +1168,6 @@ mod tests {
                 48,
                 &mut s,
                 (&mut quads, &mut rows),
-                false
             ),
             Ok(())
         );
@@ -1222,7 +1202,6 @@ mod tests {
                 48,
                 &mut s,
                 (&mut quads, &mut rows),
-                false
             ),
             Ok(())
         );
@@ -1322,7 +1301,7 @@ mod tests {
             NO_DEFER.set(!defer);
             let mut s = Keeping::default();
             let (mut quads, mut rows) = (Vec::new(), Vec::new());
-            let out = translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), true);
+            let out = translate(&list, 64, 48, &mut s, (&mut quads, &mut rows));
             NO_DEFER.set(false);
             assert_eq!(out, Ok(()));
             (quads, rows, s.uploads)
@@ -1368,7 +1347,7 @@ mod tests {
             cmd(40.0, 20.0, 16.0, 16.0, 0xFFFF_FF80, Some(&minified)),
         ]);
         assert_eq!(
-            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows)),
             Ok(())
         );
         let source = |id| s.uploads.iter().find(|k| k.id == id).map(|k| k.source);
@@ -1398,7 +1377,6 @@ mod tests {
                 48,
                 &mut s,
                 (&mut quads, &mut rows),
-                false
             ),
             Ok(())
         );

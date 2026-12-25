@@ -1,14 +1,13 @@
 //! `mister::compositor::raster`: not an ES file. MiSTerStation's side of
-//! its menu core's rasterizer (ABI 1.8-draft, the rasterizer's phase P1:
-//! `docs/research/mister-fpga-rasterizer.md`, the core's
-//! `docs/rasterizer.md` and `model/mst_raster.h`).
+//! its menu core's rasterizer (the core's `docs/rasterizer.md` and
+//! `model/mst_raster.h`; `docs/porting/mister-fpga.md`).
 //!
 //! * **Detection** ([`raster_ready`]): asked by a motion frame. The core's
-//!   rasterizer status (`0x21800180`) must say ABI 1.8 or later, the
+//!   rasterizer status (`0x21800180`) must be this ABI's, the
 //!   core's clear of its DDR3 must be over, and a frame of nothing (a 2x1
 //!   area of the rasterizer's own memory) must come back done within
-//!   20 ms: the official menu, the 1.6 core and a stale status left in DDR
-//!   by an earlier core never answer. Decided once per compositor (a core
+//!   20 ms: the official menu and a stale status left in DDR by an
+//!   earlier core never answer. Decided once per compositor (a core
 //!   loaded since makes a new one), except after a frame the core did not
 //!   answer within [`DRAW_TIMEOUT`]: the frames are then the CPU's and the
 //!   rasterizer is probed again [`RETRY_FIRST`] later, then at doubling
@@ -83,13 +82,12 @@ const RC_WORDS: usize = 16;
 const RC_FLAGS_WORD: usize = 7;
 /// The rate cap while a full-size page is scanned out: on each port the
 /// rasterizer moves at most 4 / n beats a clock, 4,267 / n MB/s (the core's
-/// own pacing is 5: 853 MB/s); measured on the DE10-Nano (P2, the
-/// research's section 10).
+/// own pacing is 5: 853 MB/s); measured on the DE10-Nano.
 const FULL_PAGE_PACE: u32 = 12;
 /// The rate cap under a half-size page (the motion's next frames): none.
-/// On the board caps of 8 and 12 there did not remove the few underrun
-/// lines art-book-next's frames still cause and slowed them (the
-/// research's section 10); `perf-stats` builds can set one.
+/// On the board caps of 8 and 12 there slowed the frames and removed no
+/// late line (the core itself holds the rasterizer back while its scanout
+/// is short of lines); `perf-stats` builds can set one.
 const HALF_PAGE_PACE: u32 = 0;
 // (a cap below the core's own 853 MB/s, in the flags' 8 bits)
 const _: () = assert!(FULL_PAGE_PACE > 5 && FULL_PAGE_PACE <= 0xFF);
@@ -99,23 +97,21 @@ const RS_VERSION: usize = 0x04;
 const RS_SEQ: usize = 0x08;
 const RS_STATE: usize = 0x0C;
 const RS_BUSY: usize = 0x14;
-/// The first minor version with the rasterizer.
-const MINOR_RASTER: u32 = 8;
 /// State: the frame refused; bits 31:16 the quads refused.
 const ST_REFUSED: u32 = 1;
 /// State: the frame stopped by the core's watchdog (no progress for
-/// 126 ms, partly written; the menu core from 2026-12-10).
+/// 126 ms, partly written).
 const ST_ABORTED: u32 = 1 << 1;
 
-/// The rasterizer's memory in the cores' DDR3, after the sprites' and the
-/// two picture layers' slots (which end at `0x36000000`): to
+/// The rasterizer's memory in the cores' DDR3, after the two
+/// picture layers' slots (which end at `0x36000000`): to
 /// `0x3E010000`.
 pub(super) const ARENA_ADDR: u32 = 0x3600_0000;
 /// The two command lists (256 quads of 64 bytes each).
 const LIST_BYTES: u32 = 256 * 64;
 /// The probe's 2x1 target.
 const SCRATCH_OFF: u32 = 2 * LIST_BYTES;
-/// The turned triangles' row tables of the two lists (P3), from here: 32
+/// The turned triangles' row tables of the two lists, from here: 32
 /// bytes a row, 8,192 rows each (the software's translation keeps to
 /// them).
 const TABLE_OFF: u32 = 0x1_0000;
@@ -123,9 +119,6 @@ const TABLE_BYTES: u32 = 8192 * ROW_BYTES;
 const ROW_BYTES: u32 = 32;
 /// The textures, from here.
 const TEX_OFF: u32 = TABLE_OFF + 2 * TABLE_BYTES;
-/// The rasterizer's minor version (of major 2, the core without the
-/// sprite layer) from which it draws turned triangles (its AFFINE op, P3).
-const MINOR_AFFINE: u32 = 1;
 /// The textures' alignment (the uncached copy's 16 bytes, a cache line).
 const ALIGN: u32 = 64;
 /// At most this much of the textures, whatever `MaxVRAM` says.
@@ -150,8 +143,11 @@ const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
 const RETRY_FIRST: Duration = Duration::from_secs(1);
 const RETRY_MAX: Duration = Duration::from_mins(1);
 
-const _: () =
-    assert!(super::sprite::SPRITES_ADDR + super::sprite::ARENA_BYTES + 0x1_0000 <= ARENA_ADDR);
+const _: () = assert!(
+    super::picture::PICTURES_ADDR as u64
+        + super::picture::SLOTS as u64 * super::picture::SLOT_BYTES as u64
+        <= ARENA_ADDR as u64
+);
 
 /// A texture in the rasterizer's memory.
 struct Resident {
@@ -196,8 +192,6 @@ pub(super) struct RasterState {
     /// The frame the core draws ([`raster_start`]) and its sequence, until
     /// [`raster_finish`].
     pending: Option<Pending>,
-    /// The core draws turned triangles (its version, read at the probe).
-    turned: bool,
     /// A frame's row tables as words (reused).
     table: Vec<[u32; 8]>,
     /// `perf-stats` builds: the scanout's underrun count after the last
@@ -205,7 +199,7 @@ pub(super) struct RasterState {
     #[cfg(feature = "perf-stats")]
     underruns: Option<u32>,
     /// `perf-stats` builds: the core's underrun events counted at the last
-    /// read (core 2.2, [`log_events`]), and the underrun lines then.
+    /// read ([`log_events`]), and the underrun lines then.
     #[cfg(feature = "perf-stats")]
     events: Option<u32>,
     #[cfg(feature = "perf-stats")]
@@ -270,7 +264,7 @@ fn same_texels(a: &RasterKey, b: &RasterKey) -> bool {
 /// The rasterizer's calls of the main thread waiting for the compositor's
 /// state ([`lock_main`]: a frame's lookups, uploads, start and finish): no
 /// chunk is written ahead meanwhile, so that they wait for one chunk at
-/// most. The compositor's other calls (the pictures, pages, sprites, video)
+/// most. The compositor's other calls (the pictures, pages, video)
 /// wait for the state as for any holder: a chunk (under a millisecond) at
 /// a time, between which the writer reads the next one.
 static MAIN_WAITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -293,15 +287,12 @@ fn status_word(c: &Compositor, off: usize) -> u32 {
     c.mem.desc.read_u32_volatile(RS_OFF + off)
 }
 
-/// Whether the core's rasterizer status says ABI 1.8 or later (one
+/// Whether the core's rasterizer status is this ABI's (one
 /// `/dev/mem` read each of its magic and version), before the compositor
 /// exists: whether the write-combined window is worth mapping.
 pub(super) fn has_rasterizer(mem: &super::Mem) -> bool {
     mem.desc.read_u32_volatile(RS_OFF) == RS_MAGIC
-        && abi::has_minor(
-            mem.desc.read_u32_volatile(RS_OFF + RS_VERSION),
-            MINOR_RASTER,
-        )
+        && abi::supported(mem.desc.read_u32_volatile(RS_OFF + RS_VERSION))
 }
 
 /// Writes the control block (`words`, the sequence last, after a barrier),
@@ -478,17 +469,6 @@ fn table_row(r: &RasterRow) -> [u32; 8] {
     ]
 }
 
-/// Whether the core's rasterizer draws turned triangles (its AFFINE op,
-/// phase P3: a core of major version 2 from minor [`MINOR_AFFINE`]), once
-/// [`raster_ready`] said it draws the frames.
-#[must_use]
-pub fn raster_turned() -> bool {
-    current().is_some_and(|c| {
-        let st = lock_main(&c);
-        st.raster.ready == Some(true) && st.raster.turned
-    })
-}
-
 /// Whether the core's rasterizer can draw the motion frames now (see the
 /// module docs): false at once without the core.
 #[must_use]
@@ -550,7 +530,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
         return false;
     }
     let version = status_word(c, RS_VERSION);
-    if status_word(c, 0) != RS_MAGIC || !abi::has_minor(version, MINOR_RASTER) {
+    if status_word(c, 0) != RS_MAGIC || !abi::supported(version) {
         log::info!("MiSTer compositor: no rasterizer in this core");
         st.raster.ready = Some(false);
         return false;
@@ -580,7 +560,6 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
     st.raster.seq = seq;
     st.raster.ready = Some(ok);
-    st.raster.turned = version >> 16 == abi::MAJOR_NO_SPRITES && version & 0xFFFF >= MINOR_AFFINE;
     if let Some((_, wait)) = st.raster.lost {
         // asked again after a frame it did not answer
         if ok {
@@ -763,7 +742,6 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
         || st.raster.pending.is_some()
         || frame.quads.len() > 256
         || frame.rows.len() > TABLE_BYTES as usize / ROW_BYTES as usize
-        || (!frame.rows.is_empty() && !st.raster.turned)
     {
         return None;
     }
@@ -1363,7 +1341,7 @@ fn layers(mask: u32) -> String {
     }
 }
 
-/// `perf-stats` builds, the underrun lines having moved (core 2.2): the
+/// `perf-stats` builds, the underrun lines having moved: the
 /// core's underrun events since the last read, one line each, with their
 /// time estimated from the frame clock ([`frame_clock`]) and the CPU's
 /// writes into the DDR around them ([`crate::core::perf_stats::ddr_spans`]).
@@ -1371,10 +1349,6 @@ fn layers(mask: u32) -> String {
 #[cfg(feature = "perf-stats")]
 fn log_events(rs: &mut RasterState, mem: &super::Mem, s: &abi::Status) {
     use std::fmt::Write as _;
-    if s.version >> 16 != abi::MAJOR_NO_SPRITES || s.version & 0xFFFF < abi::MINOR_EVENTS {
-        rs.event_lines = s.underruns;
-        return;
-    }
     let base = (abi::STAT_ADDR - abi::DESC_ADDR) as usize;
     let count = mem.desc.read_u32_volatile(base + abi::S_EV_COUNT);
     let Some(seen) = rs.events.replace(count) else {
@@ -1561,7 +1535,7 @@ mod tests {
         put(
             &mut file,
             abi::DESC_ADDR + off(RS_OFF),
-            &[RS_MAGIC, abi::MAJOR_NO_SPRITES << 16 | 2, 5, 0],
+            &[RS_MAGIC, abi::VERSION, 5, 0],
         );
         // a core answering each new sequence while `answer` is set
         let answer = Arc::new(AtomicBool::new(true));

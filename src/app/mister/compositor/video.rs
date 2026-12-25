@@ -129,13 +129,11 @@ pub fn fit_picture(width: u32, height: u32) -> Option<(u32, u32)> {
     PlaneLayout::new(w, h).fits().then_some((w, h))
 }
 
-/// The most a picture is shrunk vertically by the core: its line fetcher
-/// keeps four source lines per layer and fetches at most three output
-/// lines ahead, so beyond a 2x vertical downscale it falls behind and
-/// those output lines show black (the status block's `underruns`; the
-/// core's `docs/design.md`, "Known limits"). The theme sweep's FPGA pass
-/// met it: pixel-metadata's video view draws a 640x480 video 232 lines
-/// high, about 16 black lines per frame.
+/// The most a picture is shrunk vertically by the core: its bilinear
+/// sampling skips source lines beyond a 2x downscale (the core's
+/// `docs/design.md`, "Known limits"), and its line fetcher has fallen
+/// behind there, those output lines showing black (pixel-metadata's video
+/// view, a 640x480 video 232 lines high: about 16 black lines per frame).
 pub const MAX_DOWNSCALE_Y: u32 = 2;
 
 /// The size a `width` x `height` picture is copied at for the video layer
@@ -745,7 +743,6 @@ pub fn frame_end() {
             st.bg.placement = None;
             st.page.placement = None;
             st.pics.placement = None;
-            st.sprites.frame = None;
         }
     });
 }

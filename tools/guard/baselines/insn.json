@@ -8,7 +8,7 @@
   "commit": "9435fe2f",
   "at": "2026-12-07T14:04:21Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "; 2026-12-07 (9435fe2f): lowered after the motion half-size copies (mip1), the half-nearest rung and the rasterizer's integration (half/art-book slide -53 %, half/knulli slide, layer -36 %, half/knulli slide -25 %, half/batocera static, layer -14 %, motion/batocera native and nearest -11 %, half/hypermax -9 %, and smaller drops); mip/1080p level added (35,279,476); the values measured worse within tolerance keep the previous ones; 2026-12-08: static_frame put back to 498,179 (its value before 2026-12-07's update, whose 496,289 was a low draw: a00cfcde measured 495,566-498,624 in three runs, the long-motion copies' change 499,363-502,171; the bench's known spread is 496 to 502 K on one commit); 2026-12-08: half/art-book tap added (87,047,322: one tapped step of art-book-next's carousel, the copies built in long motions only); 2026-12-08: video_update/argb put back to 172,059 (its value before 2026-12-07's update, whose 168,934 was a low draw of its layout spread: with no video code changed, e9d229a9 measured 171,505 and the turned triangles' change 174,662, within the 2026-11-28 range of 169 to 175 K); 2026-12-09: raster/rows added (8,277,039: the turned triangles' rows of Hypermax's turned layers, main's row test before raster-p5's); 2026-12-10 (7b6b9b94): raster/rows lowered to 3,736,059 (-55 %: the row-span tests only near a row's ends, raster-p5)"
+  "note": "; 2026-12-07 (9435fe2f): lowered after the motion half-size copies (mip1), the half-nearest rung and the rasterizer's integration (half/art-book slide -53 %, half/knulli slide, layer -36 %, half/knulli slide -25 %, half/batocera static, layer -14 %, motion/batocera native and nearest -11 %, half/hypermax -9 %, and smaller drops); mip/1080p level added (35,279,476); the values measured worse within tolerance keep the previous ones; 2026-12-08: static_frame put back to 498,179 (its value before 2026-12-07's update, whose 496,289 was a low draw: a00cfcde measured 495,566-498,624 in three runs, the long-motion copies' change 499,363-502,171; the bench's known spread is 496 to 502 K on one commit); 2026-12-08: half/art-book tap added (87,047,322: one tapped step of art-book-next's carousel, the copies built in long motions only); 2026-12-08: video_update/argb put back to 172,059 (its value before 2026-12-07's update, whose 168,934 was a low draw of its layout spread: with no video code changed, e9d229a9 measured 171,505 and the turned triangles' change 174,662, within the 2026-11-28 range of 169 to 175 K); 2026-12-09: raster/rows added (8,277,039: the turned triangles' rows of Hypermax's turned layers, the row test of that time); 2026-12-10 (7b6b9b94): raster/rows lowered to 3,736,059 (-55 %: the row-span tests only near a row's ends); page/carbon slide is the value of the former key 'sprites/carbon slide, none' (the same frames)"
  },
  "values": {
   "copy_from": 50457,
@@ -36,14 +36,13 @@
   "motion/batocera native": 56731375,
   "motion/batocera nearest": 54586029,
   "motion/carbon columns": 22916239,
+  "page/carbon slide": 6863631,
   "raster/rows": 3736059,
   "sort_by_name": 62443755,
   "spans/batocera game list": 25096211,
   "spans/game grid": 12388285,
   "spans/game list": 10999746,
   "spans/system view": 15061173,
-  "sprites/carbon slide": 5905863,
-  "sprites/carbon slide, none": 6863631,
   "static_frame": 498179,
   "triangles": 36196290,
   "video_update/argb": 172059,

@@ -41,7 +41,6 @@ pub mod page;
 mod raster;
 mod simd;
 mod source_cache;
-pub mod sprite;
 mod stream;
 mod triangle;
 #[cfg(feature = "perf-stats")]
@@ -145,7 +144,7 @@ pub trait Surface {
 
     /// Whether the surface can show a frame of half the screen's size
     /// scaled 2x now ([`present_half`](Self::present_half)): MiSTer's menu
-    /// core (P1080-6, see `half`).
+    /// core (see `half`).
     fn half_frames(&self) -> bool {
         false
     }
@@ -187,12 +186,6 @@ pub trait Surface {
     /// frames from their quads now (MiSTer's menu core with its
     /// rasterizer, see `raster`): asked once per motion frame.
     fn raster_frames(&mut self) -> bool {
-        false
-    }
-
-    /// Whether that rasterizer draws turned textured triangles too (the
-    /// core's AFFINE op, phase P3): asked with [`raster_frames`](Self::raster_frames).
-    fn raster_turned(&mut self) -> bool {
         false
     }
 
@@ -255,8 +248,8 @@ pub trait Surface {
 
     /// The own time of the last frame presented (from the end of the frame
     /// before it, the wait for the display left out) and the refresh
-    /// period, as the frame pacing measured them (MiSTer's menu core,
-    /// P1080-5), once: `None` when no frame was measured since the last
+    /// period, as the frame pacing measured them (MiSTer's menu core),
+    /// once: `None` when no frame was measured since the last
     /// call, or the surface does not pace its frames. The quality of the
     /// frames while the screen moves follows it (`ladder`).
     fn frame_time(&mut self) -> Option<(std::time::Duration, std::time::Duration)> {
@@ -286,7 +279,7 @@ pub trait Surface {
     }
 
     /// Shows two large pictures in two layers under this frame, `lower`
-    /// then `upper` over it (MiSTer's menu core from ABI 1.7: a cross-fade
+    /// then `upper` over it (MiSTer's menu core: a cross-fade
     /// or a slide, see `background`); the frame, drawn without them, keeps
     /// each pixel's alpha. False when it cannot: their pictures were not
     /// uploaded ahead (none is uploaded for this). None by default.
@@ -321,7 +314,7 @@ pub trait Surface {
     }
 
     /// The pixels of the pages it takes now: RGB565 shown at whole
-    /// pixels, or (MiSTer's menu core from ABI 1.5) XRGB8888 shown at
+    /// pixels, or (MiSTer's menu core) XRGB8888 shown at
     /// fractions of a pixel. A page of another format is refused.
     fn page_format(&mut self) -> page::PageFormat {
         page::PageFormat::Rgb565
@@ -375,43 +368,6 @@ pub trait Surface {
     /// Lets page `id` go (a page drawn ahead and left unfinished).
     fn drop_page(&mut self, id: u64) {
         let _ = id;
-    }
-
-    /// Where a sprite layer under the UI shows sprites now (MiSTer's menu
-    /// core from ABI 1.6, see `sprite`): asked once per frame. `None`
-    /// (the default): no sprite layer.
-    fn sprite_window(&mut self) -> Option<crate::app::mister::compositor::SpriteWindow> {
-        None
-    }
-
-    /// Takes `source` to show it later as sprites; false when it cannot.
-    fn upload_sprite_source(&mut self, source: &sprite::SpriteSource) -> bool {
-        let _ = source;
-        false
-    }
-
-    /// Whether source `id` is held: false once another one took its
-    /// place.
-    fn sprite_source_held(&mut self, id: u64) -> bool {
-        let _ = id;
-        false
-    }
-
-    /// Lets source `id` go.
-    fn drop_sprite_source(&mut self, id: u64) {
-        let _ = id;
-    }
-
-    /// Shows `sprites` (each its source's number and the core's
-    /// descriptor, by increasing `dst_x`) under this frame, which is drawn
-    /// without them keeping each pixel's alpha. False when they cannot be
-    /// shown: the frame then draws them.
-    fn show_sprites(
-        &mut self,
-        sprites: &[(u64, crate::app::mister::compositor::abi::Sprite)],
-    ) -> bool {
-        let _ = sprites;
-        false
     }
 }
 
@@ -473,9 +429,6 @@ pub struct SoftwareBackend {
     /// The page of the frame's camera group shown by the FPGA under the
     /// frame (MiSTer's menu core).
     pages: page::Pages,
-    /// The elements shown by the FPGA's sprite layer under the frame
-    /// (MiSTer's menu core, ABI 1.6).
-    sprites: sprite::Sprites,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -514,7 +467,6 @@ impl SoftwareBackend {
             stream: stream::Streams::default(),
             bg: background::Background::default(),
             pages: page::Pages::default(),
-            sprites: sprite::Sprites::default(),
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -578,7 +530,7 @@ impl Backend for SoftwareBackend {
         let empty = dirty.is_empty();
         let cache_prefix = prefix;
         // MiSTer's menu core: full-screen motion is drawn at the rung of the
-        // quality ladder (P1080-6, Q1, Q2, see `half` and `ladder`); a
+        // quality ladder (`Axis`, `Nearest`, see `half` and `ladder`); a
         // half-size frame shown leaves the frame stale (nothing left to draw
         // here), and the full-size frame after it (the one that ends the
         // motion) is a whole repaint, as after frames with nearest texels
@@ -679,7 +631,7 @@ impl Backend for SoftwareBackend {
                 && pieces.bases().iter().all(|b| !matches!(b, Base::Over(_)));
             let frame: &mut [u32] = if streamed { &mut [] } else { &mut self.frame };
             // a motion's frame at the full size with the moving quads on the
-            // nearest texel (Q2, see `ladder`)
+            // nearest texel (`Nearest`, see `ladder`)
             let moving: &[bool] = if motion == half::MotionFrame::Nearest {
                 &self.motion.quality.moving
             } else {
@@ -807,9 +759,7 @@ impl Backend for SoftwareBackend {
 
     fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
         // a frame read back is the full size's, with its bottom image or
-        // its page's commands, and the elements its sprites showed
-        let full = self.sprites_for_capture();
-        let shown = full.as_ref().unwrap_or(shown);
+        // its page's commands
         if !self.page_for_capture(shown) && !self.background_for_capture(shown) {
             self.full_size_for_capture(shown);
         }
@@ -850,24 +800,6 @@ impl Backend for SoftwareBackend {
 
     fn page_ahead(&mut self, presented: bool) {
         SoftwareBackend::page_ahead(self, presented);
-    }
-
-    fn sprite_frame(
-        &mut self,
-        list: &mut DisplayList,
-        frame: Option<&crate::core::renderer::SpriteFrame<'_>>,
-        allowed: bool,
-    ) {
-        SoftwareBackend::sprite_frame(self, list, frame, allowed);
-    }
-
-    fn sprite_ahead(
-        &mut self,
-        list: &DisplayList,
-        frame: Option<&crate::core::renderer::SpriteFrame<'_>>,
-        presented: bool,
-    ) {
-        SoftwareBackend::sprite_ahead(self, list, frame, presented);
     }
 }
 
@@ -1100,38 +1032,6 @@ fn rasterize_area_into(
     }
 }
 
-/// Draws the commands of `list` over a `w` x `h` picture of transparent
-/// black, keeping each pixel's alpha (premultiplied `0xAARRGGBB`, the
-/// pixels of a frame drawn over a hardware layer): a sprite's source
-/// (MiSTer's menu core, see `sprite`), its commands recorded with the
-/// picture's corner at the screen's origin.
-#[must_use]
-pub fn rasterize_keep(list: &DisplayList, w: i32, h: i32) -> Vec<u32> {
-    let (w, h) = (w.max(0), h.max(0));
-    let mut buf = vec![0u32; usize::try_from(w * h).unwrap_or(0)];
-    if buf.is_empty() {
-        return buf;
-    }
-    let area = Rect::new(0, 0, w, h);
-    let mut t = Target {
-        keep: true,
-        ..Target::new(&mut buf, w)
-    };
-    let mut cols = Columns::default();
-    for (cmd, verts) in list.iter() {
-        let clip = cmd.clip.intersect(&area);
-        if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
-            continue;
-        }
-        if let Some(tex) = &cmd.texture {
-            tex.ensure_texels();
-        }
-        prepare(cmd, verts, clip);
-        draw(&mut t, clip, cmd, verts, &mut cols);
-    }
-    buf
-}
-
 /// What a band's repaint of a dirty rectangle does with the layer cache
 /// ([`LayerCache`]): the first `n` commands of the list are the cached
 /// layers.
@@ -1187,8 +1087,8 @@ fn repaint(
 }
 
 /// [`repaint`]; with `N`, the commands [`MotionDraw::moving`] flags are
-/// drawn by [`draw_moving`] (a motion's frame at the quality ladder's Q1
-/// or Q2). A copy of its own: the frames without moving quads run the
+/// drawn by [`draw_moving`] (a motion's frame at the quality ladder's `Axis`
+/// or `Nearest`). A copy of its own: the frames without moving quads run the
 /// code they ran (a test of the flags in the loop, or in [`rect`], moved
 /// the register allocation of the span loops it inlines: 2.7 % more ARMv7
 /// instructions on `spans/game list`).
@@ -1315,7 +1215,7 @@ fn repaint_n<const N: bool>(
         #[cfg(feature = "perf-stats")]
         let tm = timer_start();
         // (a motion's frame: a command that moves takes the nearest texel,
-        // Q2)
+        // `Nearest`)
         if N && t.motion.moving.get(i).is_some_and(|&m| m) {
             draw_moving(t, clip, cmd, verts, cols);
         } else {
@@ -1594,8 +1494,8 @@ impl<'a> Bands<'a> {
     }
 
     /// The bands of a motion's frame (see `ladder`): the commands `moving`
-    /// flags take the nearest texel (Q2; empty: none), and `columns`, a
-    /// frame halved along its columns only (Q1), draws the images at two
+    /// flags take the nearest texel (`Nearest`; empty: none), and `columns`, a
+    /// frame halved along its columns only, draws the images at two
     /// texels per pixel across with the 2x1 box filter.
     fn motion(mut self, moving: &'a [bool], columns: bool) -> Self {
         self.ctx.motion = MotionDraw { moving, columns };
@@ -2414,7 +2314,7 @@ struct Target<'a> {
     /// Nothing is drawn: the mip levels the commands sample are built
     /// ([`prepare`]).
     prepare: bool,
-    /// A half-size frame (P1080-6, see `half`): no mip level is built
+    /// A half-size frame (see `half`): no mip level is built
     /// but the motion's half-size copies ([`motion_mips`]); the levels
     /// already built are sampled, the base level when none is
     /// ([`BUILT_MIPS_ONLY`]).
@@ -2430,18 +2330,19 @@ struct Target<'a> {
     /// transparent black, drawn by the loops that compute the alpha
     /// ([`KEEP_ALPHA`] of the thread that made the frame's bands).
     keep: bool,
-    /// A motion's frame at the quality ladder's Q1 or Q2 (see `ladder`).
+    /// A motion's frame at the quality ladder's `Axis` or `Nearest` (see
+    /// `ladder`).
     motion: MotionDraw<'a>,
 }
 
-/// What a frame of a motion at the quality ladder's Q1 or Q2 draws
+/// What a frame of a motion at the quality ladder's `Axis` or `Nearest` draws
 /// differently (see `ladder`; the default: nothing, every other frame).
 #[derive(Debug, Default, Clone, Copy)]
 struct MotionDraw<'a> {
-    /// The commands that move (Q2), one flag per command of the list
+    /// The commands that move, one flag per command of the list
     /// drawn (empty: none).
     moving: &'a [bool],
-    /// A frame halved along its columns only (Q1, see `half`): images at
+    /// A frame halved along its columns only (`Axis`, see `half`): images at
     /// two texels per pixel across and one down take the 2x1 box filter
     /// ([`box_filter::candidate_columns`]).
     columns: bool,
@@ -2509,7 +2410,7 @@ thread_local! {
     /// alpha runs when a second frame draws them unchanged
     /// ([`Texture::prepare_alpha_runs`](super::Texture::prepare_alpha_runs)).
     static PREPARE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// The main thread draws a half-size frame (P1080-6, see `half`): the
+    /// The main thread draws a half-size frame (see `half`): the
     /// targets made meanwhile build no mip level ([`Target::built_mips`])
     /// but the half-size copies of [`motion_mips`], which go with the
     /// motion.
@@ -2542,12 +2443,12 @@ fn draw(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, v: &[Vertex], cols: &mut 
 }
 
 /// [`draw`] of a command that moves in a motion's frame at the quality
-/// ladder's Q1 or Q2 ([`MotionDraw::moving`]): its `GL_LINEAR` quads take
-/// the nearest texel ([`moving_quad`]): an image (one axis-aligned quad);
-/// any other command is drawn as [`draw`] draws it. Out of line and cold,
-/// called from [`repaint_n`]'s own copy: the other frames' code stays as
-/// it was (no function the frames' code inlines because it has one caller
-/// gets a second one).
+/// ladder's `Axis` or `Nearest` ([`MotionDraw::moving`]): its `GL_LINEAR`
+/// quads take the nearest texel ([`moving_quad`]): an image (one
+/// axis-aligned quad); any other command is drawn as [`draw`] draws it. Out
+/// of line and cold, called from [`repaint_n`]'s own copy: the other
+/// frames' code stays as it was (no function the frames' code inlines
+/// because it has one caller gets a second one).
 #[cold]
 #[inline(never)]
 fn draw_moving(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, v: &[Vertex], cols: &mut Columns) {
@@ -3057,17 +2958,15 @@ fn rect<const K: bool>(
     });
 }
 
-/// The axis-aligned quad `q` of `cmd`, which moves in a motion's frame
-/// at the ladder's [`Rung::Nearest`](ladder::Rung::Nearest) or
-/// [`Rung::Axis`](ladder::Rung::Axis) (Q2, see `ladder`), when it is
-/// sampled with `GL_LINEAR` from RGBA texels in a flat color blended
-/// source-over (an image): drawn with the nearest texel of the level its
-/// footprint samples, the texel the general loop samples for a nearest
-/// quad ([`moving_rows`]); in a frame halved along an axis, an image the
-/// box filter takes (two texels per pixel on texel corners) keeps it.
-/// Returns false (nothing drawn) for any other quad: [`rect`] draws it.
-/// Not ES's pixels: motion frames only (the owner's decision of
-/// 2026-11-29).
+/// The axis-aligned quad `q` of `cmd`, which moves in a motion's frame at
+/// the ladder's [`Rung::Nearest`](ladder::Rung::Nearest) or
+/// [`Rung::Axis`](ladder::Rung::Axis), when it is sampled with `GL_LINEAR`
+/// from RGBA texels in a flat color blended source-over (an image): drawn
+/// with the nearest texel of the level its footprint samples, the texel the
+/// general loop samples for a nearest quad ([`moving_rows`]); in a frame
+/// halved along an axis, an image the box filter takes (two texels per
+/// pixel on texel corners) keeps it. Returns false (nothing drawn) for any
+/// other quad: [`rect`] draws it. Not ES's pixels: motion frames only.
 #[cold]
 #[inline(never)]
 fn moving_quad<const K: bool>(
@@ -3349,7 +3248,7 @@ fn with_quad(
     };
     // a half-size frame of a motion samples a half-size copy of an image
     // it reads at 1.8 texels per pixel or more each way, with the nearest
-    // texel (the owner's decision of 2026-12-05, see `motion_mips`)
+    // texel (see `motion_mips`)
     #[allow(
         clippy::cast_precision_loss,
         reason = "screen coordinates and texture sizes, far below 2^24"
@@ -3373,7 +3272,7 @@ fn with_quad(
         None
     };
     // otherwise it samples the levels already built, the base level when
-    // none is (P1080-6): minified with the bilinear filter, as GL's
+    // none is: minified with the bilinear filter, as GL's
     // `GL_LINEAR` (between one and two texels per pixel of the level
     // sampled, a 2x2 average at the half-size frame's sample points)
     let linear = motion.is_none()
@@ -6443,7 +6342,7 @@ mod tests {
         assert!(compared > 500, "{compared}");
     }
 
-    /// MiSTer's rasterizer (its AFFINE op, phase P3): the rows
+    /// MiSTer's rasterizer (its AFFINE op): the rows
     /// `triangle::raster_rows` gives a turned triangle, replayed with the
     /// core's arithmetic (an independent transcription of its model's
     /// `mst_raster_sample_affine` and `mst_r_blend`: the taps clamped, the
@@ -9932,9 +9831,9 @@ mod allocations {
         // the images take the motion's half-size copies (`motion_mips`):
         // built by the first frames, read by the next ones
         assert!(super::motion_mips::held() > 0);
-        // the quality ladder's rungs (Q2 at the full size, Q1 halved along
-        // the columns), an image moving: its flags and the larger buffer
-        // made by the first frames, nothing after
+        // the quality ladder's rungs (`Nearest` at the full size, `Axis`
+        // halved along the columns), an image moving: its flags and the
+        // larger buffer made by the first frames, nothing after
         let moving: Vec<DisplayList> = (0..8u16)
             .map(|i| {
                 let mut cmds = lists[usize::from(i)].to_draw_cmds();

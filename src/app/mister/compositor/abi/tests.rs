@@ -228,8 +228,8 @@ fn hex_line(kind: &str, name: &str) -> Vec<u8> {
         .collect()
 }
 
-/// The fixture's frames of the background layer (ABI 1.5,
-/// `compositor_model_gen.c`'s `bg_frames`): the table packed by the model.
+/// The fixture's frames of the background layer (`compositor_model_gen.c`'s
+/// `bg_frames`): the table packed by the model.
 const BG_FRAMES: [&str; 10] = [
     "bl_xrgb",
     "bl_whole",
@@ -300,13 +300,20 @@ fn status_block_fields() {
     assert_eq!((s.frame, s.applied_seq, s.state), (1234, 42, 0x26));
     assert_eq!((s.out_w, s.out_h, s.lfb_w, s.lfb_h), (1920, 1080, 960, 540));
     assert!(!Status::from_words(&[0; 9]).is_valid());
-    // the 2.0 core (no sprite layer) is valid, a major 3 is not
-    let mut two = w;
-    two[1] = 0x0002_0000;
-    assert!(Status::from_words(&two).is_valid());
-    let mut next = w;
-    next[1] = 0x0003_0000;
-    assert!(!Status::from_words(&next).is_valid());
+    // a later minor of major 1 is this ABI, no other major is
+    for (version, valid) in [
+        (0x0001_0001, true),
+        (0x0001_FFFF, true),
+        (0, false),
+        (0x0000_0009, false),
+        (0x0002_0000, false),
+        (0x0002_0002, false),
+        (0x0003_0000, false),
+    ] {
+        let mut other = w;
+        other[1] = version;
+        assert_eq!(Status::from_words(&other).is_valid(), valid, "{version:#x}");
+    }
 }
 
 #[test]
@@ -344,19 +351,6 @@ fn underrun_events_decode_as_the_core_packs_them() {
 }
 
 #[test]
-fn a_2_0_core_has_every_feature_but_the_sprites() {
-    for minor in [MINOR_DDR3_LAYERS, MINOR_BILINEAR, MINOR_LAYER2, 8] {
-        assert!(has_minor(0x0002_0000, minor));
-        assert!(has_minor(0x0001_0008, minor));
-        assert!(!has_minor(0x0001_0003, minor));
-    }
-    assert!(!has_minor(0x0002_0000, MINOR_SPRITES));
-    assert!(has_sprites(0x0001_0006) && has_sprites(0x0001_0008));
-    assert!(!has_sprites(0x0001_0005) && !has_sprites(0x0002_0000));
-    assert!(!has_minor(0x0003_0000, MINOR_DDR3_LAYERS));
-}
-
-#[test]
 fn sequence_order_wraps() {
     assert!(seq_reached(4, 4));
     assert!(seq_reached(6, 4));
@@ -365,58 +359,31 @@ fn sequence_order_wraps() {
     assert!(!seq_reached(0xFFFF_FFFC, 2));
 }
 
-// ---- ABI 1.6: the sprite layer ------------------------------------------
+// ---- the four layers -----------------------------------------------------
 
-/// Where `compositor_model_gen.c`'s `sprite_frames` puts its block, its
-/// sources, its UI picture and its video planes; the output's size.
-const SPR_BLOCK: u32 = 0x2800_0000;
-const SPR_SRC: u32 = SPR_BLOCK + 0x2000;
-const S_OUT: (u32, u32) = (32, 12);
+/// Where `compositor_model_gen.c`'s `layer_frames` puts its pictures, its
+/// UI picture and its video planes; the output's size.
+const PICTURES: u32 = 0x2A00_0000;
+const L_OUT: (u32, u32) = (32, 12);
 
-/// The fixture's frames of the four layers (`sprite_frames`).
-const SPRITE_FRAMES: [&str; 12] = [
-    "s_nearest",
-    "s_bl_whole",
-    "s_nr_whole",
-    "s_bilinear",
-    "s_shrunk",
-    "s_walker",
-    "s_layers",
-    "s_video_above",
-    "s_rules",
-    "s_block_out",
-    "s_many",
-    "s_none",
-];
+/// The fixture's frames of the UI, the background and the video
+/// (`layer_frames`).
+const LAYER_FRAMES: [&str; 3] = ["layers", "video_above", "empty"];
 
-/// The DDR of frame `name`: its table, its sprite block (the `spr` lines
-/// of its enabled sprites, the shared palettes), the sources, the UI
-/// picture and the video planes.
-fn sprite_ddr(name: &str) -> std::collections::BTreeMap<u32, Vec<u8>> {
+/// The DDR of frame `name`: its table, layer 2's descriptor, the pictures,
+/// the UI picture and the video planes.
+fn frame_ddr(name: &str) -> std::collections::BTreeMap<u32, Vec<u8>> {
     let mut mem = std::collections::BTreeMap::new();
     let table: Vec<u8> = model_desc(name)
         .iter()
         .flat_map(|w| w.to_le_bytes())
         .collect();
     mem.insert(DESC_ADDR, table);
-    // (ABI 1.7: layer 2's descriptor, when the frame has one)
+    // (when the frame has one)
     if model().iter().any(|l| l[0] == "l2" && l[1] == name) {
         mem.insert(L2_ADDR, hex_line("l2", name));
     }
-    let mut block = vec![0u8; SPR_PAL_OFF as usize];
-    let prefix = format!("{name}.");
-    for l in model() {
-        if l[0] == "spr"
-            && let Some(i) = l[1].strip_prefix(&prefix)
-        {
-            let i: usize = i.parse().unwrap();
-            let bytes = hex_line("spr", &l[1]);
-            block[i * SPR_SIZE..(i + 1) * SPR_SIZE].copy_from_slice(&bytes);
-        }
-    }
-    block.extend(hex_line("mem", "palettes"));
-    mem.insert(SPR_BLOCK, block);
-    mem.insert(SPR_SRC, hex_line("mem", "sources"));
+    mem.insert(PICTURES, hex_line("mem", "pictures"));
     mem.insert(BUF1_ADDR, hex_line("mem", "ui"));
     for (k, plane) in (0u32..).zip(["video_y", "video_u", "video_v"]) {
         mem.insert(BUF1_ADDR + 0x1000 + 0x100 * k, hex_line("mem", plane));
@@ -433,81 +400,62 @@ fn read(mem: &std::collections::BTreeMap<u32, Vec<u8>>, addr: u32) -> u8 {
 }
 
 /// Main's 32x12 framebuffer of the generator, shown.
-fn sprite_lfb() -> Lfb {
+fn frame_lfb() -> Lfb {
     Lfb {
         en: true,
         fmt: 6,
         base: 0x2200_0000,
-        width: S_OUT.0,
-        height: S_OUT.1,
-        stride: S_OUT.0 * 4,
-        hmax: S_OUT.0 - 1,
-        vmax: S_OUT.1 - 1,
+        width: L_OUT.0,
+        height: L_OUT.1,
+        stride: L_OUT.0 * 4,
+        hmax: L_OUT.0 - 1,
+        vmax: L_OUT.1 - 1,
         ..Lfb::default()
     }
 }
 
-fn sprite_config(name: &str) -> Config {
-    let mem = sprite_ddr(name);
-    config(&|a| read(&mem, a), &sprite_lfb(), true)
+/// The state and the frame of `name` are the model's.
+fn check_frame(name: &str) {
+    let mem = frame_ddr(name);
+    let rd = |a| read(&mem, a);
+    let cfg = config(&rd, &frame_lfb(), true);
+    assert_eq!(
+        cfg.state.to_be_bytes().as_slice(),
+        hex_line("state", name).as_slice(),
+        "{name} state"
+    );
+    assert_eq!(
+        compose(&rd, &cfg, L_OUT.0, L_OUT.1),
+        hex_line("frame", name),
+        "{name}"
+    );
 }
 
 #[test]
-fn sprite_frames_match_the_model_in_every_format_and_order() {
-    for name in SPRITE_FRAMES {
-        let mem = sprite_ddr(name);
-        let rd = |a| read(&mem, a);
-        let cfg = config(&rd, &sprite_lfb(), true);
-        let state = hex_line("state", name);
-        assert_eq!(
-            cfg.state.to_be_bytes().as_slice(),
-            state.as_slice(),
-            "{name} state"
-        );
-        let got = compose(&rd, &cfg, S_OUT.0, S_OUT.1);
-        assert_eq!(got, hex_line("frame", name), "{name}");
+fn layer_frames_match_the_model_in_both_orders() {
+    for name in LAYER_FRAMES {
+        check_frame(name);
     }
-    // the ABI's promises: whole-pixel positions give the nearest picture;
-    // the video over the UI is another order; without a block (or with a
-    // block outside the regions) the frame of 1.5
-    assert_eq!(
-        hex_line("frame", "s_bl_whole"),
-        hex_line("frame", "s_nr_whole")
-    );
+    // the video over the UI is another order; without a layer, the
+    // table's colour
     assert_ne!(
-        hex_line("frame", "s_layers"),
-        hex_line("frame", "s_video_above")
-    );
-    assert_eq!(
-        hex_line("frame", "s_none"),
-        hex_line("frame", "s_block_out")
+        hex_line("frame", "layers"),
+        hex_line("frame", "video_above")
     );
     assert!(
-        hex_line("frame", "s_none")
+        hex_line("frame", "empty")
             .chunks(3)
             .all(|p| p == [0x40, 0x50, 0x60])
     );
 }
 
-/// The fixture's frames of layer 2 (ABI 1.7, `layer2_frames`).
+/// The fixture's frames of layer 2 (`layer2_frames`).
 const LAYER2_FRAMES: [&str; 5] = ["l2_fade", "l2_under", "l2_swapped", "l2_noflag", "l2_out"];
 
 #[test]
 fn layer2_frames_match_the_model_and_pack_alike() {
     for name in LAYER2_FRAMES {
-        let mem = sprite_ddr(name);
-        let rd = |a| read(&mem, a);
-        let cfg = config(&rd, &sprite_lfb(), true);
-        assert_eq!(
-            cfg.state.to_be_bytes().as_slice(),
-            hex_line("state", name).as_slice(),
-            "{name} state"
-        );
-        assert_eq!(
-            compose(&rd, &cfg, S_OUT.0, S_OUT.1),
-            hex_line("frame", name),
-            "{name}"
-        );
+        check_frame(name);
     }
     // the port packs layer 2 as the model does
     for l in model().iter().filter(|l| l[0] == "l2") {
@@ -534,79 +482,13 @@ fn layer2_frames_match_the_model_and_pack_alike() {
 }
 
 #[test]
-fn sprites_pack_like_the_model() {
-    for l in model().iter().filter(|l| l[0] == "spr") {
-        let bytes = hex_line("spr", &l[1]);
-        let w: [u32; SPR_WORDS] = std::array::from_fn(|i| {
-            u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap())
-        });
-        let s = Sprite::unpack(&w);
-        assert!(s.enable, "{}", l[1]);
-        assert_eq!(s.pack(), w, "{}", l[1]);
-    }
-    // the model's own check (test_model.c): PAL in ctrl[11:10]
-    let s = Sprite {
-        enable: true,
-        swap_rb: true,
-        bilinear: true,
-        fmt: SpriteFormat::PPal8,
-        opacity: 77,
-        pal: 3,
-        base: 0x3000_1003,
-        stride: 1234,
-        src_w: 300,
-        src_h: 200,
-        dst_x: 10,
-        dst_y: 20,
-        dst_w: 450,
-        dst_h: 300,
-        step_x: 0xAAAA,
-        step_y: 0xAAAB,
-        offs_x: -0x8000,
-        offs_y: 0x4000,
-    };
-    let w = s.pack();
-    assert_eq!(w[0].to_le_bytes()[..3], [0x71, 0x0F, 77]);
-    assert_eq!(Sprite::unpack(&w), s);
-    let formats = [
-        (SpriteFormat::Xrgb8888, 4),
-        (SpriteFormat::Argb8888, 4),
-        (SpriteFormat::Pargb8888, 4),
-        (SpriteFormat::Rgb565, 2),
-        (SpriteFormat::Argb1555, 2),
-        (SpriteFormat::Argb4444, 2),
-        (SpriteFormat::Pal8, 1),
-        (SpriteFormat::PPal8, 1),
-    ];
-    for (i, (f, bytes)) in (0u32..).zip(formats) {
-        assert_eq!(f as u32, i);
-        assert_eq!(SpriteFormat::from_bits(i), f);
-        assert_eq!(f.bytes(), bytes);
-        assert_eq!(f.premultiplied(), i == 2 || i == 7);
-        assert_eq!(f.palettized(), i >= 6);
-    }
+fn the_reserved_words_are_written_zero() {
+    let w = all_layers().pack();
+    assert_eq!(w[0x018 / 4..0x020 / 4], [0, 0]);
 }
 
 #[test]
-fn a_table_without_sprites_is_a_1_5_table() {
-    // (the words 1.5 reserves stay zero; with sprites, the block's address
-    // and its counts)
-    let w = all_layers().pack();
-    assert_eq!((w[OFF_SPR_LIST / 4], w[OFF_SPR_CTRL / 4]), (0, 0));
-    let d = Descriptor {
-        spr_list: 0x2800_0000,
-        spr_count: 64,
-        spr_npal: 4,
-        // (the colour's top byte is not part of the table)
-        bg_color: 0x0020_2040,
-        ..all_layers()
-    };
-    let w = d.pack();
-    assert_eq!(w[OFF_SPR_LIST / 4], 0x2800_0000);
-    assert_eq!(w[OFF_SPR_CTRL / 4].to_le_bytes()[..2], [64, 4]);
-    assert_eq!(Descriptor::unpack(&w), d);
-    // the fixture's tables of 1.5 composed by the 1.6 model: the
-    // background's frames are drawn with the four layers' model too
+fn the_four_layers_model_draws_the_background_alone_alike() {
     let src = hex_line("src", "ddr3");
     for name in BG_FRAMES {
         let words = model_desc(name);
@@ -622,73 +504,15 @@ fn a_table_without_sprites_is_a_1_5_table() {
             stride: OUT.0 * 4,
             hmax: OUT.0 - 1,
             vmax: OUT.1 - 1,
-            ..sprite_lfb()
+            ..frame_lfb()
         };
         let cfg = config(&|a| read(&mem, a), &lfb, true);
-        assert!(cfg.spr.is_empty());
         assert_eq!(
             compose(&|a| read(&mem, a), &cfg, OUT.0, OUT.1),
             hex_line("frame", name),
             "{name}"
         );
     }
-}
-
-#[test]
-fn the_rules_leave_out_the_sprites_the_core_cannot_draw() {
-    let cfg = sprite_config("s_rules");
-    // below the regions, a 1,200-byte row, palette 1 of 1, an odd stride
-    // (fits), 1,017 bytes with an odd stride (fits), 1,018 (does not),
-    // disabled, drawn
-    assert_eq!(
-        cfg.spr_ok,
-        [false, false, false, true, true, false, false, true]
-    );
-    assert_ne!(cfg.state & ST_REJ_SPRITE, 0);
-    assert_eq!(cfg.state & ST_REJ_SPRLIST, 0);
-    let cfg = sprite_config("s_block_out");
-    assert!(cfg.spr.is_empty());
-    assert_ne!(cfg.state & ST_REJ_SPRLIST, 0);
-    // a count over 64 reads 64 sprites, palettes over 4 are 4
-    let cfg = sprite_config("s_many");
-    assert_eq!((cfg.spr.len(), cfg.spr_npal), (SPR_MAX, 4));
-    assert_eq!(cfg.spr_pal, SPR_BLOCK + SPR_PAL_OFF);
-    assert!(cfg.spr_ok[0] && cfg.spr_ok[63]);
-    assert_eq!(cfg.state & (ST_REJ_SPRITE | ST_REJ_SPRLIST), 0);
-    // the row rule at its edges: 1,024 bytes with aligned rows
-    let row = |fmt, src_w, base, stride| {
-        Sprite {
-            fmt,
-            base,
-            stride,
-            src_w,
-            ..Sprite::default()
-        }
-        .row_fits()
-    };
-    assert!(row(SpriteFormat::PPal8, 1024, 0x2800_0000, 1024));
-    assert!(!row(SpriteFormat::PPal8, 1024, 0x2800_0001, 1024));
-    assert!(row(SpriteFormat::Argb4444, 512, 0x2800_0000, 1024));
-    assert!(!row(SpriteFormat::Argb4444, 513, 0x2800_0000, 1032));
-    assert!(row(SpriteFormat::Argb4444, 508, 0x2800_0000, 1017));
-    assert!(!row(SpriteFormat::Argb4444, 509, 0x2800_0000, 1019));
-}
-
-#[test]
-fn the_walker_draws_the_first_eight_spans_of_a_line() {
-    let cfg = sprite_config("s_walker");
-    let line = sprite_line(&cfg, 4, S_OUT.0);
-    let drawn: Vec<usize> = line.iter().flatten().map(|&(i, _)| i).collect();
-    // sprites 8 and 9 are the line's ninth and tenth
-    assert!(drawn.iter().all(|&i| i < 8));
-    // sprite 2 (6 to 10) cut by sprite 3 at 9
-    assert_eq!(line[8], Some((2, 2)));
-    assert_eq!(line[9], Some((3, 0)));
-    // sprites 5 and 6 both at 15: 6 starts a pixel later, at its pixel 0
-    assert_eq!(line[15], Some((5, 0)));
-    assert_eq!(line[16], Some((6, 0)));
-    // a line outside the band: none
-    assert!(sprite_line(&cfg, 0, S_OUT.0).iter().all(Option::is_none));
 }
 
 /// A `saturation` folded into the colour matrix gives the software path's

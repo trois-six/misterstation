@@ -1,5 +1,5 @@
 //! `mister::compositor`: not an ES file. MiSTerStation's side of its own
-//! menu core's compositor (step 3 of `docs/research/mister-fpga-acceleration.md`):
+//! menu core's compositor (`docs/porting/mister-fpga.md`):
 //! when that core runs in place of the official `menu.rbf`, the FPGA
 //! composes the UI (Main's Linux framebuffer, which MiSTerStation keeps
 //! rendering into exactly as before) over a YUV video layer it converts
@@ -16,7 +16,7 @@
 //!   window, opaque, the guard set to our framebuffer size: the picture is
 //!   the one the official menu shows. Giving the screen to a core or
 //!   quitting clears `ENABLE` ([`release`]).
-//! * **Two UI pages** (P1080-1, [`page_mode`], [`use_pages`]...): when the
+//! * **Two UI pages** ([`page_mode`], [`use_pages`]...): when the
 //!   framebuffer owner doubled the rows of `MiSTer_fb`'s mode, the display
 //!   backend maps two pages and the UI layer reads the page last drawn
 //!   from an explicit base, in Main's window as `FOLLOW_LFB` places it:
@@ -25,13 +25,12 @@
 //!   applied sequence reached the table that moved the UI off it.
 //! * **Video layer** ([`Compositor::claim_video`]...): the FFmpeg player
 //!   copies each picture's planes into a ring of buffers (`video::SLOTS`)
-//!   in a free DDR region and places the layer under the video's
-//!   on-screen rectangle;
-//!   the renderer leaves that rectangle transparent in the UI
-//!   ([`crate::core::renderer::draw_video_key`]), with premultiplied
-//!   alpha, so what is drawn over the video stays drawn by the UI.
-//!   A buffer is reused once the core's applied sequence passed the table
-//!   that stopped showing it.
+//!   in a free DDR region and places the layer under the video's on-screen
+//!   rectangle; the renderer leaves that rectangle transparent in the UI
+//!   ([`crate::core::renderer::draw_video_key`]), with premultiplied alpha,
+//!   so what is drawn over the video stays drawn by the UI. A buffer is
+//!   reused once the core's applied sequence passed the table that stopped
+//!   showing it.
 //!
 //! All state lives on the UI thread ([`current`]); the decoder threads
 //! hold an `Arc` of the compositor to fill their buffers. No thread of its
@@ -44,7 +43,6 @@ mod fast;
 mod page;
 mod picture;
 mod raster;
-mod sprite;
 mod video;
 
 pub use background::{background_possible, prepare_background, show_background};
@@ -59,12 +57,7 @@ pub use picture::{
 };
 pub use raster::{
     AHEAD_JOBS, AHEAD_MIN_BYTES, AheadTexels, ahead_pending, raster_finish, raster_lookup,
-    raster_ready, raster_start, raster_texture, raster_turned, upload_ahead, uploads_ahead,
-    write_ahead_jobs,
-};
-pub use sprite::{
-    SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,
-    upload_sprite_source,
+    raster_ready, raster_start, raster_texture, upload_ahead, uploads_ahead, write_ahead_jobs,
 };
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
@@ -116,7 +109,6 @@ struct Mem {
     ring: OnceLock<Option<DeviceMap>>,
     buf0: OnceLock<Option<DeviceMap>>,
     ddr3: OnceLock<Option<DeviceMap>>,
-    sprites: OnceLock<Option<DeviceMap>>,
     raster: OnceLock<Option<DeviceMap>>,
     /// The rasterizer's memory write-combined, when the framebuffer owner
     /// mapped it ([`fast`]): taken by [`Self::raster`] before `/dev/mem`.
@@ -140,29 +132,13 @@ impl Mem {
             ring: OnceLock::new(),
             buf0: OnceLock::new(),
             ddr3: OnceLock::new(),
-            sprites: OnceLock::new(),
             raster: OnceLock::new(),
             fast: None,
         })
     }
 
-    /// The sprite layer's blocks and sources in the cores' DDR3 (ABI 1.6,
-    /// see `sprite`), `len` bytes mapped at the first source (device
-    /// memory, no RAM).
-    fn sprites(&self, len: usize) -> Option<&DeviceMap> {
-        self.sprites
-            .get_or_init(|| {
-                DeviceMap::map(&self.file, len, u64::from(sprite::SPRITES_ADDR), true)
-                    .map_err(|e| {
-                        log::error!("MiSTer compositor: cannot map the sprites' memory: {e}");
-                    })
-                    .ok()
-            })
-            .as_ref()
-    }
-
-    /// The rasterizer's lists and textures in the cores' DDR3 (ABI
-    /// 1.8-draft, see `raster`): the write-combined window when it holds
+    /// The rasterizer's lists and textures in the cores' DDR3 (see
+    /// `raster`): the write-combined window when it holds
     /// `len` bytes ([`fast`]), otherwise `len` bytes of `/dev/mem` mapped at
     /// its first use (device memory, no RAM; `len` does not change while a
     /// core runs).
@@ -185,10 +161,9 @@ impl Mem {
             .as_ref()
     }
 
-    /// The camera pages' slots in the cores' DDR3 (ABI 1.4, see `page`),
-    /// `len` bytes mapped at the first page there (32 MiB of device
-    /// memory, 64 MiB from ABI 1.5; no RAM). The core's version, and so
-    /// `len`, does not change while it runs.
+    /// The camera pages' slots in the cores' DDR3 (see `page`), `len`
+    /// bytes mapped at the first page there (64 MiB of device memory, no
+    /// RAM).
     fn ddr3(&self, len: usize) -> Option<&DeviceMap> {
         self.ddr3
             .get_or_init(|| {
@@ -270,8 +245,7 @@ impl Mem {
                 self.desc.write_u32_volatile(4 * i, v);
             }
         }
-        // ABI 1.7: layer 2's descriptor, read by the core with its flag
-        // only (never written for an older core)
+        // layer 2's descriptor, which the core reads with its flag only
         if d.flags & abi::FLAG_LAYER2 != 0 {
             let base = (abi::L2_ADDR - abi::DESC_ADDR) as usize;
             for (i, &v) in d.pack_layer2().iter().enumerate() {
@@ -298,15 +272,13 @@ struct State {
     fb: (u32, u32),
     out: (u32, u32),
     video: video::VideoState,
-    /// The bottom image of the frame in the video layer (prototype).
+    /// The bottom image of the frame in the video layer.
     bg: background::BgState,
-    /// The page of a camera group in the background layer (stage A).
+    /// The page of a camera group in the background layer.
     page: page::PageState,
-    /// The sprite layer (ABI 1.6, stage C).
-    sprites: sprite::SpriteState,
-    /// Two pictures in the background layer and layer 2 (ABI 1.7).
+    /// Two pictures in the background layer and layer 2.
     pics: picture::PicState,
-    /// The rasterizer (ABI 1.8-draft, phase P1).
+    /// The rasterizer ([`raster`]).
     raster: raster::RasterState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
@@ -316,7 +288,7 @@ struct State {
     pages: Option<UiPages>,
     /// The page the wanted table shows.
     ui_page: usize,
-    /// What that page holds (P1080-6).
+    /// What that page holds.
     ui_size: PageSize,
     /// The page the last written table shows, and the sequence of the
     /// first table that showed it: the other page is free once the core
@@ -324,7 +296,7 @@ struct State {
     page_shown: Option<(usize, u32)>,
 }
 
-/// What the UI page shown holds (P1080-6).
+/// What the UI page shown holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PageSize {
     /// A frame of the framebuffer's size.
@@ -332,13 +304,12 @@ enum PageSize {
     /// A frame of half that size, scaled 2x: of the whole screen, or of
     /// what lies inside a frame of one color the layer leaves to the
     /// table's background color; halved both ways, or along one axis
-    /// (the software renderer's Q1); or, with a window (Batocera's screen
+    /// (the software renderer's `ladder`); or, with a window (Batocera's screen
     /// margin), of the whole layout screen scaled into it.
     Half(HalfPlace),
 }
 
-/// Two UI pages one after the other in the framebuffer's memory
-/// (P1080-1).
+/// Two UI pages one after the other in the framebuffer's memory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiPages {
     /// Physical address of page 0 (Main's framebuffer: `smem_start`).
@@ -457,7 +428,6 @@ impl Compositor {
                 video: video::VideoState::new(),
                 bg: background::BgState::default(),
                 page: page::PageState::default(),
-                sprites: sprite::SpriteState::default(),
                 pics: picture::PicState::default(),
                 raster: raster::RasterState::default(),
                 two_pages: false,
@@ -494,7 +464,6 @@ impl Compositor {
         background::table(st, &mut want);
         page::table(st, &mut want);
         picture::table(st, &mut want);
-        sprite::table(st, &mut want);
         let unchanged = st
             .published
             .is_some_and(|p| Descriptor { seq: 0, ..p } == want);
@@ -505,7 +474,6 @@ impl Compositor {
             st.seq = seq;
             want.seq = 0;
             st.published = Some(want);
-            sprite::published(st, seq);
             if st.pages.is_some() && st.page_shown.map(|(p, _)| p) != Some(st.ui_page) {
                 st.page_shown = Some((st.ui_page, seq));
             }
@@ -588,7 +556,7 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
 }
 
 /// `layer` ([`page_layer`]) reading a frame of half its source size from
-/// the same base and stride, in the same window (P1080-6): the core's
+/// the same base and stride, in the same window: the core's
 /// default nearest placement of that size, `step = (src / 2 << 16) / dst`
 /// and `offs = step / 2` (0x8000 and 0x4000 for a 1920x1080 framebuffer
 /// on a 1080p output: each pixel shown 2x2, as the official menu's 960x540
@@ -601,7 +569,7 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
 /// border at the full size, whatever the page holds.
 ///
 /// `halved`: the frame is half the size along these axes only, the other
-/// one read at its size (Q1 of the software renderer's `ladder`: 960x1080
+/// one read at its size (the software renderer's `ladder`: 960x1080
 /// shown with `step_x` 0x8000 and `step_y` 0x10000 for a 1920x1080
 /// framebuffer on a 1080p output, or 1920x540 the other way).
 fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>, halved: Halved) -> RgbLayer {
@@ -765,7 +733,7 @@ pub(crate) fn probe_at(dev_mem: &Path, sleep: impl Fn(Duration)) -> Option<Probe
 /// After [`super::framebuffer::FbOwner::acquire`] took the screen with a
 /// `fb_w` x `fb_h` framebuffer: enables the UI layer of the core
 /// [`probe`] found. `two_pages`: the owner doubled the rows of
-/// `MiSTer_fb`'s mode (P1080-1), the display backend may map two pages.
+/// `MiSTer_fb`'s mode, the display backend may map two pages.
 pub fn on_screen_acquired(fb_w: u32, fb_h: u32, probe: Option<Probe>, two_pages: bool) {
     release();
     if let Some(p) = probe {
@@ -840,7 +808,7 @@ fn clear_stale_table_at(dev_mem: &Path) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Two UI pages (P1080-1), on the UI thread
+// Two UI pages, on the UI thread
 
 /// The framebuffer's visible size when the two-page mode is on with the
 /// core: the display backend maps two pages of it and draws at this size
@@ -898,8 +866,7 @@ pub struct PageStatus {
     /// shown, i.e. no longer reads the other one.
     pub applied: bool,
     /// The core's frame counter (one per output frame, written a few
-    /// microseconds after the vertical blank): the frame pacing's clock
-    /// (P1080-5).
+    /// microseconds after the vertical blank): the frame pacing's clock.
     pub frame: u32,
 }
 
@@ -944,14 +911,13 @@ pub fn show_page(page: usize) {
 
 /// The UI layer shows `page`, holding a frame of half the framebuffer's
 /// size in its top-left corner (the framebuffer's stride), scaled 2x from
-/// the next table (P1080-6, [`half_page_layer`]), as `place` says: with
+/// the next table ([`half_page_layer`]), as `place` says: with
 /// a `border` (see [`half_border`]), a frame of half the size of what
 /// lies inside it, shown in the window the border leaves, over the
 /// border's color; with a `window` (Batocera's screen margin), a frame of
 /// half the size of the whole framebuffer scaled into it
 /// ([`window_page_layer`]), over the border's color. `halved`: the axes
-/// along which the frame is half the size (the other one at the full size,
-/// Q1).
+/// along which the frame is half the size (the other one at the full size).
 pub fn show_half_page(page: usize, place: HalfPlace) {
     show(page, PageSize::Half(place));
 }

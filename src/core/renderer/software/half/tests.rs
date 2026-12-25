@@ -761,8 +761,8 @@ fn the_half_size_buffers_are_freed_when_idle() {
     assert_eq!(b.motion.halved.cmds.capacity(), 0);
 }
 
-/// The owner's decision: a full-screen animation that never stops stays
-/// at half the size for as long as it runs (no time limit).
+/// A full-screen animation that never stops stays at half the size for as
+/// long as it runs (no time limit).
 #[test]
 fn a_full_screen_animation_stays_half_size_while_it_runs() {
     let screen = 100;
@@ -965,14 +965,13 @@ fn opaque_texture(seed: u32) -> TextureRef {
     )
 }
 
-/// The owner's decision of 2026-12-05 (`motion_mips`): a half-size frame
-/// samples a `GL_LINEAR` image drawn at its size at 1080p (two texels per
-/// half-size pixel) from a 2x2-averaged copy of its texture (its mip
-/// level 1, built by the motion's second half-size frame, then read: a
-/// long motion, the test having no clock),
-/// with the nearest texel; the copy goes with the motion, and the frame that ends
-/// it is exact. (Before, the review's F4: no level built, the bilinear
-/// filter on the base level.)
+/// A half-size frame (`motion_mips`) samples a `GL_LINEAR` image drawn at
+/// its size at 1080p (two texels per half-size pixel) from a 2x2-averaged
+/// copy of its texture (its mip level 1, built by the motion's second
+/// half-size frame, then read: a long motion, the test having no clock),
+/// with the nearest texel; the copy goes with the motion, and the frame
+/// that ends it is exact. (Before, the review's F4: no level built, the
+/// bilinear filter on the base level.)
 #[test]
 #[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 fn half_size_frames_sample_a_half_size_copy_for_the_motion() {
@@ -3258,8 +3257,8 @@ fn a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps() {
     assert!(worst <= 3, "the largest difference: {worst}");
 }
 
-// --- The quality ladder: frames halved along one axis (Q1), nearest texels
-// for what moves (Q2) ---------------------------------------------------
+// --- The quality ladder: frames halved along one axis, nearest texels
+// for what moves ---------------------------------------------------
 
 /// The test screen's size as coordinates.
 const SCREEN_W: f32 = 64.0;
@@ -3331,7 +3330,7 @@ fn frames_halved_along_one_axis_sample_the_full_frame() {
     }
 }
 
-/// Frames halved along one axis (the ladder at Q1) repainted by their
+/// Frames halved along one axis (the ladder at `Axis`) repainted by their
 /// changes are the frames drawn whole, bit for bit, the moving quads with
 /// the nearest texel in both; they are shown halved along the motion's
 /// axis, which the frames' moving quads give.
@@ -3387,9 +3386,9 @@ fn nearest_scene(k: u32, x: f32, still: &TextureRef, moving: &TextureRef) -> Vec
     ]
 }
 
-/// The ladder at Q2: the quad that moves is drawn with the nearest texel,
-/// the still one with its filter; a capture during the motion and the
-/// frame that ends it are ES's frames, exact.
+/// The ladder at `Nearest`: the quad that moves is drawn with the nearest
+/// texel, the still one with its filter; a capture during the motion and
+/// the frame that ends it are ES's frames, exact.
 #[test]
 fn nearest_frames_take_the_nearest_texel_for_what_moves() {
     let (still, moving) = (texture(3, true), texture(8, true));
@@ -3489,7 +3488,8 @@ fn the_ladder_follows_the_frame_times() {
     assert_eq!(b.motion.quality.ladder.rung(), Rung::Axis);
     assert_eq!(screen.shown.borrow().halved, Halved::Columns);
     assert_eq!(screen.shown.borrow().half_size, (W / 2, H));
-    // 15 ms at Q1: Q2 at the full size, then 20 ms at Q2: native
+    // 15 ms at `Axis`: `Nearest` at the full size, then 20 ms at `Nearest`:
+    // native
     screen.busy.set(Some(Duration::from_millis(15)));
     frames(&mut b, &mut prev, 10);
     assert_eq!(b.motion.quality.ladder.rung(), Rung::Nearest);
@@ -3554,8 +3554,8 @@ fn bench_rung() -> Option<Rung> {
 
 /// The motion frames of carbon-batocera's sliding carousel at the ladder's
 /// rung `BENCH_RUNG` (insn guard keys `motion/batocera native`,
-/// `motion/batocera nearest`, `motion/batocera columns`: native, Q2, Q1;
-/// `half/batocera slide` is the 960x540 frames).
+/// `motion/batocera nearest`, `motion/batocera columns`: native, `Nearest`,
+/// `Axis`; `half/batocera slide` is the 960x540 frames).
 #[test]
 #[ignore = "benchmark"]
 fn bench_motion_batocera_slide() {
@@ -3584,7 +3584,7 @@ fn bench_motion_art_book_slide() {
 }
 
 /// carbon's sliding carousel (ES's rendering, whole pixels) at the rung
-/// `BENCH_RUNG` (insn guard key `motion/carbon columns`: Q1, its images
+/// `BENCH_RUNG` (insn guard key `motion/carbon columns`: `Axis`, its images
 /// on the 2x1 box filter; `half/carbon slide` is the 960x540 frames).
 #[test]
 #[ignore = "benchmark"]
@@ -3597,7 +3597,7 @@ fn bench_motion_carbon_slide() {
     bench_slide(&lists, false, true, bench_rung());
 }
 
-/// carbon's sliding carousel at Q1 (halved along the columns): its carbon
+/// carbon's sliding carousel at `Axis` (halved along the columns): its carbon
 /// fiber and controller overlays, two texels per pixel across and one
 /// down, take the 2x1 box filter, moving or not.
 #[test]
@@ -3688,164 +3688,53 @@ fn a_carbon_carousel_halved_along_the_columns_is_the_bilinear_filter_to_three_st
     assert!(worst <= 3, "the largest difference: {worst}");
 }
 
-/// A 1080p surface with the menu core's sprite layer (ABI 1.6), taking
-/// every source and every frame's sprites.
-struct SpriteLayer;
-
-impl Surface for SpriteLayer {
-    fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
-
-    fn sprite_window(&mut self) -> Option<crate::app::mister::compositor::SpriteWindow> {
-        Some(crate::app::mister::compositor::SpriteWindow {
-            x: 0,
-            y: 0,
-            scale: 1,
-            out_w: 1920,
-            out_h: 1080,
-        })
-    }
-
-    fn upload_sprite_source(&mut self, _: &super::super::sprite::SpriteSource) -> bool {
-        true
-    }
-
-    fn sprite_source_held(&mut self, _: u64) -> bool {
-        true
-    }
-
-    fn show_sprites(&mut self, _: &[(u64, crate::app::mister::compositor::abi::Sprite)]) -> bool {
-        true
-    }
-}
-
-/// A frame's list, its sprite candidates and their sources.
-type SpriteScene = (
-    DisplayList,
-    Vec<crate::core::renderer::sprites::Candidate>,
-    DisplayList,
-);
-
-/// A frame of [`carbon_carousel`] at `cam` over a camera page (the
-/// extras, its first eight commands, in the page), with the logos as
-/// sprite candidates (their sources the logo at its size and opacity 255,
-/// their keys their systems'): the list, the candidates, their sources.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)]
-fn carbon_sprite_frame(t: &CarbonTextures, cam: i16) -> SpriteScene {
-    let mut list = carbon_carousel(t, cam);
-    list.drop_head(8);
-    let band = Rect::new(0, 414, 1920, 251);
-    let mut cands = Vec::new();
-    let mut sources = Vec::new();
-    for k in 1..6 {
-        let cmd = &list.cmds()[k];
-        let v = list.verts(cmd);
-        let tex = cmd.texture.clone().expect("a logo");
-        let (tw, th) = (tex.width(), tex.height());
-        // (the system's: the carousel's entry)
-        let key = (i32::from(cam) / 1000 - 3 + k as i32) as u64;
-        cands.push(crate::core::renderer::sprites::Candidate {
-            spec: crate::core::renderer::SpriteSpec {
-                key,
-                x: v[0].pos.x,
-                y: v[0].pos.y,
-                scale: (v[2].pos.x - v[0].pos.x) / tw as f32,
-                opacity: (v[0].col & 0xFF) as u8,
-                width: tw as i32,
-                height: th as i32,
-            },
-            start: k,
-            end: k + 1,
-            source: sources.len()..sources.len() + 1,
-            clip: band,
-        });
-        sources.push(es_image(
-            &tex,
-            [0.0, 0.0, tw as f32, th as f32],
-            [1.0, 1.0],
-            0xFFFF_FFFF,
-            Rect::new(0, 0, tw as i32, th as i32),
-        ));
-    }
-    (list, cands, DisplayList::from_cmds(&sources))
-}
-
 /// carbon's sliding carousel ([`CARBON_CAMS`]) drawn as frames over a
-/// camera page at 1080p (the extras in the page, out of the frame), its
-/// logos at `0x80` shown by the menu core's sprite layer over the band
-/// (drawn into their sources, cut around them), the two nearest the
-/// centre (fading) drawn; `BENCH_SPRITES=0`: no sprite layer, every logo
-/// drawn (the frames over a page before the sprites). For instruction
-/// counts under qemu (`tools/guard/guard.py insn`, keys `sprites/carbon
-/// slide` and `sprites/carbon slide, none`): `BENCH_N=<frames>` after a
-/// pass that makes the sources.
+/// camera page at 1080p (the extras, its first eight commands, in the
+/// page, out of the frame). For instruction counts under qemu
+/// (`tools/guard/guard.py insn`, key `page/carbon slide`):
+/// `BENCH_N=<frames>` after a warm-up pass.
 #[test]
 #[ignore = "benchmark"]
-fn bench_sprites_carbon_slide() {
+fn bench_page_carbon_slide() {
     let n: u32 = std::env::var("BENCH_N")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
-    let sprites = std::env::var("BENCH_SPRITES").map_or(true, |v| v != "0");
     let textures = CarbonTextures::new();
     let frames: Vec<_> = CARBON_CAMS
         .iter()
-        .map(|&cam| carbon_sprite_frame(&textures, cam))
+        .map(|&cam| {
+            let mut list = carbon_carousel(&textures, cam);
+            list.drop_head(8);
+            list
+        })
         .collect();
-    let surface: Box<dyn Surface> = if sprites {
-        Box::new(SpriteLayer)
-    } else {
-        Box::new(Discard)
-    };
     let mut backend = {
         let _lock = crate::core::test_lock::lock();
-        SoftwareBackend::new(1920, 1080, surface)
+        SoftwareBackend::new(1920, 1080, Box::new(Discard))
     };
     backend.test_bands = Some((band_rows(1920), u64::MAX));
     // (frames over a page: drawn keeping their alpha, at the full size)
     backend.pages.active = true;
     let mut prev = DisplayList::new();
-    let mut before = frames.len() - 1;
-    let mut draw = |backend: &mut SoftwareBackend, k: usize, prev: &mut DisplayList| {
-        let (list, cands, sources) = &frames[k];
-        let keys: Vec<_> = frames[before]
-            .1
-            .iter()
-            .map(|c| (c.spec.key, c.source.clone()))
-            .collect();
-        let f = crate::core::renderer::SpriteFrame {
-            cands,
-            sources,
-            prev_sources: &frames[before].2,
-            prev: &keys,
-            dropped: 0,
-        };
-        let mut list = list.copy();
-        backend.sprite_frame(&mut list, Some(&f), true);
-        backend.render_list(&list, prev, true);
-        *prev = list;
-        before = k;
+    let mut draw = |backend: &mut SoftwareBackend, k: usize| {
+        let list = frames[k].copy();
+        backend.render_list(&list, &prev, true);
+        prev = list;
     };
-    // a pass that makes the sources (one a frame, once their bakes held)
     for k in (0..frames.len()).cycle().take(3 * frames.len()) {
-        draw(&mut backend, k, &mut prev);
+        draw(&mut backend, k);
     }
     let start = std::time::Instant::now();
     for k in (0..frames.len())
         .cycle()
         .take(usize::try_from(n).unwrap_or(0))
     {
-        draw(&mut backend, k, &mut prev);
+        draw(&mut backend, k);
     }
     if n > 0 {
-        assert_eq!(backend.sprites.active, sprites);
         println!(
-            "frame over a page ({}): {:.2} ms",
-            if sprites { "sprites" } else { "no sprite" },
+            "frame over a page: {:.2} ms",
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
         );
     }

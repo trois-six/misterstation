@@ -1,5 +1,4 @@
-//! Full-screen motion drawn at half the size (MiSTerStation, not in ES;
-//! the owner's decision P1080-6).
+//! Full-screen motion drawn at half the size (MiSTerStation, not in ES).
 //!
 //! At 1920x1080 on the DE10-Nano, a frame that repaints the whole screen
 //! (a carousel slide, a view transition, a fade) costs 4 to 10 million
@@ -11,44 +10,41 @@
 //!
 //! * **The same display list, half the size.** The 1080p list is replayed
 //!   over a 960x540 buffer with its vertices and clip rectangles halved:
-//!   the half-size pixel (`hx`, `hy`) is sampled at the 1080p point
-//!   (`2hx + 1`, `2hy + 1`), the corner its four 1080p pixels share, so
-//!   what the core shows at (`2hx..2hx+2`, `2hy..2hy+2`) is where the
-//!   1080p frame has it: a solid rectangle on whole pixels covers the
-//!   half-size pixels whose 1080p pixel (`2hx + 1`, `2hy + 1`) it covers.
-//!   Textures are sampled at their halved footprint (twice the texels per
-//!   pixel): an image read at 1.8 texels per pixel or more along both
-//!   axes from a half-size copy of its texture with the nearest texel
-//!   (the owner's decision of 2026-12-05, [`super::motion_mips`]: made
-//!   when needed, freed when the motion ends, bounded, counted against
-//!   `MaxVRAM`); any other without building a mip level: the deepest
-//!   level already built up to the one wanted, the base level when none
-//!   is, with the bilinear filter. These frames are not ES's pixels
-//!   (softer text and edges while they move): a deviation the owner
-//!   accepted for frames in motion only.
-//! * **When.** [`Motion`]: from the second frame in a row whose dirty
-//!   area covers at least half the screen ([`ENTER`]). The motion ends
-//!   (the next frame is a normal 1080p repaint of the whole screen) when
-//!   [`CALM`] frames in a row repaint less than a quarter of it
-//!   ([`STAY`]: it stopped), or when none of the last [`SPAN`] frames
-//!   reached half of it (an animation of a quarter to a half of the
-//!   screen going on after a slide is drawn at 1080p again). **A held
-//!   direction**: while a list waits for its next step (ES's
-//!   scroll tiers repeat the step on their own, 500 ms after the press,
-//!   then every 200 ms on the carousel), its calm frames count neither
-//!   way ([`crate::core::renderer::hold_motion`]): the animation of a
-//!   step often ends before the next one, and the motion would end
-//!   there, its 1080p repaint and the next step's 1080p first frame being
-//!   the costliest frames of a hold (180 to 870 ms each on the
-//!   DE10-Nano). The steps' own frames count (steps that move little end
-//!   it), and once the key is released (or the list stops at its end)
-//!   the motion ends after [`CALM`] calm frames: only the pauses inside a
-//!   hold, at most one step delay long, stay at half the size.
-//!   A list
-//!   scrolling (rows, a picture), a still screen, the first frame of
-//!   anything stay 1080p, bit for bit as before. A full-screen animation
-//!   that never stops stays at half the size for as long as it runs (the
-//!   owner's decision, 2026-11-20: no time limit).
+//!   the half-size pixel (`hx`, `hy`) is sampled at the 1080p point (`2hx +
+//!   1`, `2hy + 1`), the corner its four 1080p pixels share, so what the
+//!   core shows at (`2hx..2hx+2`, `2hy..2hy+2`) is where the 1080p frame
+//!   has it: a solid rectangle on whole pixels covers the half-size pixels
+//!   whose 1080p pixel (`2hx + 1`, `2hy + 1`) it covers. Textures are
+//!   sampled at their halved footprint (twice the texels per pixel): an
+//!   image read at 1.8 texels per pixel or more along both axes from a
+//!   half-size copy of its texture with the nearest texel
+//!   ([`super::motion_mips`]: made when needed, freed when the motion ends,
+//!   bounded, counted against `MaxVRAM`); any other without building a mip
+//!   level: the deepest level already built up to the one wanted, the base
+//!   level when none is, with the bilinear filter. These frames are not
+//!   ES's pixels (softer text and edges while they move): a deviation for
+//!   frames in motion only.
+//! * **When.** [`Motion`]: from the second frame in a row whose dirty area
+//!   covers at least half the screen ([`ENTER`]). The motion ends (the next
+//!   frame is a normal 1080p repaint of the whole screen) when [`CALM`]
+//!   frames in a row repaint less than a quarter of it ([`STAY`]: it
+//!   stopped), or when none of the last [`SPAN`] frames reached half of it
+//!   (an animation of a quarter to a half of the screen going on after a
+//!   slide is drawn at 1080p again). **A held direction**: while a list
+//!   waits for its next step (ES's scroll tiers repeat the step on their
+//!   own, 500 ms after the press, then every 200 ms on the carousel), its
+//!   calm frames count neither way
+//!   ([`crate::core::renderer::hold_motion`]): the animation of a step
+//!   often ends before the next one, and the motion would end there, its
+//!   1080p repaint and the next step's 1080p first frame being the
+//!   costliest frames of a hold (180 to 870 ms each on the DE10-Nano). The
+//!   steps' own frames count (steps that move little end it), and once the
+//!   key is released (or the list stops at its end) the motion ends after
+//!   [`CALM`] calm frames: only the pauses inside a hold, at most one step
+//!   delay long, stay at half the size. A list scrolling (rows, a picture),
+//!   a still screen, the first frame of anything stay 1080p, bit for bit as
+//!   before. A full-screen animation that never stops stays at half the
+//!   size for as long as it runs (no time limit).
 //! * **The 1080p frame always comes.** While the motion is active, every
 //!   frame asks the main loop for the next one (`power_saver::wake_in`,
 //!   `frame_elision::request`): a motion ending while the power saver
@@ -68,18 +64,16 @@
 //!   converts its pictures at the size these frames draw them (the FFmpeg
 //!   player's `frame_output_size`).
 //!
-//! **The quality ladder** (the owner's decision of 2026-11-29, Q1 and Q2
-//! of a performance study, not published; see [`super::ladder`]). The
-//! frames of a motion are not all drawn at 960x540: each one is
-//! drawn at the rung the frame times allow: natively, with the moving
-//! quads on the nearest texel (Q2, at the full size, by the frame's own
-//! path: bands, streamed frames, layer cache), the same at half the
-//! resolution along the motion's axis only (Q1: 960x1080 or 1920x540, this
-//! module's halved replay along one axis), or at 960x540. The
-//! motion's rule (when a motion starts and ends) is unchanged, and so is
-//! its end: the frame after it is a whole 1080p repaint, exact (a frame
-//! drawn with nearest texels is never kept as a still frame, nor read
-//! back by a capture).
+//! **The quality ladder** ([`super::ladder`]). The frames of a motion are
+//! not all drawn at 960x540: each one is drawn at the rung the frame times
+//! allow: natively, with the moving quads on the nearest texel (`Nearest`,
+//! at the full size, by the frame's own path: bands, streamed frames, layer
+//! cache), the same at half the resolution along the motion's axis only
+//! (`Axis`: 960x1080 or 1920x540, this module's halved replay along one
+//! axis), or at 960x540. The motion's rule (when a motion starts and ends)
+//! is unchanged, and so is its end: the frame after it is a whole 1080p
+//! repaint, exact (a frame drawn with nearest texels is never kept as a
+//! still frame, nor read back by a capture).
 //!
 //! **Free when unused.** Without a surface that shows half-size frames,
 //! one call and a branch per frame (on the menu core the surface's answer
@@ -141,7 +135,7 @@ pub(super) enum MotionFrame {
     /// At the full size, as a still frame (no motion, the motion ended,
     /// or a motion frame at [`Rung::Native`]).
     Full,
-    /// At the full size, the quads that move with the nearest texel (Q2):
+    /// At the full size, the quads that move with the nearest texel:
     /// [`Quality::moving`] says which.
     Nearest,
     /// At half the size (both ways or along one axis), drawn and shown:
@@ -157,16 +151,16 @@ pub(super) struct Quality {
     /// The rung the frame being drawn is drawn at, if it is a frame of the
     /// motion: its time, once presented, goes to the ladder.
     drawing: Option<Rung>,
-    /// The motion's axis for its frames halved along one (Q1): taken from
+    /// The motion's axis for its frames halved along one: taken from
     /// the first of its frames whose quads move, the columns until then.
     axis: Option<Halved>,
-    /// Which commands of the frame move (Q2, [`moving_quads`]): one flag
+    /// Which commands of the frame move (`Nearest`, [`moving_quads`]): one flag
     /// per command, filled for the frames at [`Rung::Nearest`] and
     /// [`Rung::Axis`] (reused from frame to frame).
     pub(super) moving: Vec<bool>,
-    /// The full-size frame holds quads drawn with the nearest texel (a Q2
-    /// frame): it is not a still frame. The frame that ends the motion,
-    /// and a capture, repaint it whole.
+    /// The full-size frame holds quads drawn with the nearest texel (a
+    /// `Nearest` frame): it is not a still frame. The frame that ends the
+    /// motion, and a capture, repaint it whole.
     pub(super) degraded: bool,
     /// The motion's frames at each rung (logged when it stops).
     rungs: [u32; 5],
@@ -216,7 +210,7 @@ pub(super) struct Motion {
     buf: Buffer,
     /// The pixels of `buf` the frame in it uses.
     len: usize,
-    /// The quality of the motion's frames (Q1, Q2).
+    /// The quality of the motion's frames (`Axis`, `Nearest`).
     pub(super) quality: Quality,
     /// The frame's list with its coordinates halved, emptied after each
     /// frame (it holds references to the frame's textures).
@@ -252,7 +246,7 @@ impl Motion {
     /// `held`: a held direction waits for its list's next step
     /// ([`crate::core::renderer::hold_motion`]). A motion has no time
     /// limit: a full-screen animation that never stops is drawn at half
-    /// the size for as long as it runs (the owner's decision).
+    /// the size for as long as it runs.
     fn plan(&mut self, dirty: u64, screen: u64, eligible: bool, held: bool) -> Plan {
         let large = dirty * ENTER >= screen;
         if !eligible {
@@ -375,7 +369,7 @@ fn half_bounds(r: Rect, halved: Halved) -> Rect {
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
-/// Which commands of `cur` move from `prev` (Q2, the [`Ladder`]'s
+/// Which commands of `cur` move from `prev` (`Nearest`, the [`Ladder`]'s
 /// [`Rung::Nearest`] and [`Rung::Axis`]), into `out` (one flag per
 /// command of `cur`, its allocation reused): past the commands both lists
 /// begin and end with (unchanged: they do not move), each command is
@@ -517,7 +511,7 @@ fn raster_area(r: Rect, screen: Rect) -> Rect {
 /// display shows it on; what lies outside it (the frame's own commands
 /// among it) is clipped away. `None`: the whole screen.
 ///
-/// `halved`: the axes halved; the other one is kept as it is (Q1: a
+/// `halved`: the axes halved; the other one is kept as it is (`Axis`: a
 /// pixel samples the center of its 1080p pixel along it).
 #[allow(clippy::cast_precision_loss)] // (screen coordinates: far below 2^24)
 fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>, halved: Halved) {
@@ -911,7 +905,7 @@ impl SoftwareBackend {
     /// changes on the screen, covers when the buffer holds the previous
     /// frame, else all of it; from a layout, the parts the layouts change)
     /// and shows it. `nearest`: the quads [`Quality::moving`] flags take
-    /// the nearest texel (Q2). False when the surface did not show it.
+    /// the nearest texel. False when the surface did not show it.
     fn half_frame(
         &mut self,
         src: &HalfSource<'_>,
@@ -1130,14 +1124,12 @@ impl SoftwareBackend {
         crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Halve);
         #[cfg(feature = "perf-stats")]
         let timer = crate::core::perf_stats::phase_start();
-        let turned = self.surface.raster_turned();
         let translated = super::raster::translate_area(
             &m.halved,
             (w, h),
             area,
             &mut *self.surface,
             (&mut m.raster, &mut m.raster_rows),
-            turned,
         );
         #[cfg(feature = "perf-stats")]
         crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Translate);
@@ -1182,7 +1174,7 @@ impl SoftwareBackend {
 
     /// Before the frame on display is read back (`shown`: its list): a
     /// half-size frame on display, or a full-size one with nearest texels
-    /// (Q2), is drawn again at the full size into the frame, not shown
+    ///, is drawn again at the full size into the frame, not shown
     /// (the display keeps the frame of the motion until the motion stops).
     pub(super) fn full_size_for_capture(&mut self, shown: &DisplayList) {
         // (the full-size frame holds the list shown, exactly)

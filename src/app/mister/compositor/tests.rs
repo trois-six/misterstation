@@ -89,6 +89,20 @@ fn the_official_menu_is_not_detected() {
 }
 
 #[test]
+fn a_core_of_another_major_version_is_refused_like_the_official_menu() {
+    for version in [0x0000_0009, 0x0002_0000, 0x0002_0002] {
+        let (tmp, mut file) = dev_mem();
+        let mut words = status(5000, 40);
+        words[1] = version;
+        put(&mut file, abi::STAT_ADDR, &words);
+        // refused at the first read, whatever its frame counter does
+        let found = Compositor::detect(tmp.path(), (960, 540), |_| panic!("no wait"));
+        assert!(found.is_none(), "{version:#x}");
+        assert_eq!(get(&mut file, abi::DESC_ADDR, 4), [0, 0, 0, 0]);
+    }
+}
+
+#[test]
 fn the_core_gets_the_ui_layer_then_its_table_disabled() {
     let (tmp, mut file) = dev_mem();
     put(&mut file, abi::DESC_ADDR, &[0, 0, 7]);
@@ -179,7 +193,7 @@ fn a_page_shows_where_main_s_framebuffer_does() {
     assert_eq!((l.step_x, l.offs_x, l.dst_w), (0x8000, 0x4000, 3840));
 }
 
-/// P1080-6: a half-size frame on a page is shown as a framebuffer of that
+/// A half-size frame on a page is shown as a framebuffer of that
 /// size in the same window (the official menu's 960x540 on 1080p: each
 /// pixel 2x2), from the page's base with the page's stride.
 #[test]
@@ -218,7 +232,7 @@ fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
     );
 }
 
-/// Q1: a frame halved along one axis only is shown as a framebuffer of
+/// A frame halved along one axis only is shown as a framebuffer of
 /// that size in the same window: 960x1080 with `step_x` 0x8000 and
 /// `step_y` 0x10000 (each pixel two output pixels wide), 1920x540 the
 /// other way; inside a border, half of its inside along that axis only.
@@ -456,7 +470,7 @@ fn a_half_size_layout_is_scaled_into_the_margin_s_window() {
         );
         assert!(read < l.src_w);
     }
-    // Q1: one axis halved, the other read at the layout's size
+    // one axis halved, the other read at the layout's size
     let l = window_page_layer(full, inside, Halved::Columns);
     assert_eq!((l.src_w, l.src_h), (960, 1080));
     assert_eq!((l.step_x, l.step_y), (0x8390, (1080 << 16) / 1028));

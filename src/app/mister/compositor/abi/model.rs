@@ -2,13 +2,11 @@
 //! (`model/mst_ref.c`, `model/mst_abi.h`) that only the tests use: the
 //! per-pixel formulas (blending, YUV to RGB; the bilinear sample is in
 //! [`super`], the PC's simulated page layer uses it), the RGB layers'
-//! pixels, nearest and bilinear (ABI 1.5), the frames of the background
-//! layer, and (ABI 1.6) the sprites' pixels in their eight formats, the
-//! span walker, and the frames of the four layers in their two orders
-//! ([`config`], [`compose`]), the scale steps of a whole picture, and the
-//! descriptor's and the sprites' unpacking. They check what the core will
-//! show from the tables MiSTerStation writes, against the C model's own
-//! outputs
+//! pixels, nearest and bilinear, the frames of the background layer alone
+//! and of the four layers in their two orders ([`config`], [`compose`]),
+//! the scale steps of a whole picture, and the descriptor's unpacking. They
+//! check what the core will show from the tables MiSTerStation writes,
+//! against the C model's own outputs
 //! (`tests/fixtures/mister/compositor_model.txt`); MiSTerStation itself
 //! never computes a pixel of the composition on the board.
 
@@ -25,58 +23,6 @@ impl RgbFormat {
             4 => Self::Argb1555,
             _ => return None,
         })
-    }
-}
-
-impl SpriteFormat {
-    /// The colour is premultiplied by the alpha (`FMT` 2 and 7).
-    #[must_use]
-    pub fn premultiplied(self) -> bool {
-        matches!(self as u32, 2 | 7)
-    }
-
-    /// The format of a sprite's `FMT` field (ABI 1.6: all eight values).
-    #[must_use]
-    pub fn from_bits(bits: u32) -> Self {
-        match bits & 7 {
-            0 => Self::Xrgb8888,
-            1 => Self::Argb8888,
-            2 => Self::Pargb8888,
-            3 => Self::Rgb565,
-            4 => Self::Argb1555,
-            5 => Self::Argb4444,
-            6 => Self::Pal8,
-            _ => Self::PPal8,
-        }
-    }
-}
-
-impl Sprite {
-    /// `mst_sprite_unpack`.
-    #[must_use]
-    pub fn unpack(w: &[u32]) -> Self {
-        let l = unpack_rgb(w);
-        let c = w[word(L_CTRL)];
-        Self {
-            enable: l.enable,
-            swap_rb: l.swap_rb,
-            bilinear: l.bilinear,
-            fmt: SpriteFormat::from_bits(c >> 4),
-            opacity: l.opacity,
-            pal: (c >> 10) & 3,
-            base: l.base,
-            stride: l.stride,
-            src_w: l.src_w,
-            src_h: l.src_h,
-            dst_x: l.dst_x,
-            dst_y: l.dst_y,
-            dst_w: l.dst_w,
-            dst_h: l.dst_h,
-            step_x: l.step_x,
-            step_y: l.step_y,
-            offs_x: l.offs_x,
-            offs_y: l.offs_y,
-        }
     }
 }
 
@@ -185,12 +131,9 @@ impl Descriptor {
             flags: w[word(OFF_FLAGS)],
             bg_color: w[word(OFF_BG_COLOR)] & 0x00FF_FFFF,
             lfb_guard: w[word(OFF_LFB_GUARD)],
-            spr_list: w[word(OFF_SPR_LIST)],
-            spr_count: w[word(OFF_SPR_CTRL)] & 0x7F,
-            spr_npal: (w[word(OFF_SPR_CTRL)] >> 8) & 7,
             ui: unpack_rgb(&w[word(OFF_UI)..word(OFF_UI) + 16]),
             bg: unpack_rgb(&w[word(OFF_BG)..word(OFF_BG) + 16]),
-            // (ABI 1.7: layer 2 lies at `L2_ADDR`, outside the table)
+            // (layer 2 lies at `L2_ADDR`, outside the table)
             layer2: RgbLayer::default(),
             video: VideoLayer {
                 enable: ctrl & 1 != 0,
@@ -234,21 +177,21 @@ impl Descriptor {
     }
 }
 
-// ---- the background layer's frames (ABI 1.5) ----------------------------
+// ---- the background layer's frames --------------------------------------
 
-/// The UI layer lies outside the regions (state bit 8, ABI 1.2).
+/// The UI layer lies outside the regions (state bit 8).
 pub const ST_REJ_UI: u32 = 1 << 8;
 /// The background layer, likewise (bit 9).
 pub const ST_REJ_BG: u32 = 1 << 9;
 /// A video plane, likewise (bit 10).
 pub const ST_REJ_VIDEO: u32 = 1 << 10;
-/// Layer 2, likewise (bit 15, ABI 1.7).
+/// Layer 2, likewise (bit 15).
 pub const ST_REJ_LAYER2: u32 = 1 << 15;
 
 /// First address a layer read from the table may use (`MST_LAYER_MIN`).
 pub const LAYER_MIN: u32 = BUF0_ADDR;
-/// The end of the regions (`MST_LAYER_END`, exclusive): the cores' DDR3
-/// included from 1.4.
+/// The end of the regions (`MST_LAYER_END`, exclusive), the cores'
+/// DDR3 included.
 pub const LAYER_END: u64 = 0x4000_0000;
 
 /// `layer_bounded`: a layer read from the table lies in the regions, from
@@ -305,8 +248,8 @@ pub fn rgb_texel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, line: u32, idx: u32) -> [
     px
 }
 
-/// `rgb_pixel`: `l`'s pixel at output (`x`, `y`): nearest, or (ABI 1.5,
-/// the background) bilinear over the four decoded neighbours, each
+/// `rgb_pixel`: `l`'s pixel at output (`x`, `y`): nearest, or (the
+/// background, layer 2) bilinear over the four decoded neighbours, each
 /// channel (alpha too) as the video's planes.
 pub fn rgb_pixel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, x: u32, y: u32) -> [u8; 4] {
     // (32-bit, wrapping)
@@ -376,7 +319,7 @@ pub fn compose_background(rd: &dyn Fn(u32) -> u8, d: &Descriptor, w: u32, h: u32
     rgb
 }
 
-// ---- the four layers' frames (ABI 1.6) ------------------------------------
+// ---- the four layers' frames ----------------------------------------------
 
 /// Main's framebuffer registers as the core sees them (`struct mst_lfb`):
 /// a framebuffer of 32 or 16 bits (the 8-bit one, shown through its
@@ -461,19 +404,12 @@ pub struct Config {
     pub desc_mode: bool,
     pub video_above_ui: bool,
     pub bg_color: u32,
-    /// The UI, the background, then layer 2 (ABI 1.7, right over the
+    /// The UI, the background, then layer 2 (right over the
     /// background).
     pub layers: [RgbLayer; 3],
     pub video: VideoLayer,
     /// `ST_*` bits.
     pub state: u32,
-    /// ABI 1.6: the sprites read from the block, whether each is drawn
-    /// (enabled, in the regions, its rows short enough, its palette
-    /// loaded), the palettes loaded and where the first one lies.
-    pub spr: Vec<Sprite>,
-    pub spr_ok: Vec<bool>,
-    pub spr_npal: u32,
-    pub spr_pal: u32,
 }
 
 /// A little-endian word of DDR (`rd` reads a byte).
@@ -487,7 +423,7 @@ fn word_at(rd: &dyn Fn(u32) -> u8, a: u32, bytes: u32) -> u32 {
 #[allow(
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
-    reason = "mst_ref_config ported whole; indices of a 256-byte table and a 4 KiB block"
+    reason = "mst_ref_config ported whole; indices of a 256-byte table"
 )]
 pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
     let raw: [u32; DESC_WORDS] = std::array::from_fn(|i| word_at(rd, DESC_ADDR + 4 * i as u32, 4));
@@ -521,7 +457,7 @@ pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
     cfg.desc_mode = true;
     cfg.video_above_ui = d.flags & FLAG_VIDEO_ABOVE_UI != 0;
     cfg.bg_color = d.bg_color;
-    // 1.7: layer 2, read in the same vertical blank with its flag
+    // layer 2, read in the same vertical blank with its flag
     let layer2 = if d.flags & FLAG_LAYER2 == 0 {
         RgbLayer::default()
     } else {
@@ -573,40 +509,6 @@ pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
             cfg.state |= ST_REJ_VIDEO;
         }
     }
-    // 1.6: the sprite block, read in the same vertical blank
-    if d.spr_count != 0 {
-        let n = (d.spr_count as usize).min(SPR_MAX);
-        let npal = d.spr_npal.min(SPR_PAL_MAX as u32);
-        let list = d.spr_list & !7;
-        let end = u64::from(list) + u64::from(SPR_PAL_OFF) + u64::from(npal * SPR_PAL_SIZE);
-        if list < LAYER_MIN || end > LAYER_END {
-            cfg.state |= ST_REJ_SPRLIST;
-        } else {
-            cfg.spr_npal = npal;
-            cfg.spr_pal = list + SPR_PAL_OFF;
-            for i in 0..n {
-                let at = list + (i * SPR_SIZE) as u32;
-                let w: [u32; SPR_WORDS] =
-                    std::array::from_fn(|k| word_at(rd, at + 4 * k as u32, 4));
-                let sp = Sprite::unpack(&w);
-                let ok = sp.enable
-                    && layer_bounded(
-                        sp.base,
-                        sp.src_w,
-                        sp.src_h,
-                        sp.stride,
-                        sp.src_w * sp.fmt.bytes(),
-                    )
-                    && sp.row_fits()
-                    && (!sp.fmt.palettized() || sp.pal < npal);
-                if sp.enable && !ok {
-                    cfg.state |= ST_REJ_SPRITE;
-                }
-                cfg.spr.push(sp);
-                cfg.spr_ok.push(ok);
-            }
-        }
-    }
     cfg
 }
 
@@ -648,117 +550,9 @@ fn video_pixel(rd: &dyn Fn(u32) -> u8, v: &VideoLayer, x: u32, y: u32) -> [u8; 3
     yuv_to_rgb(&v.csc, luma, u, vv)
 }
 
-/// `sprite_texel` (ABI 1.6): pixel `idx` of line `line` of `sp`'s source,
-/// decoded to R, G, B, A: the RGB layers' formats, ARGB4444, or an index
-/// into one of the block's palettes; `SWAP_RB` exchanges red and blue in
-/// all of them.
-pub fn sprite_texel(
-    rd: &dyn Fn(u32) -> u8,
-    cfg: &Config,
-    sp: &Sprite,
-    line: u32,
-    idx: u32,
-) -> [u8; 4] {
-    let bpp = sp.fmt.bytes();
-    let addr = sp
-        .base
-        .wrapping_add(line.wrapping_mul(sp.stride))
-        .wrapping_add(idx.wrapping_mul(bpp));
-    let mut p = word_at(rd, addr, bpp);
-    if sp.fmt.palettized() {
-        let e = cfg
-            .spr_pal
-            .wrapping_add(sp.pal * SPR_PAL_SIZE)
-            .wrapping_add(4 * p);
-        p = word_at(rd, e, 4);
-    }
-    let [blue, green, red, alpha] = p.to_le_bytes();
-    let mut px = match sp.fmt as u32 {
-        0 => [red, green, blue, 255],
-        1 | 2 | 6 | 7 => [red, green, blue, alpha],
-        3 => [
-            low(((p >> 11) & 31) << 3 | ((p >> 13) & 7)),
-            low(((p >> 5) & 63) << 2 | ((p >> 9) & 3)),
-            low((p & 31) << 3 | ((p >> 2) & 7)),
-            255,
-        ],
-        4 => [
-            low(((p >> 10) & 31) << 3 | ((p >> 12) & 7)),
-            low(((p >> 5) & 31) << 3 | ((p >> 7) & 7)),
-            low((p & 31) << 3 | ((p >> 2) & 7)),
-            if (p >> 15) & 1 != 0 { 255 } else { 0 },
-        ],
-        // ARGB4444
-        _ => [
-            low(((p >> 8) & 15) * 17),
-            low(((p >> 4) & 15) * 17),
-            low((p & 15) * 17),
-            low(((p >> 12) & 15) * 17),
-        ],
-    };
-    if sp.swap_rb {
-        px.swap(0, 2);
-    }
-    px
-}
-
-/// `sprite_pixel`: `sp`'s pixel `n` on output line `y`, at the
-/// background's positions, nearest or bilinear.
-pub fn sprite_pixel(rd: &dyn Fn(u32) -> u8, cfg: &Config, sp: &Sprite, n: u32, y: u32) -> [u8; 4] {
-    let ay = acc(sp.offs_y, y.wrapping_sub(sp.dst_y), sp.step_y);
-    let ax = acc(sp.offs_x, n, sp.step_x);
-    if sp.bilinear {
-        let (x0, x1, fx) = bilinear_index(ax, sp.src_w);
-        let (y0, y1, fy) = bilinear_index(ay, sp.src_h);
-        let t = [
-            sprite_texel(rd, cfg, sp, y0, x0),
-            sprite_texel(rd, cfg, sp, y0, x1),
-            sprite_texel(rd, cfg, sp, y1, x0),
-            sprite_texel(rd, cfg, sp, y1, x1),
-        ];
-        return std::array::from_fn(|c| bilinear(t[0][c], t[1][c], t[2][c], t[3][c], fx, fy));
-    }
-    sprite_texel(
-        rd,
-        cfg,
-        sp,
-        nearest_index(ay, sp.src_h),
-        nearest_index(ax, sp.src_w),
-    )
-}
-
-/// `sprite_line` (ABI 1.6): for each pixel of output line `y` (`w`
-/// pixels), the sprite drawn there and its pixel `n`, if any. The line's
-/// spans are the first `SPR_LINE_MAX` drawn sprites, in list order, whose
-/// rows hold `y`; a walker goes along the line and, at each pixel `x`,
-/// starts the next span when that span's `dst_x <= x` (one span a pixel),
-/// which then draws its pixel `n` at `x + n` until its `dst_x + dst_w`; a
-/// span that starts cuts the one before it.
-#[must_use]
-pub fn sprite_line(cfg: &Config, y: u32, w: u32) -> Vec<Option<(usize, u32)>> {
-    let spans: Vec<usize> = (0..cfg.spr.len())
-        .filter(|&i| cfg.spr_ok[i] && inside(y, cfg.spr[i].dst_y, cfg.spr[i].dst_h))
-        .take(SPR_LINE_MAX)
-        .collect();
-    let (mut p, mut cur, mut x0, mut x1) = (0, None, 0, 0);
-    (0..w)
-        .map(|x| {
-            if p < spans.len() && cfg.spr[spans[p]].dst_x <= x {
-                let i = spans[p];
-                p += 1;
-                cur = Some(i);
-                x0 = x;
-                x1 = cfg.spr[i].dst_x + cfg.spr[i].dst_w;
-            }
-            cur.filter(|_| x < x1).map(|i| (i, x - x0))
-        })
-        .collect()
-}
-
 /// `mst_ref_compose` in the table's mode: the `w` x `h` frame (RGB bytes,
-/// raster order) of `cfg`, bottom to top `bg_color`, the background, the
-/// video, the sprites, the UI (with `VIDEO_ABOVE_UI`: the background, the
-/// sprites, the UI, the video).
+/// raster order) of `cfg`, bottom to top `bg_color`, the background, layer
+/// 2, the video, the UI (with `VIDEO_ABOVE_UI`: the UI, then the video).
 ///
 /// # Panics
 ///
@@ -785,7 +579,6 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
         let bg_y = bg.enable && inside(y, bg.dst_y, bg.dst_h);
         let l2_y = l2.enable && inside(y, l2.dst_y, l2.dst_h);
         let v_y = v.enable && inside(y, v.dst_y, v.dst_h);
-        let line = sprite_line(cfg, y, w.min(MAX_OUT_W));
         for x in 0..w {
             let mut o = [color_r, color_g, color_b];
             if bg_y && inside(x, bg.dst_x, bg.dst_w) {
@@ -798,7 +591,7 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
                     bg.fmt == RgbFormat::Pargb8888,
                 );
             }
-            // 1.7: layer 2, right over the background
+            // layer 2, right over the background
             if l2_y && inside(x, l2.dst_x, l2.dst_w) {
                 let px = rgb_pixel(rd, l2, x, y);
                 over(
@@ -814,19 +607,9 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
                 [r, g, b, 255]
             });
             let uip = (ui_y && inside(x, ui.dst_x, ui.dst_w)).then(|| rgb_pixel(rd, ui, x, y));
-            let spr = line
-                .get(x as usize)
-                .copied()
-                .flatten()
-                .map(|(i, n)| (&cfg.spr[i], sprite_pixel(rd, cfg, &cfg.spr[i], n, y)));
             let video = |o: &mut [u8; 3]| {
                 if let Some(p) = vid {
                     over(o, p, 255, v.opacity, false);
-                }
-            };
-            let sprite = |o: &mut [u8; 3]| {
-                if let Some((s, p)) = spr {
-                    over(o, p, p[3], s.opacity, s.fmt.premultiplied());
                 }
             };
             let user = |o: &mut [u8; 3]| {
@@ -834,14 +617,11 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
                     over(o, p, p[3], ui.opacity, ui.fmt == RgbFormat::Pargb8888);
                 }
             };
-            // the sprites lie right under the UI
             if cfg.video_above_ui {
-                sprite(&mut o);
                 user(&mut o);
                 video(&mut o);
             } else {
                 video(&mut o);
-                sprite(&mut o);
                 user(&mut o);
             }
             rgb.extend_from_slice(&o);

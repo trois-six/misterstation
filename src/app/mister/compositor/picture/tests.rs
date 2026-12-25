@@ -1,4 +1,4 @@
-//! The pictures uploaded ahead and the pair of layers (ABI 1.7) against a
+//! The pictures uploaded ahead and the pair of layers against a
 //! sparse file standing in for `/dev/mem`.
 
 use std::io::{Read, Seek, SeekFrom};
@@ -19,26 +19,26 @@ fn dev_mem() -> (tempfile::NamedTempFile, std::fs::File) {
     (f, file)
 }
 
-/// A status block of a core of ABI 1.`minor`, its DDR3 cleared.
-fn status(frame: u32, applied: u32, minor: u32) -> [u32; 8] {
+/// The core's status block, its clear of the cores' DDR3 over (`cleared`).
+fn status(frame: u32, applied: u32, cleared: bool) -> [u32; 8] {
     [
         abi::STAT_MAGIC,
-        0x0001_0000 | minor,
+        abi::VERSION,
         frame,
         applied,
-        0x27 | abi::ST_DDR3_CLEARED,
+        0x27 | if cleared { abi::ST_DDR3_CLEARED } else { 0 },
         0,
         0x0438_0780,
         0x021C_03C0,
     ]
 }
 
-/// The core of ABI 1.`minor` installed with two UI pages on a 960x540
+/// The core installed with two UI pages on a 960x540
 /// framebuffer shown 2x on a 1080p output.
-fn core(path: &std::path::Path, file: &mut std::fs::File, minor: u32) {
-    put(file, abi::STAT_ADDR, &status(1, 0, minor));
+fn core(path: &std::path::Path, file: &mut std::fs::File, cleared: bool) {
+    put(file, abi::STAT_ADDR, &status(1, 0, cleared));
     let c = detect(path, file, true).unwrap();
-    put(file, abi::STAT_ADDR, &status(2, 0, minor));
+    put(file, abi::STAT_ADDR, &status(2, 0, cleared));
     {
         let mut st = lock(&c.state);
         st.video.display = Some(Display {
@@ -155,7 +155,7 @@ fn bytes(file: &mut std::fs::File, addr: u32, n: usize) -> Vec<u8> {
 fn named_pictures_upload_only_once_a_frame_at_rest_draws_one() {
     let dir = tempfile::tempdir().unwrap();
     let (tmp, mut file) = dev_mem();
-    core(tmp.path(), &mut file, abi::MINOR_LAYER2);
+    core(tmp.path(), &mut file, true);
     assert!(pictures_possible());
     let pa = png(dir.path(), "a.png", 6, 4, |x, y| {
         [10 * byte(x), 20 * byte(y), 7]
@@ -199,7 +199,7 @@ fn named_pictures_upload_only_once_a_frame_at_rest_draws_one() {
 fn a_pair_shows_in_the_background_layer_and_layer_2() {
     let dir = tempfile::tempdir().unwrap();
     let (tmp, mut file) = dev_mem();
-    core(tmp.path(), &mut file, abi::MINOR_LAYER2);
+    core(tmp.path(), &mut file, true);
     let pa = png(dir.path(), "a.png", 64, 36, |x, y| [byte(x), byte(y), 1]);
     let pb = png(dir.path(), "b.png", 64, 36, |x, y| [byte(y), byte(x), 2]);
     let (ta, tb) = (texture_of(&pa), texture_of(&pb));
@@ -255,10 +255,10 @@ fn a_pair_shows_in_the_background_layer_and_layer_2() {
 }
 
 #[test]
-fn a_core_before_abi_1_7_takes_no_picture() {
+fn a_core_still_clearing_takes_no_picture() {
     let dir = tempfile::tempdir().unwrap();
     let (tmp, mut file) = dev_mem();
-    core(tmp.path(), &mut file, abi::MINOR_SPRITES);
+    core(tmp.path(), &mut file, false);
     assert!(!pictures_possible());
     let a = png(dir.path(), "a.png", 8, 8, |_, _| [5, 5, 5]);
     let ta = texture_of(&a);
@@ -269,7 +269,7 @@ fn a_core_before_abi_1_7_takes_no_picture() {
     super::super::frame_end();
     let w = table(&mut file).1;
     assert_eq!(w[abi::OFF_FLAGS / 4] & abi::FLAG_LAYER2, 0);
-    // nothing written at 0x200 for an older core
+    // layer 2's descriptor not written either
     assert!(
         get(&mut file, abi::L2_ADDR, abi::L2_WORDS)
             .iter()
@@ -282,7 +282,7 @@ fn a_core_before_abi_1_7_takes_no_picture() {
 fn pictures_with_alpha_are_not_made() {
     let dir = tempfile::tempdir().unwrap();
     let (tmp, mut file) = dev_mem();
-    core(tmp.path(), &mut file, abi::MINOR_LAYER2);
+    core(tmp.path(), &mut file, true);
     let path = dir.path().join("t.png");
     image::RgbaImage::from_fn(4, 4, |x, _| {
         image::Rgba([1, 2, 3, if x == 0 { 128 } else { 255 }])

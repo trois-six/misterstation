@@ -729,7 +729,7 @@ pub(crate) fn gives_console_back() -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Two UI pages (MiSTer's menu core, P1080-1)
+// Two UI pages (MiSTer's menu core)
 
 /// Blanks a frame waits at most for the core to leave the page it is about
 /// to be written into. The core ignores the table while Main hides the
@@ -756,7 +756,7 @@ pub(crate) struct CoreState {
 
 /// Waits until the core's frame counter reached `target` (at most
 /// [`pacing::MAX_REFRESHES`] blanks; not while Main hides the framebuffer):
-/// the frame pacing's hold (P1080-5).
+/// the frame pacing's hold.
 pub(crate) fn wait_for_frame(core: &mut dyn FlipCore, target: u32) {
     for _ in 0..pacing::MAX_REFRESHES {
         let s = core.state();
@@ -816,7 +816,7 @@ pub(crate) struct PageFlip {
     /// page 0 until it applies one again.
     stalled: bool,
     /// Main did not show the framebuffer at the last [`next`](Self::next)
-    /// (its OSD): no half-size frame is drawn meanwhile (P1080-6).
+    /// (its OSD): no half-size frame is drawn meanwhile.
     hidden: bool,
 }
 
@@ -1012,13 +1012,13 @@ mod device {
         waits: VsyncWaits,
         /// The last present waited for the vertical blank.
         synced: bool,
-        /// MiSTer's menu core with two UI pages (P1080-1): page `n` starts
+        /// MiSTer's menu core with two UI pages: page `n` starts
         /// at `origin + n * blitter.memory_size()`.
         flip: Option<PageFlip>,
-        /// The frame pacing of the flips (P1080-5) and its clock.
+        /// The frame pacing of the flips and its clock.
         pacer: pacing::Pacer,
         clock: std::time::Instant,
-        /// The half-size motion frames on those pages (P1080-6), when the
+        /// The half-size motion frames on those pages, when the
         /// screen is the whole framebuffer.
         half: Option<HalfPages>,
         /// The page the frame being drawn is copied into band by band
@@ -1073,7 +1073,7 @@ mod device {
     }
 
     impl FbSurface {
-        /// P1080-5: a flip's table held until its frame on the grid
+        /// The frame pacing: a flip's table held until its frame on the grid
         /// (written right after this, at the end of the frame);
         /// `flip_wait`: the wait for the core to leave the page (not the
         /// frame's own time). A present on page 0 resets the pacing.
@@ -1144,7 +1144,7 @@ mod device {
         /// rectangles copied: the framebuffer keeps the pixels between
         /// them.
         ///
-        /// With two pages (MiSTer's menu core, P1080-1): the frame goes to
+        /// With two pages (MiSTer's menu core): the frame goes to
         /// the page the core does not show (after a wait only while the
         /// core still reads it), with what that page misses, and the
         /// table moves the UI there at the end of the frame.
@@ -1278,7 +1278,7 @@ mod device {
         }
 
         /// With two pages while the core applies the tables (the frames
-        /// paced on the refreshes, P1080-5): one `FBIO_WAITFORVSYNC`. The
+        /// paced on the refreshes): one `FBIO_WAITFORVSYNC`. The
         /// main loop's frames that change nothing (an animation's frames
         /// between two of its steps: an infinite storyboard steps every
         /// second refresh) end on a refresh, as ES's swap with `VSync`
@@ -1313,7 +1313,7 @@ mod device {
         }
 
         /// With two pages, while the core applies the tables and Main shows
-        /// the framebuffer (P1080-6, [`HalfPages::eligible`]).
+        /// the framebuffer ([`HalfPages::eligible`]).
         fn half_frames(&self) -> bool {
             self.half.as_ref().is_some_and(|half| {
                 self.flip
@@ -1418,38 +1418,11 @@ mod device {
             compositor::drop_page(id);
         }
 
-        /// The sprite layer's ([`compositor::sprite_window`], ABI 1.6),
-        /// with the two pages only.
-        fn sprite_window(&mut self) -> Option<compositor::SpriteWindow> {
-            self.half.as_ref()?;
-            compositor::sprite_window()
-        }
-
-        fn upload_sprite_source(
-            &mut self,
-            source: &crate::core::renderer::software::sprite::SpriteSource,
-        ) -> bool {
-            compositor::upload_sprite_source(source)
-        }
-
-        fn sprite_source_held(&mut self, id: u64) -> bool {
-            compositor::sprite_source_held(id)
-        }
-
-        fn drop_sprite_source(&mut self, id: u64) {
-            compositor::drop_sprite_source(id);
-        }
-
-        /// In the sprite layer ([`compositor::show_sprites`]).
-        fn show_sprites(&mut self, sprites: &[(u64, compositor::abi::Sprite)]) -> bool {
-            compositor::show_sprites(sprites)
-        }
-
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (as `place` says: inside the
         /// border's window, over its color, if any, scaled 2x along the axes
         /// it halves, or scaled into a screen margin's window), paced as a
-        /// full-size flip (P1080-5).
+        /// full-size flip.
         fn present_half(
             &mut self,
             frame: &[u32],
@@ -1502,16 +1475,11 @@ mod device {
         /// The frame given to the core's rasterizer last, if it is not
         /// shown yet: waited for and shown ([`FbSurface::finish_raster`]),
         /// as the next motion frame would show it. The frame after the
-        /// pause is not paced against it (P1080-5): the pause is not its
+        /// pause is not paced against it: the pause is not its
         /// work, which would count it slow and raise the pace.
         fn raster_shown(&mut self) {
             self.finish_raster(true);
             self.pacer.reset();
-        }
-
-        /// The core's AFFINE op ([`compositor::raster_turned`]).
-        fn raster_turned(&mut self) -> bool {
-            compositor::raster_turned()
         }
 
         /// The part of the next frame its page misses
@@ -1622,7 +1590,7 @@ mod device {
             blue: field(var.blue),
             transp: field(var.transp),
         };
-        // MiSTer's menu core with two UI pages (P1080-1): the driver's mode
+        // MiSTer's menu core with two UI pages: the driver's mode
         // has twice the rows Main set, the visible size is one page
         // (or Main's mode, while the doubled one could not be undone)
         let page_mode = compositor::page_mode()
@@ -2032,7 +2000,7 @@ mod tests {
         );
     }
 
-    /// The pacing's hold (P1080-5): blanks until the counter reaches the
+    /// The pacing's hold: blanks until the counter reaches the
     /// frame, at most the most refreshes paced, none while Main hides the
     /// framebuffer.
     #[test]
@@ -2124,7 +2092,7 @@ mod tests {
 
     /// Whatever the frames change, the page the core shows after each
     /// present holds exactly what the single framebuffer held before
-    /// (P1080-1 changes no pixel), with screen offsets and rotations.
+    /// (two pages change no pixel), with screen offsets and rotations.
     #[test]
     fn the_page_on_screen_holds_what_one_page_held() {
         let mut seed = 0x1234_5678u32;

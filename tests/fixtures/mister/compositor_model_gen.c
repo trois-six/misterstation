@@ -19,7 +19,7 @@ static void desc_line(const char *name, const struct mst_desc *d)
 	printf("\n");
 }
 
-/* ---- ABI 1.5: frames of the background layer, nearest and bilinear ---- */
+/* ---- frames of the background layer, nearest and bilinear ------------- */
 
 /* a small DDR: the table, and one source picture in the cores' DDR3 */
 #define SRC_ADDR 0x24000100u
@@ -127,266 +127,148 @@ static void bg_frames(void)
 	bg_frame("bl_centered", &l);
 }
 
-/* ---- ABI 1.6: the sprite layer, with the other three layers ---------- */
+/* ---- the four layers -------------------------------------------------- */
 
-/* a DDR of regions: the table, the sprite block (from 0x28000000, after
- * MiSTerStation's camera pages), the sprites' sources after it, a UI
- * picture and the video's planes in BUF1 */
-#define SPR_BLOCK 0x28000000u
-#define SPR_SRC (SPR_BLOCK + 0x2000u)
-#define SPR_SRC_SIZE 0x2000u
-#define S_OUT_W 32u
-#define S_OUT_H 12u
-#define S_UI (MST_BUF1_ADDR)
-#define S_VY (MST_BUF1_ADDR + 0x1000u)
-#define S_VU (MST_BUF1_ADDR + 0x1100u)
-#define S_VV (MST_BUF1_ADDR + 0x1200u)
-static uint8_t s_block[MST_SPR_PAL_OFF + MST_SPR_PAL_MAX * MST_SPR_PAL_SIZE];
-static uint8_t s_src[SPR_SRC_SIZE];
-static uint8_t s_ui[S_OUT_W * S_OUT_H * 4];
-static uint8_t s_v[3][0x100];
-/* 1.7: layer 2's descriptor at MST_L2_ADDR */
+/* a DDR of regions: the table, layer 2's descriptor, the pictures of the
+ * cores' DDR3, a UI picture and the video's planes in BUF1 */
+#define PICTURES 0x2A000000u
+#define PICTURES_SIZE 0x2000u
+#define L_OUT_W 32u
+#define L_OUT_H 12u
+#define L_UI (MST_BUF1_ADDR)
+#define L_VY (MST_BUF1_ADDR + 0x1000u)
+#define L_VU (MST_BUF1_ADDR + 0x1100u)
+#define L_VV (MST_BUF1_ADDR + 0x1200u)
+static uint8_t m_pictures[PICTURES_SIZE];
+static uint8_t m_ui[L_OUT_W * L_OUT_H * 4];
+static uint8_t m_v[3][0x100];
 static uint8_t ddr_l2[MST_L2_SIZE];
 
-static uint8_t spr_rd(void *ctx, uint32_t a)
+static uint8_t layers_rd(void *ctx, uint32_t a)
 {
 	(void)ctx;
 	if (a >= MST_DESC_ADDR && a < MST_DESC_ADDR + MST_DESC_SIZE)
 		return ddr_desc[a - MST_DESC_ADDR];
 	if (a >= MST_L2_ADDR && a < MST_L2_ADDR + MST_L2_SIZE)
 		return ddr_l2[a - MST_L2_ADDR];
-	if (a >= SPR_BLOCK && a < SPR_BLOCK + sizeof s_block)
-		return s_block[a - SPR_BLOCK];
-	if (a >= SPR_SRC && a < SPR_SRC + sizeof s_src)
-		return s_src[a - SPR_SRC];
-	if (a >= S_UI && a < S_UI + sizeof s_ui)
-		return s_ui[a - S_UI];
+	if (a >= PICTURES && a < PICTURES + sizeof m_pictures)
+		return m_pictures[a - PICTURES];
+	if (a >= L_UI && a < L_UI + sizeof m_ui)
+		return m_ui[a - L_UI];
 	for (uint32_t k = 0; k < 3; k++)
-		if (a >= S_VY + 0x100u * k && a < S_VY + 0x100u * (k + 1))
-			return s_v[k][a - S_VY - 0x100u * k];
+		if (a >= L_VY + 0x100u * k && a < L_VY + 0x100u * (k + 1))
+			return m_v[k][a - L_VY - 0x100u * k];
 	return 0;
 }
 
-/* a 5x4 sprite of format fmt from the sources (`src` bytes in) shown at
- * (x, y) in a w x h rectangle, nearest */
-static struct mst_sprite spr_at(unsigned fmt, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t src)
-{
-	struct mst_sprite s;
-	memset(&s, 0, sizeof s);
-	s.enable = 1; s.fmt = fmt; s.opacity = 255;
-	s.base = SPR_SRC + src; s.src_w = 5; s.src_h = 4;
-	s.stride = (5 * mst_sprite_bpp(fmt) + 7) & ~7u;
-	s.dst_x = x; s.dst_y = y; s.dst_w = w; s.dst_h = h;
-	mst_scale_nearest(s.src_w, w, &s.step_x, &s.offs_x);
-	mst_scale_nearest(s.src_h, h, &s.step_y, &s.offs_y);
-	return s;
-}
-
-/* the frame of table d with sprites s[0..n-1] in the block: the packed
- * sprites (`spr` lines), the table, the state and the frame */
-static void spr_frame(const char *name, struct mst_desc *d, const struct mst_sprite *s, unsigned n)
+/* the frame of table d: the table, layer 2's descriptor when it has one,
+ * the state and the frame */
+static void layer_frame(const char *name, struct mst_desc *d)
 {
 	struct mst_frame f;
 	static struct mst_config cfg;
-	static uint8_t rgb[S_OUT_W * S_OUT_H * 3];
-	char sname[64];
+	static uint8_t rgb[L_OUT_W * L_OUT_H * 3];
 
-	memset(s_block, 0, MST_SPR_PAL_OFF);
-	for (unsigned i = 0; i < n; i++) {
-		mst_sprite_pack(&s[i], s_block + i * MST_SPR_SIZE);
-		/* (the disabled ones stay zero in the block) */
-		if (!s[i].enable)
-			memset(s_block + i * MST_SPR_SIZE, 0, MST_SPR_SIZE);
-		if (!s[i].enable)
-			continue;
-		snprintf(sname, sizeof sname, "%s.%u", name, i);
-		hex_line("spr", sname, s_block + i * MST_SPR_SIZE, MST_SPR_SIZE);
-	}
 	d->seq = 10;
 	desc_line(name, d);
 	mst_desc_pack(d, ddr_desc);
-	/* 1.7: layer 2's 64 bytes, written whatever the flag (the core reads
-	 * them only with it) */
+	/* written whatever the flag: the core reads it only with it */
 	mst_layer2_pack(d, ddr_l2);
 	if (d->layer2.enable)
 		hex_line("l2", name, ddr_l2, MST_L2_SIZE);
 	memset(&f, 0, sizeof f);
-	f.out_w = S_OUT_W;
-	f.out_h = S_OUT_H;
+	f.out_w = L_OUT_W;
+	f.out_h = L_OUT_H;
 	f.fb_shown = 1;
 	f.lfb.en = 1;
 	f.lfb.fmt = 6;
 	f.lfb.base = 0x22000000;
-	f.lfb.width = S_OUT_W;
-	f.lfb.height = S_OUT_H;
-	f.lfb.stride = S_OUT_W * 4;
-	f.lfb.hmax = S_OUT_W - 1;
-	f.lfb.vmax = S_OUT_H - 1;
-	f.rd = spr_rd;
+	f.lfb.width = L_OUT_W;
+	f.lfb.height = L_OUT_H;
+	f.lfb.stride = L_OUT_W * 4;
+	f.lfb.hmax = L_OUT_W - 1;
+	f.lfb.vmax = L_OUT_H - 1;
+	f.rd = layers_rd;
 	mst_ref_config(&f, NULL, &cfg);
 	mst_ref_compose(&f, &cfg, rgb);
 	printf("state %s %08x\n", name, cfg.state);
 	hex_line("frame", name, rgb, sizeof rgb);
 }
 
-/* a table of the sprite block at `list`, `n` sprites, `npal` palettes,
- * over bg_color only */
-static struct mst_desc spr_desc(uint32_t list, unsigned n, unsigned npal)
+/* a table of bg_color only */
+static struct mst_desc empty_desc(void)
 {
 	struct mst_desc d;
 	memset(&d, 0, sizeof d);
 	d.flags = MST_FLAG_ENABLE;
 	d.bg_color = 0x405060;
-	d.spr_list = list;
-	d.spr_count = n;
-	d.spr_npal = npal;
 	return d;
 }
 
-static void sprite_frames(void)
+/* the premultiplied UI over the whole output */
+static void set_ui(struct mst_desc *d)
 {
-	struct mst_sprite s[MST_SPR_MAX];
-	struct mst_desc d;
-
-	for (size_t i = 0; i < sizeof s_src; i++)
-		s_src[i] = (uint8_t)next();
-	/* the palettes: random entries, the premultiplied one (palette 1)
-	 * with each colour at most its alpha */
-	for (size_t i = MST_SPR_PAL_OFF; i < sizeof s_block; i++)
-		s_block[i] = (uint8_t)next();
-	for (unsigned e = 0; e < 256; e++) {
-		uint8_t *p = s_block + MST_SPR_PAL_OFF + MST_SPR_PAL_SIZE + 4 * e;
-		for (int c = 0; c < 3; c++)
-			p[c] = (uint8_t)(p[c] * p[3] / 255);
-	}
-	for (size_t i = 0; i < sizeof s_ui; i += 4) {
-		/* premultiplied UI: some opaque, some clear, some between */
-		uint8_t a = (uint8_t)(i % 12 == 0 ? 255 : i % 12 == 4 ? 0 : next());
-		s_ui[i + 3] = a;
-		for (int c = 0; c < 3; c++)
-			s_ui[i + c] = (uint8_t)((next() & 255) * a / 255);
-	}
-	for (int k = 0; k < 3; k++)
-		for (size_t i = 0; i < sizeof s_v[k]; i++)
-			s_v[k][i] = (uint8_t)next();
-	hex_line("mem", "sources", s_src, sizeof s_src);
-	hex_line("mem", "palettes", s_block + MST_SPR_PAL_OFF, sizeof s_block - MST_SPR_PAL_OFF);
-	hex_line("mem", "ui", s_ui, sizeof s_ui);
-	hex_line("mem", "video_y", s_v[0], sizeof s_v[0]);
-	hex_line("mem", "video_u", s_v[1], sizeof s_v[1]);
-	hex_line("mem", "video_v", s_v[2], sizeof s_v[2]);
-
-	/* every format, nearest: one sprite each, scaled up, on two bands
-	 * (palettes 0 and 1 for the palettized ones), listed by dst_x */
-	d = spr_desc(SPR_BLOCK, 8, 2);
-	for (unsigned i = 0; i < 4; i++) {
-		s[2 * i] = spr_at(i, 1 + 7 * i, 1, 6, 5, 0x100 * i);
-		s[2 * i + 1] = spr_at(i + 4, 1 + 7 * i, 6, 6, 5, 0x100 * (i + 4));
-	}
-	s[7].pal = 1;   /* PAL8 premultiplied (fmt 7) */
-	spr_frame("s_nearest", &d, s, 8);
-	/* the same at 1:1 and whole positions, bilinear, then nearest: the
-	 * same picture */
-	for (unsigned i = 0; i < 8; i++) {
-		s[i].bilinear = 1;
-		s[i].step_x = s[i].step_y = 0x10000;
-		s[i].offs_x = 0x10000; s[i].offs_y = 0;
-	}
-	spr_frame("s_bl_whole", &d, s, 8);
-	for (unsigned i = 0; i < 8; i++)
-		s[i].bilinear = 0;
-	spr_frame("s_nr_whole", &d, s, 8);
-	/* bilinear at fractions and scales, red and blue swapped, opacity */
-	for (unsigned i = 0; i < 8; i++) {
-		s[i].bilinear = 1;
-		mst_scale_centered(s[i].src_w, s[i].dst_w, &s[i].step_x, &s[i].offs_x);
-		mst_scale_centered(s[i].src_h, s[i].dst_h, &s[i].step_y, &s[i].offs_y);
-		s[i].offs_x += 0x2C00 * (int32_t)i;
-		s[i].swap_rb = i & 1;
-		s[i].opacity = 255 - 30 * i;
-	}
-	spr_frame("s_bilinear", &d, s, 8);
-	/* shrunk 3x vertically, a position left of the source */
-	for (unsigned i = 0; i < 8; i++) {
-		s[i].step_y = 0x30000;
-		s[i].offs_x = -0x18000;
-		s[i].dst_h = 2;
-	}
-	spr_frame("s_shrunk", &d, s, 8);
-
-	/* the walker: ten sprites on one band, the first eight drawn; sprite
-	 * 3 starts inside sprite 2 and cuts it; sprites 5 and 6 start at the
-	 * same x (6 a pixel later) */
-	d = spr_desc(SPR_BLOCK, 10, 1);
-	for (unsigned i = 0; i < 10; i++)
-		s[i] = spr_at(MST_FMT_ARGB4444, 3 * i, 2, 3, 6, 0x40 * i);
-	s[2].dst_w = 5;
-	s[6].dst_x = s[5].dst_x;
-	spr_frame("s_walker", &d, s, 10);
-
-	/* the four layers: the background (the UI's picture, opaque, a
-	 * fraction in, bilinear), the video, the sprites, the UI
-	 * premultiplied; then with VIDEO_ABOVE_UI */
-	d = spr_desc(SPR_BLOCK, 3, 2);
-	d.bg.enable = 1; d.bg.fmt = MST_FMT_XRGB8888; d.bg.opacity = 255; d.bg.bilinear = 1;
-	d.bg.base = S_UI; d.bg.stride = S_OUT_W * 4; d.bg.src_w = S_OUT_W; d.bg.src_h = S_OUT_H;
-	d.bg.dst_w = S_OUT_W; d.bg.dst_h = S_OUT_H; d.bg.step_x = d.bg.step_y = 0x10000;
-	d.bg.offs_x = 0x6000;
-	d.video.enable = 1; d.video.opacity = 200;
-	d.video.base_y = S_VY; d.video.base_u = S_VU; d.video.base_v = S_VV;
-	d.video.stride_y = 16; d.video.stride_c = 8; d.video.src_w = 16; d.video.src_h = 12;
-	d.video.dst_x = 4; d.video.dst_y = 2; d.video.dst_w = 20; d.video.dst_h = 8;
-	mst_scale_centered(16, 20, &d.video.step_x, &d.video.offs_x);
-	mst_scale_centered(12, 8, &d.video.step_y, &d.video.offs_y);
-	d.video.cstep_x = d.video.step_x / 2; d.video.coffs_x = d.video.offs_x / 2;
-	d.video.cstep_y = d.video.step_y / 2; d.video.coffs_y = d.video.offs_y / 2 - 16384;
-	d.video.csc = mst_csc_bt601_limited;
-	d.ui.enable = 1; d.ui.fmt = MST_FMT_PARGB8888; d.ui.opacity = 255;
-	d.ui.base = S_UI; d.ui.stride = S_OUT_W * 4; d.ui.src_w = S_OUT_W; d.ui.src_h = S_OUT_H;
-	d.ui.dst_w = S_OUT_W; d.ui.dst_h = S_OUT_H; d.ui.step_x = d.ui.step_y = 0x10000;
-	d.ui.offs_x = d.ui.offs_y = 0x8000;
-	s[0] = spr_at(MST_FMT_PPAL8, 2, 1, 10, 9, 0x600);
-	s[0].pal = 1;
-	s[1] = spr_at(MST_FMT_ARGB8888, 10, 3, 9, 6, 0x200);
-	s[2] = spr_at(MST_FMT_ARGB4444, 18, 0, 12, 12, 0x500);
-	s[2].bilinear = 1;
-	spr_frame("s_layers", &d, s, 3);
-	d.flags |= MST_FLAG_VIDEO_ABOVE_UI;
-	spr_frame("s_video_above", &d, s, 3);
-
-	/* the rules: below the regions, a row of 1,200 bytes, a palette not
-	 * loaded, an odd stride (7 bytes more for the row cache), a 1,017
-	 * byte PAL8 row with an odd stride (fits) and one of 1,018 (does
-	 * not), a disabled one: state bit 14, the others drawn */
-	d = spr_desc(SPR_BLOCK, 8, 1);
-	for (unsigned i = 0; i < 8; i++)
-		s[i] = spr_at(MST_FMT_PAL8, 4 * i, 3, 4, 4, 0x20 * i);
-	s[0].base = MST_BUF0_ADDR - 0x100;
-	s[1].fmt = MST_FMT_ARGB8888; s[1].src_w = 300; s[1].stride = 1200;
-	s[2].pal = 1;
-	s[3].fmt = MST_FMT_ARGB4444; s[3].stride = 13;
-	s[4].src_w = 1017; s[4].stride = 1017; s[4].src_h = 1;
-	s[5].src_w = 1018; s[5].stride = 1018; s[5].src_h = 1;
-	s[6].enable = 0;
-	spr_frame("s_rules", &d, s, 8);
-	/* a block past the regions' end: no sprite layer, state bit 13 */
-	d = spr_desc(0x3FFFF000, 2, 4);
-	spr_frame("s_block_out", &d, s + 6, 2);
-	/* a count over 64 is 64, palettes over 4 are 4, the list's low bits
-	 * ignored (the 64 sprites from the block, disabled between) */
-	memset(s, 0, sizeof s);
-	s[0] = spr_at(MST_FMT_PAL8, 3, 3, 9, 7, 0x80);
-	s[0].pal = 3;
-	s[63] = spr_at(MST_FMT_RGB565, 20, 2, 7, 7, 0x300);
-	d = spr_desc(SPR_BLOCK | 5, 0x7F, 7);
-	spr_frame("s_many", &d, s, 64);
-	/* no sprite: the frame of 1.5 (the reserved words zero) */
-	d = spr_desc(0, 0, 0);
-	spr_frame("s_none", &d, s, 0);
+	d->ui.enable = 1; d->ui.fmt = MST_FMT_PARGB8888; d->ui.opacity = 255;
+	d->ui.base = L_UI; d->ui.stride = L_OUT_W * 4; d->ui.src_w = L_OUT_W; d->ui.src_h = L_OUT_H;
+	d->ui.dst_w = L_OUT_W; d->ui.dst_h = L_OUT_H; d->ui.step_x = d->ui.step_y = 0x10000;
+	d->ui.offs_x = d->ui.offs_y = 0x8000;
 }
 
-/* 1.7: layer 2, the background's twin right over it. A cross-fade: an
- * 8x5 XRGB8888 picture in the background fading out, another in layer 2
+/* a translucent 16x12 video scaled to 20x8 */
+static void set_video(struct mst_desc *d)
+{
+	d->video.enable = 1; d->video.opacity = 200;
+	d->video.base_y = L_VY; d->video.base_u = L_VU; d->video.base_v = L_VV;
+	d->video.stride_y = 16; d->video.stride_c = 8; d->video.src_w = 16; d->video.src_h = 12;
+	d->video.dst_x = 4; d->video.dst_y = 2; d->video.dst_w = 20; d->video.dst_h = 8;
+	mst_scale_centered(16, 20, &d->video.step_x, &d->video.offs_x);
+	mst_scale_centered(12, 8, &d->video.step_y, &d->video.offs_y);
+	d->video.cstep_x = d->video.step_x / 2; d->video.coffs_x = d->video.offs_x / 2;
+	d->video.cstep_y = d->video.step_y / 2; d->video.coffs_y = d->video.offs_y / 2 - 16384;
+	d->video.csc = mst_csc_bt601_limited;
+}
+
+static void layer_frames(void)
+{
+	struct mst_desc d;
+
+	for (size_t i = 0; i < sizeof m_pictures; i++)
+		m_pictures[i] = (uint8_t)next();
+	for (size_t i = 0; i < sizeof m_ui; i += 4) {
+		/* premultiplied UI: some opaque, some clear, some between */
+		uint8_t a = (uint8_t)(i % 12 == 0 ? 255 : i % 12 == 4 ? 0 : next());
+		m_ui[i + 3] = a;
+		for (int c = 0; c < 3; c++)
+			m_ui[i + c] = (uint8_t)((next() & 255) * a / 255);
+	}
+	for (int k = 0; k < 3; k++)
+		for (size_t i = 0; i < sizeof m_v[k]; i++)
+			m_v[k][i] = (uint8_t)next();
+	hex_line("mem", "pictures", m_pictures, sizeof m_pictures);
+	hex_line("mem", "ui", m_ui, sizeof m_ui);
+	hex_line("mem", "video_y", m_v[0], sizeof m_v[0]);
+	hex_line("mem", "video_u", m_v[1], sizeof m_v[1]);
+	hex_line("mem", "video_v", m_v[2], sizeof m_v[2]);
+
+	/* the background (the UI's picture, opaque, a fraction in, bilinear),
+	 * the video and the UI; then with VIDEO_ABOVE_UI */
+	d = empty_desc();
+	d.bg.enable = 1; d.bg.fmt = MST_FMT_XRGB8888; d.bg.opacity = 255; d.bg.bilinear = 1;
+	d.bg.base = L_UI; d.bg.stride = L_OUT_W * 4; d.bg.src_w = L_OUT_W; d.bg.src_h = L_OUT_H;
+	d.bg.dst_w = L_OUT_W; d.bg.dst_h = L_OUT_H; d.bg.step_x = d.bg.step_y = 0x10000;
+	d.bg.offs_x = 0x6000;
+	set_video(&d);
+	set_ui(&d);
+	layer_frame("layers", &d);
+	d.flags |= MST_FLAG_VIDEO_ABOVE_UI;
+	layer_frame("video_above", &d);
+	/* no layer: bg_color */
+	d = empty_desc();
+	layer_frame("empty", &d);
+}
+
+/* Layer 2, the background's twin right over it. A cross-fade: an 8x5
+ * XRGB8888 picture in the background fading out, another in layer 2
  * fading in, stretched to the screen, layer 2 three pixels into its
  * slide; under the premultiplied UI and a video; layer 2 swapped and
  * premultiplied, cut by its offset at the left edge, with VIDEO_ABOVE_UI;
@@ -398,47 +280,36 @@ static void layer2_frames(void)
 
 	memset(&pic, 0, sizeof pic);
 	pic.enable = 1; pic.fmt = MST_FMT_XRGB8888; pic.bilinear = 1;
-	pic.base = SPR_SRC + 0x100; pic.stride = 8 * 4; pic.src_w = 8; pic.src_h = 5;
-	pic.dst_w = S_OUT_W; pic.dst_h = S_OUT_H;
-	mst_scale_centered(8, S_OUT_W, &pic.step_x, &pic.offs_x);
-	mst_scale_centered(5, S_OUT_H, &pic.step_y, &pic.offs_y);
+	pic.base = PICTURES + 0x100; pic.stride = 8 * 4; pic.src_w = 8; pic.src_h = 5;
+	pic.dst_w = L_OUT_W; pic.dst_h = L_OUT_H;
+	mst_scale_centered(8, L_OUT_W, &pic.step_x, &pic.offs_x);
+	mst_scale_centered(5, L_OUT_H, &pic.step_y, &pic.offs_y);
 
-	d = spr_desc(0, 0, 0);
+	d = empty_desc();
 	d.flags |= MST_FLAG_LAYER2;
 	d.bg = pic; d.bg.opacity = 0x77;
-	d.layer2 = pic; d.layer2.base = SPR_SRC + 0x400; d.layer2.opacity = 0x87;
-	d.layer2.dst_x = 3; d.layer2.dst_w = S_OUT_W - 3;
-	spr_frame("l2_fade", &d, NULL, 0);
+	d.layer2 = pic; d.layer2.base = PICTURES + 0x400; d.layer2.opacity = 0x87;
+	d.layer2.dst_x = 3; d.layer2.dst_w = L_OUT_W - 3;
+	layer_frame("l2_fade", &d);
 
-	d.ui.enable = 1; d.ui.fmt = MST_FMT_PARGB8888; d.ui.opacity = 255;
-	d.ui.base = S_UI; d.ui.stride = S_OUT_W * 4; d.ui.src_w = S_OUT_W; d.ui.src_h = S_OUT_H;
-	d.ui.dst_w = S_OUT_W; d.ui.dst_h = S_OUT_H; d.ui.step_x = d.ui.step_y = 0x10000;
-	d.ui.offs_x = d.ui.offs_y = 0x8000;
-	d.video.enable = 1; d.video.opacity = 200;
-	d.video.base_y = S_VY; d.video.base_u = S_VU; d.video.base_v = S_VV;
-	d.video.stride_y = 16; d.video.stride_c = 8; d.video.src_w = 16; d.video.src_h = 12;
-	d.video.dst_x = 4; d.video.dst_y = 2; d.video.dst_w = 20; d.video.dst_h = 8;
-	mst_scale_centered(16, 20, &d.video.step_x, &d.video.offs_x);
-	mst_scale_centered(12, 8, &d.video.step_y, &d.video.offs_y);
-	d.video.cstep_x = d.video.step_x / 2; d.video.coffs_x = d.video.offs_x / 2;
-	d.video.cstep_y = d.video.step_y / 2; d.video.coffs_y = d.video.offs_y / 2 - 16384;
-	d.video.csc = mst_csc_bt601_limited;
-	spr_frame("l2_under", &d, NULL, 0);
+	set_ui(&d);
+	set_video(&d);
+	layer_frame("l2_under", &d);
 
 	d.flags |= MST_FLAG_VIDEO_ABOVE_UI;
-	d.bg.base = SPR_SRC + 0x400; d.bg.opacity = 255;
-	d.layer2.base = SPR_SRC + 0x100; d.layer2.opacity = 0x40;
+	d.bg.base = PICTURES + 0x400; d.bg.opacity = 255;
+	d.layer2.base = PICTURES + 0x100; d.layer2.opacity = 0x40;
 	d.layer2.fmt = MST_FMT_PARGB8888; d.layer2.swap_rb = 1;
-	d.layer2.dst_x = 0; d.layer2.dst_w = S_OUT_W - 2;
+	d.layer2.dst_x = 0; d.layer2.dst_w = L_OUT_W - 2;
 	d.layer2.offs_x = pic.offs_x + 2 * (int32_t)pic.step_x;
-	spr_frame("l2_swapped", &d, NULL, 0);
+	layer_frame("l2_swapped", &d);
 
 	d.flags &= ~(MST_FLAG_VIDEO_ABOVE_UI | MST_FLAG_LAYER2);
-	spr_frame("l2_noflag", &d, NULL, 0);
+	layer_frame("l2_noflag", &d);
 
 	d.flags |= MST_FLAG_LAYER2;
 	d.layer2.base = 0x21000000u;
-	spr_frame("l2_out", &d, NULL, 0);
+	layer_frame("l2_out", &d);
 }
 
 int main(void)
@@ -524,7 +395,7 @@ int main(void)
 	desc_line("full", &d);
 
 	bg_frames();
-	sprite_frames();
+	layer_frames();
 	layer2_frames();
 	return 0;
 }

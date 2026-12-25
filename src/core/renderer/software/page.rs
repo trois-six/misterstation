@@ -1,7 +1,5 @@
 //! Frames drawn over the page of their camera group (MiSTerStation, not
-//! in ES): stage A of the FPGA layered composition
-//! (`docs/research/mister-fpga-layered-composition.md`, the owner's
-//! decisions "FPGA layered composition" of 2026-11-28).
+//! in ES): the menu core's background layer (`docs/porting/mister-fpga.md`).
 //!
 //! The views mark the commands that move with a camera (the carousel's
 //! extras, the views of a slide transition) as the frame's **camera
@@ -13,38 +11,34 @@
 //!   fading in, a text scrolling, a storyboard, the group stays in
 //!   software over the page), they are drawn once, over black, by
 //!   the frame's own pixel loops, bands and helper thread, a chunk of rows
-//!   at a time, and turned into RGB565 with an ordered dither (the 4x4
-//!   Bayer matrix: the error is noise, not bands, and moves with the
-//!   picture): the only full-width format that fits under a 1080p UI in
-//!   the core's bandwidth. The surface uploads it
-//!   ([`super::Surface::upload_page`]: MiSTerStation's menu core, its background
-//!   layer, through `/dev/mem`). From the menu core's ABI 1.5 (stage B,
-//!   [`super::Surface::page_format`]) the page is XRGB8888 instead: the
-//!   frame's own pixels, drawn in place, no dither; the core reads it
-//!   through its second port and moves it by fractions of a pixel,
-//!   bilinear.
-//! * **The frames over it.** While the frame's group still draws the
-//!   page's content (`same_content`), the surface shows the page under
-//!   the frame with the camera in whole pixels ([`PageLayout::offset`];
-//!   at fractions of a pixel for an XRGB8888 page,
-//!   [`PageLayout::offset_fx`]),
-//!   the group's commands leave the frame, and the rest is drawn over
-//!   transparent black keeping each pixel's alpha: the prototype's path
-//!   (`background`, `Target::keep`), which the core composes
-//!   premultiplied over the layer. Only the UI moves in the dirty
-//!   rectangles: the carousel's logos, the help.
+//!   at a time: XRGB8888 pixels drawn in place, which the core reads
+//!   through its second port and moves by fractions of a pixel, bilinear;
+//!   or, for a surface that takes RGB565 ([`super::Surface::page_format`]:
+//!   the menu core while it clears its DDR3), turned into it with an
+//!   ordered dither (the 4x4 Bayer matrix: the error is noise, not bands,
+//!   and moves with the picture). The surface uploads the page
+//!   ([`super::Surface::upload_page`]: MiSTerStation's menu core, its
+//!   background layer, through `/dev/mem`).
+//! * **The frames over it.** While the frame's group still draws the page's
+//!   content (`same_content`), the surface shows the page under the frame
+//!   with the camera at a fraction of a pixel ([`PageLayout::offset_fx`];
+//!   in whole pixels for an RGB565 page, [`PageLayout::offset`]), the
+//!   group's commands leave the frame, and the rest is drawn over
+//!   transparent black keeping each pixel's alpha (as `background`'s,
+//!   `Target::keep`), which the core composes premultiplied over the layer.
+//!   Only the UI moves in the dirty rectangles: the carousel's logos, the
+//!   help.
 //! * **Exact still frames.** A frame without a group (the camera at rest,
 //!   the motion's last frame), a page not ready yet, a group whose content
 //!   changed: drawn in software as before (half-size while the screen
-//!   moves, P1080-6); turning the page on or off repaints the whole
+//!   moves); turning the page on or off repaints the whole
 //!   screen (the alpha changes everywhere). Frames over a page are drawn
 //!   at the full size: they draw a tenth of the pixels.
-//! * **Only where the core can.** The surface ([`super::Surface::page_layer`]:
-//!   the menu core's two UI pages, no video playing: a page, the UI and a
-//!   video are over the core's 853 MB/s), no screen effect, no menu or
-//!   screensaver over the view (`allowed`), no video key in the frame, no
-//!   blend reading the destination above the page (it would read a
-//!   partial sum).
+//! * **Only where the core can.** The surface
+//!   ([`super::Surface::page_layer`]: the menu core's two UI pages, no
+//!   video playing), no screen effect, no menu or screensaver over the view
+//!   (`allowed`), no video key in the frame, no blend reading the
+//!   destination above the page (it would read a partial sum).
 //!
 //! **Free when unused**: without a page layer, one call to the surface per
 //! frame and the views open no group. RAM while a page is made: the RGB565
@@ -63,11 +57,11 @@ use crate::core::renderer::{Blend, Rect};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PageFormat {
     /// `RRRRRGGGGGGBBBBB`, Bayer-dithered, shown at whole pixels (nearest):
-    /// stage A, the menu core before ABI 1.5.
+    /// the menu core while it clears the cores' DDR3.
     #[default]
     Rgb565,
     /// `0xXXRRGGBB` (the top byte ignored), shown at fractions of a pixel
-    /// (bilinear): the menu core of ABI 1.5, its second DDR port.
+    /// (bilinear): the menu core's pages in the cores' DDR3.
     Xrgb8888,
 }
 
@@ -157,7 +151,7 @@ const CHUNK_PIXELS: i32 = 8 * super::BAND_PIXELS;
 
 /// What a page's drawing costs, nanoseconds a pixel, until one was made
 /// ([`Pages::cost`]): a guess at the drawing with the conversion in the
-/// bands (40; the DE10-Nano's first measurement, 2026-11-29, gave 150 for
+/// bands (40; a first measurement on the DE10-Nano gave 150 for
 /// carbon's 3840x1080 page with the conversion on one thread after the
 /// drawing). The first page made measures the drawing: a board where it
 /// costs more makes no other until the motion is long enough.
@@ -229,10 +223,6 @@ pub(super) struct Pages {
     ahead: Option<Box<Ahead>>,
     /// This frame's group continues it.
     ahead_seen: bool,
-    /// This frame's group is a page of the next move drawn ahead (the
-    /// camera at rest): the end of its commands in the frame's list (the
-    /// sprites' sources made ahead, `sprite`, take what follows it).
-    pub(super) ahead_end: Option<usize>,
     /// Pages drawn ahead since the camera last moved over a page
     /// ([`AHEAD_PAGES`]).
     ahead_drawn: u8,
@@ -281,11 +271,6 @@ impl Pages {
             .position(|b| b.key == key && b.layout == layout)
     }
 
-    /// Whether a page is being drawn ahead (the idle time is its own).
-    pub(super) fn drawing_ahead(&self) -> bool {
-        self.ahead.is_some()
-    }
-
     /// Tells the views the pages ready ([`crate::core::renderer::page_ready`]).
     fn publish(&self) {
         crate::core::renderer::set_pages_ahead(self.slots, self.built.iter().map(|b| b.key));
@@ -300,7 +285,7 @@ thread_local! {
 }
 
 /// Asks for the next frame, soon (a page drawn ahead goes on in it).
-pub(super) fn want_frame() {
+fn want_frame() {
     crate::core::frame_elision::request();
     crate::core::power_saver::wake_in(0);
 }
@@ -319,7 +304,6 @@ impl SoftwareBackend {
         crate::core::renderer::set_pages_wanted(layer && allowed);
         let asked = crate::core::renderer::take_pages_asked();
         self.pages.ahead_seen = false;
-        self.pages.ahead_end = None;
         if layer && allowed {
             self.held_pages();
         } else if self.pages.slots != 0 {
@@ -342,7 +326,6 @@ impl SoftwareBackend {
         if p.spec.ahead {
             // the camera at rest: a page of the next move, drawn ahead
             self.ahead_frame(p);
-            self.pages.ahead_end = Some(p.end);
             return self.page_off(true, asked);
         }
         let (key, layout) = (p.spec.key, p.spec.layout);
@@ -913,7 +896,7 @@ pub(super) fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
 /// `screen`-sized window at 1:1 over a `pw` x `ph` page of `pixels`, the
 /// screen's corner at (`px`, `py`) of it in 16.16 (the compositor's table,
 /// `mister::compositor::page`): an RGB565 page nearest from the nearest
-/// whole pixel, an XRGB8888 page bilinear (ABI 1.5) from a window one
+/// whole pixel, an XRGB8888 page bilinear from a window one
 /// pixel wider and taller where the page has it, with the core's
 /// formulas (`abi::bilinear_index`, `abi::bilinear`).
 #[cfg(any(test, feature = "perf-stats"))]
@@ -950,14 +933,14 @@ pub fn page_pixel(
 /// The measurement harness (feature `perf-stats`): a page layer simulated
 /// on the PC for the layer census (`tools/layer-census`), when
 /// `MISTERSTATION_PERF_PAGES` gives an upload's time in milliseconds (85:
-/// the menu core's `/dev/mem` copy of a 3840x1080 RGB565 page, 170 for
-/// an XRGB8888 one). The surface shows the frames composed over the page
-/// with the core's formula; a frame where only the page moved (nothing
+/// the menu core's `/dev/mem` copy of a 3840x1080 RGB565 page, 170 for an
+/// XRGB8888 one). The surface shows the frames composed over the page with
+/// the core's formula; a frame where only the page moved (nothing
 /// presented) is not shown again. `MISTERSTATION_PERF_PAGE_SLOTS`: the
-/// pages it holds at once (4, the menu core of ABI 1.4; 1 before).
-/// `MISTERSTATION_PERF_PAGE_ABI`: the core's minor version (4 by
-/// default; 5 or more: XRGB8888 pages, shown bilinear at fractions of a
-/// pixel). `inner` without the variable.
+/// pages it holds at once (4 by default, the menu core's; 1 while it clears
+/// its DDR3). `MISTERSTATION_PERF_PAGE_FORMAT`: `xrgb8888` (by default:
+/// shown bilinear at fractions of a pixel) or `rgb565`. `inner` without the
+/// variable.
 #[cfg(feature = "perf-stats")]
 #[must_use]
 pub fn simulated(inner: Box<dyn super::Surface>) -> Box<dyn super::Surface> {
@@ -971,17 +954,12 @@ pub fn simulated(inner: Box<dyn super::Surface>) -> Box<dyn super::Surface> {
                 .and_then(|v| v.parse::<usize>().ok())
                 .unwrap_or(4)
                 .clamp(1, 4);
-            let minor = std::env::var("MISTERSTATION_PERF_PAGE_ABI")
-                .ok()
-                .and_then(|v| v.parse::<u32>().ok())
-                .unwrap_or(4);
-            let format = if minor >= crate::app::mister::compositor::abi::MINOR_BILINEAR {
-                PageFormat::Xrgb8888
-            } else {
-                PageFormat::Rgb565
+            let format = match std::env::var("MISTERSTATION_PERF_PAGE_FORMAT").as_deref() {
+                Ok("rgb565") => PageFormat::Rgb565,
+                _ => PageFormat::Xrgb8888,
             };
             log::info!(
-                "perf-stats: a page layer simulated (ABI 1.{minor}), {slots} {format:?} pages, uploads of {ms} ms"
+                "perf-stats: a page layer simulated, {slots} {format:?} pages, uploads of {ms} ms"
             );
             Box::new(PageSim::new(
                 inner,

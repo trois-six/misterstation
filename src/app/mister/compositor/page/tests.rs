@@ -251,11 +251,9 @@ fn the_pictures_of_a_moving_bottom_image_and_a_page_share_the_buffer() {
     release();
 }
 
-/// The status of a core of ABI 1.4 (`cleared`: its clear of the cores'
-/// DDR3 ended).
-fn status14(applied: u32, cleared: bool) -> [u32; 8] {
+/// The core's status, its clear of the cores' DDR3 over (`cleared`).
+fn status_ddr3(applied: u32, cleared: bool) -> [u32; 8] {
     let mut s = status(2, applied);
-    s[1] = 0x0001_0004;
     if cleared {
         s[4] |= abi::ST_DDR3_CLEARED;
     }
@@ -264,37 +262,37 @@ fn status14(applied: u32, cleared: bool) -> [u32; 8] {
 
 /// The sparse file reaching the slots in the cores' DDR3.
 fn with_ddr3(file: &std::fs::File) {
-    file.set_len(u64::from(DDR3_PAGES) + u64::try_from(SLOTS).unwrap() * 0x0080_0000)
+    file.set_len(u64::from(DDR3_PAGES) + SLOTS as u64 * u64::from(DDR3_SLOT))
         .unwrap();
 }
 
 /// A page put and shown in its slot, then a frame showing it.
 fn put_page(file: &mut std::fs::File, id: u64) {
     applied(file);
-    assert!(upload_page(image(id, 1920, 540)), "page {id}");
+    assert!(upload_page(image8888(id, 1920, 540)), "page {id}");
     assert!(shown(file, id, 0, 0), "page {id}");
     super::super::frame_end();
     applied(file);
 }
 
 #[test]
-fn pages_lie_in_four_slots_of_the_cores_ddr3_on_abi_1_4() {
+fn pages_lie_in_four_slots_of_the_cores_ddr3() {
     let (tmp, mut file) = dev_mem();
     with_ddr3(&file);
     core(tmp.path(), &mut file);
-    put(&mut file, abi::STAT_ADDR, &status14(0, true));
+    put(&mut file, abi::STAT_ADDR, &status_ddr3(0, true));
     assert_eq!(page_slots(), SLOTS);
     for id in 1..=4u32 {
         put_page(&mut file, u64::from(id));
         // each in its slot, the table reading it there
-        let slot = DDR3_PAGES + (id - 1) * 0x0080_0000;
+        let slot = DDR3_PAGES + (id - 1) * DDR3_SLOT;
         assert_eq!(table(&mut file).0.bg.base, slot);
-        let want = px565(1920, 540);
+        let want = px8888(1920, 540);
         let row: Vec<u8> = want[300 * 1920..301 * 1920]
             .iter()
             .flat_map(|p| p.to_le_bytes())
             .collect();
-        assert_eq!(bytes(&mut file, slot + 300 * 3840, 3840), row);
+        assert_eq!(bytes(&mut file, slot + 300 * 7680, 7680), row);
     }
     // all four held
     for id in 1..=4 {
@@ -314,30 +312,18 @@ fn pages_lie_in_four_slots_of_the_cores_ddr3_on_abi_1_4() {
     for id in [3, 4, 5] {
         assert!(show_camera_page(id, 0, 0));
     }
-    assert!(upload_page(image(6, 1920, 540)));
+    assert!(upload_page(image8888(6, 1920, 540)));
     assert!(page_held(2) && !page_held(3) && page_held(5) && page_held(6));
     release();
     assert!(!page_held(2));
 }
 
 #[test]
-fn a_core_before_1_4_or_still_clearing_keeps_the_pages_in_buf0() {
+fn a_core_still_clearing_keeps_the_pages_in_buf0() {
     let (tmp, mut file) = dev_mem();
     with_ddr3(&file);
     core(tmp.path(), &mut file);
-    // ABI 1.3 with its clear over: one slot, BUF0
-    let mut s = status(2, 0);
-    s[1] = 0x0001_0003;
-    s[4] |= abi::ST_DDR3_CLEARED;
-    put(&mut file, abi::STAT_ADDR, &s);
-    assert_eq!(page_slots(), 1);
-    release();
-
-    let (tmp, mut file) = dev_mem();
-    with_ddr3(&file);
-    core(tmp.path(), &mut file);
-    // ABI 1.4 still clearing: BUF0 meanwhile
-    put(&mut file, abi::STAT_ADDR, &status14(0, false));
+    put(&mut file, abi::STAT_ADDR, &status_ddr3(0, false));
     applied(&mut file);
     assert_eq!(page_slots(), 1);
     assert!(upload_page(image(1, 1920, 540)));
@@ -346,7 +332,7 @@ fn a_core_before_1_4_or_still_clearing_keeps_the_pages_in_buf0() {
     assert_eq!(table(&mut file).0.bg.base, BUF0_PAGE);
     // the clear over, the page shown: BUF0 still
     let seq = table(&mut file).0.seq;
-    put(&mut file, abi::STAT_ADDR, &status14(seq, true));
+    put(&mut file, abi::STAT_ADDR, &status_ddr3(seq, true));
     assert!(show_camera_page(1, 0, 0));
     assert_eq!(page_slots(), 1);
     // no page shown: the cores' DDR3 from now on, BUF0's page forgotten
@@ -359,9 +345,7 @@ fn a_core_before_1_4_or_still_clearing_keeps_the_pages_in_buf0() {
 #[test]
 fn a_page_drawn_ahead_is_written_by_rows_and_shown_once_whole() {
     let (tmp, mut file) = dev_mem();
-    with_ddr3(&file);
     core(tmp.path(), &mut file);
-    put(&mut file, abi::STAT_ADDR, &status14(0, true));
     applied(&mut file);
     let page = px565(1920, 540);
     let rows = |r: std::ops::Range<usize>| PageRows::Rgb565(&page[r]);
@@ -377,25 +361,17 @@ fn a_page_drawn_ahead_is_written_by_rows_and_shown_once_whole() {
     assert!(write_page_rows(7, 1920, 540, 270, rows(half..page.len())));
     assert!(show_camera_page(7, 960 << 16, 0));
     super::super::frame_end();
-    assert_eq!(table(&mut file).0.bg.base, DDR3_PAGES + 960 * 2);
+    assert_eq!(table(&mut file).0.bg.base, BUF0_PAGE + 960 * 2);
     let row: Vec<u8> = page[400 * 1920..401 * 1920]
         .iter()
         .flat_map(|p| p.to_le_bytes())
         .collect();
-    assert_eq!(bytes(&mut file, DDR3_PAGES + 400 * 3840, 3840), row);
+    assert_eq!(bytes(&mut file, BUF0_PAGE + 400 * 3840, 3840), row);
     release();
     assert!(!write_page_rows(8, 1920, 540, 0, rows(0..half)));
 }
 
-// ---- ABI 1.5: XRGB8888 pages, shown bilinear ----------------------------------
-
-/// The status of a core of ABI 1.5, its clear of the cores' DDR3 over.
-fn status15(applied: u32) -> [u32; 8] {
-    let mut s = status(2, applied);
-    s[1] = 0x0001_0005;
-    s[4] |= abi::ST_DDR3_CLEARED;
-    s
-}
+// ---- XRGB8888 pages, shown bilinear --------------------------------------------
 
 /// A `w` x `h` XRGB8888 page's pixels.
 fn px8888(w: u32, h: u32) -> Vec<u32> {
@@ -413,17 +389,11 @@ fn image8888(id: u64, w: u32, h: u32) -> PageImage {
     }
 }
 
-/// The sparse file reaching the four 16 MiB slots of ABI 1.5.
-fn with_ddr3_xrgb(file: &std::fs::File) {
-    file.set_len(u64::from(DDR3_PAGES) + 4 * 0x0100_0000)
-        .unwrap();
-}
-
-/// A 1080p framebuffer (1:1) on a core of ABI 1.5 whose clear ended.
-fn core15(path: &std::path::Path, file: &mut std::fs::File) {
-    with_ddr3_xrgb(file);
+/// A 1080p framebuffer (1:1) on a core whose clear ended.
+fn core_1080p(path: &std::path::Path, file: &mut std::fs::File) {
+    with_ddr3(file);
     core_fb(path, file, (1920, 1080));
-    put(file, abi::STAT_ADDR, &status15(0));
+    put(file, abi::STAT_ADDR, &status_ddr3(0, true));
     applied(file);
 }
 
@@ -440,9 +410,9 @@ fn shown_fx(file: &mut std::fs::File, id: u64, x: i32, y: i32) -> bool {
 }
 
 #[test]
-fn a_core_of_1_5_takes_xrgb8888_pages_in_four_16_mib_slots() {
+fn the_cores_ddr3_takes_xrgb8888_pages_in_16_mib_slots() {
     let (tmp, mut file) = dev_mem();
-    core15(tmp.path(), &mut file);
+    core_1080p(tmp.path(), &mut file);
     assert_eq!(page_format(), PageFormat::Xrgb8888);
     assert_eq!(page_slots(), SLOTS);
     // an RGB565 page is refused, an XRGB8888 one taken
@@ -473,9 +443,9 @@ fn a_core_of_1_5_takes_xrgb8888_pages_in_four_16_mib_slots() {
 }
 
 #[test]
-fn a_1_5_page_is_shown_bilinear_at_fractions_of_a_pixel() {
+fn an_xrgb8888_page_is_shown_bilinear_at_fractions_of_a_pixel() {
     let (tmp, mut file) = dev_mem();
-    core15(tmp.path(), &mut file);
+    core_1080p(tmp.path(), &mut file);
     assert!(upload_page(image8888(1, 3840, 1080)));
     // the camera 100.3 pixels in
     let x = (100 << 16) + 0x4C00;
@@ -539,12 +509,12 @@ fn a_1_5_page_is_shown_bilinear_at_fractions_of_a_pixel() {
 }
 
 #[test]
-fn a_1_5_page_in_a_scaled_window_stays_nearest() {
+fn an_xrgb8888_page_in_a_scaled_window_stays_nearest() {
     let (tmp, mut file) = dev_mem();
-    with_ddr3_xrgb(&file);
+    with_ddr3(&file);
     // the 960x540 framebuffer shown 2x
     core(tmp.path(), &mut file);
-    put(&mut file, abi::STAT_ADDR, &status15(0));
+    put(&mut file, abi::STAT_ADDR, &status_ddr3(0, true));
     applied(&mut file);
     assert_eq!(page_format(), PageFormat::Xrgb8888);
     assert!(upload_page(image8888(1, 1920, 540)));
@@ -561,9 +531,9 @@ fn a_1_5_page_in_a_scaled_window_stays_nearest() {
 }
 
 #[test]
-fn a_1_5_page_drawn_ahead_is_written_in_xrgb8888_rows() {
+fn an_xrgb8888_page_drawn_ahead_is_written_in_xrgb8888_rows() {
     let (tmp, mut file) = dev_mem();
-    core15(tmp.path(), &mut file);
+    core_1080p(tmp.path(), &mut file);
     let page = px8888(3840, 1080);
     let half = 540 * 3840;
     assert!(write_page_rows(
@@ -601,13 +571,11 @@ fn a_1_5_page_drawn_ahead_is_written_in_xrgb8888_rows() {
 }
 
 #[test]
-fn a_1_5_core_still_clearing_keeps_rgb565_pages_in_buf0() {
+fn a_core_still_clearing_takes_rgb565_pages_only() {
     let (tmp, mut file) = dev_mem();
-    with_ddr3_xrgb(&file);
+    with_ddr3(&file);
     core_fb(tmp.path(), &mut file, (1920, 1080));
-    let mut s = status15(0);
-    s[4] &= !abi::ST_DDR3_CLEARED;
-    put(&mut file, abi::STAT_ADDR, &s);
+    put(&mut file, abi::STAT_ADDR, &status_ddr3(0, false));
     applied(&mut file);
     assert_eq!(page_slots(), 1);
     assert_eq!(page_format(), PageFormat::Rgb565);
