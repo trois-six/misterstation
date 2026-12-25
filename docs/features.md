@@ -1,96 +1,190 @@
 ---
 type: Product Specification
-title: Features — What MiSTerStation Does
-description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
+title: Features
+description: Everything MiSTerStation does, by subject, and what is specific to a MiSTer, to a Batocera installation or to a PC and a Raspberry Pi.
 tags: [misterstation, features, product]
 status: draft
 sources:
-  - id: es
-    resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
-    title: EmulationStation (RetroPie fork)
-  - id: roadmap
-    resource: /roadmap.md
-    title: Roadmap
+  - { id: mister, resource: /MISTER.md, title: "MiSTerStation on MiSTer FPGA" }
 ---
 
-# Features — What MiSTerStation Does
+# Features
 
 > Part of the [MiSTerStation documentation](index.md).
-> See also: [Quickstart](quickstart.md) · [Roadmap](roadmap.md) · [MiSTer FPGA](MISTER.md)
+> See also: [Installing on a MiSTer](install-mister.md) · [Quickstart](quickstart.md) · [MiSTer FPGA](MISTER.md)
 
-MiSTerStation reproduces every feature of EmulationStation, the RetroPie
-fork[^es], screen for screen. The status column says whether the code is
-ported (merged, tested) or still to come; the [roadmap](roadmap.md)[^roadmap]
-tracks the remaining waves.
+MiSTerStation shows your games, launches them and manages everything
+around them, from the couch, with a pad. It runs on a MiSTer FPGA, in
+place of EmulationStation on RetroPie or on Batocera, and on a PC.
 
-# EmulationStation features
+# Your games
 
-| Area | Feature | Status |
-|---|---|---|
-| Systems | Systems declared in `es_systems.cfg` (paths, extensions, commands, platforms, themes), ROM folders scanned with ES's rules | Ported |
-| Systems | System carousel with transitions, quick system select, random system | Ported |
-| Game lists | `gamelist.xml` read and updated in place, metadata (name, description, images, video, marquee, rating, dates, developer, publisher, genre, players, favorite, hidden, kid game, play count, last played) | Ported |
-| Game lists | Basic, detailed, video and grid views, folders, jump to letter, random game | Ported |
-| Sorting and filtering | Every ES sort type and the filter index (genre, players, publisher, rating, favorites, hidden, kid game) | Ported |
-| Collections | Automatic (all games, last played, favorites), custom and random collections, bundled custom collections | Ported |
-| Themes | ES theme format: views, elements, variables, includes, features, resolution, theme sets, extras | Ported |
-| Components | Images (resize, tile, crop, color shift), nine-patch, text, buttons, switches, sliders, help bar, busy indicator | Ported |
-| Components | Lists, grids, menus, option lists, text and date editing | Ported |
-| Video | Video snaps in game lists and screensaver (libVLC like ES, FFmpeg software decoding on MiSTer, omxplayer on legacy Raspberry Pi) | Ported |
-| Video | Builds without a video player show the snapshot in place of each video, as the theme shows it for a game without a video ([notes](porting/core-video.md)) | Ported |
-| Video | Batocera's boot video (`--video`) with the subtitle file beside it (`splash.srt`), drawn by libVLC or the FFmpeg player | Ported |
-| Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | Ported |
-| Scraping | TheGamesDB and ScreenScraper engines, command-line scraper | Ported |
-| Scraping | Single game and batch scraping screens | Ported |
-| Metadata | Metadata editor, favorites toggle | Ported |
-| UI modes | Full, Kiosk and Kid modes with the passkey sequence | Ported |
-| Screensavers | Dim, black, random video, slideshow, with screensaver controls | Ported |
-| Input | Keyboard and gamepad configuration in `es_input.cfg`, SDL-compatible numbering and GUIDs, HDMI-CEC remotes | Ported |
-| Sound | Theme navigation sounds, system volume | Ported |
-| System | Power saver, sleep, `es_settings.cfg`, scripting events, restart/shutdown/reboot | Ported |
-| Launching | Emulators through `<command>` with ES's tag expansion, play count and last played updates | Ported |
+* One entry per system, in a carousel, with its artwork, its number of
+  games; a search and a quick select from there.
+* Game lists as text, details, video, grid or carousel, as the theme
+  offers them; the view and the grid's size can be chosen per system.
+* For each game: name, description, picture, video, logo, box, manual,
+  map, rating, dates, developer, publisher, genres, players, languages
+  and regions, play count, time played, your own tags (finished, in
+  progress, dropped...).
+* Folders shown, flattened, or only when they hold several games; a
+  folder previews what it contains.
+* Region flags, favorite stars and other icons beside the names; file
+  names instead of titles if you prefer.
+* Multi-disc games shown as one game.
+* Hidden games, hidden systems, hidden file extensions.
+* Several systems grouped under one, by brand or as you like.
 
-# MiSTer FPGA
+# Finding a game
 
-| Feature | Status |
-|---|---|
-| Draws on the MiSTer Linux framebuffer at an exact integer scale of the video mode | Ported |
-| Launches cores through MGL files and `/dev/MiSTer_cmd`, arcade games as `.mra` | Ported |
-| Survives Main_MiSTer's restart, waits for the menu core, takes the screen back | Ported |
-| `es_systems.cfg` for 195 MiSTer systems, compatible with ES themes ([guide](MISTER.md#es_systemscfg)); its updates without a release ([guide](MISTER.md#systems-catalogue-updates)) | Ported |
-| Volume through Main_MiSTer, Linux audio through `/dev/MrAudio` | Ported |
-| Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](porting/mister-game-drives.md)) | Ported |
-| The MiSTer's Linux side from SYSTEM SETTINGS: Wi-Fi, Bluetooth pairing, network shares, `MiSTer.ini` video and audio options, updates of the cores, Main_MiSTer and the Linux image ([MiSTer guide](MISTER.md)) | Ported |
-| MiSTerStation's menu core: the interface and a video layer composed in the FPGA, videos converted and scaled there, the software path where a theme needs effects the core lacks ([notes](porting/mister-fpga.md)) | Ported, tested on the DE10-Nano |
-| The menu core loaded by MiSTerStation when `misterstation-menu.rbf` is installed; 1920x1080 by default with it, 960x540 on the official menu core | Ported, tested on the DE10-Nano |
-| Picture on an analog screen through the official menu core, screen rotation and offsets ([guide](MISTER.md#the-analog-output-crt-output)) | Ported, not tested on a real CRT |
-| Core builds (nightlies, Dual SDRAM, RetroAchievements...) chosen per system or game ([guide](MISTER.md#core-builds-and-retroachievements)) | Ported |
-| Physical discs in an optical drive ([guide](MISTER.md#physical-discs)) | Ported, not tested with a real drive |
-| Zips of several games, arcade games without their ROMs hidden (both off by default), personal folders ([guide](MISTER.md#multi-game-zips-and-arcade-roms)) | Ported |
-| Artwork and texts from databases on the card ([guide](MISTER.md#scraping-from-local-databases)) | Ported |
-| Menu music from internet radios, Audius, Plex and Jellyfin ([guide](MISTER.md#menu-music-from-the-network)) | Ported; radios and Audius tested on the DE10-Nano, not yet a real Plex or Jellyfin server |
-| The games of a RomM server ([guide](MISTER.md#romm)) | Ported, tested on the DE10-Nano with a stand-in server |
-| Offline updates from the card or a USB drive ([guide](MISTER.md#offline-updates)) | Ported |
+* Jump to a letter, random game, random system.
+* Search in a list or in the whole library, tolerant to accents, and
+  "find similar games".
+* Filters: genre, players, family, publisher, developer, rating, year,
+  language, region, tag, favorites, already played, with achievements,
+  missing artwork, light gun or wheel games...
+* Sorting by name, rating, date, players, time played, system, release
+  year, file date and more, remembered per system; favorites first;
+  folders first.
 
-# Batocera features
+# Collections
 
-Batocera's EmulationStation features (menus, `batocera.conf`, theme
-format extensions, RetroAchievements, web API, downloaders, netplay,
-game options...) are listed with their status in the
-[Batocera feature list](research/batocera/features.md). Its RomM
-integration (the games of a server at home in the lists, downloaded when
-launched) is described in [its notes](porting/batocera-romm.md).
+* Automatic ones: all games, favorites, last played, never played, two
+  and four players, arcade, vertical games, games with achievements, one
+  per genre, one per arcade board.
+* Your own, filled by hand from the game menu.
+* Dynamic ones: a saved filter that stays up to date.
+* Systems and collections sorted by name, brand or hardware, grouped or
+  not.
 
-# Platforms and rendering
+# Themes
 
-| Feature | Status |
-|---|---|
-| Software renderer redrawing only what changed, for boards without a GPU | Ported |
-| OpenGL 2.1 and OpenGL ES 2.0 renderers through SDL2 | Ported |
-| Fixed-function OpenGL 1.4 and OpenGL ES 1.0 renderers (ES's legacy renderers) | Ported |
-| Vulkan 1.0 renderer, pixel-equivalent to the others (not in ES) | Ported |
-| Linux framebuffer + evdev, SDL2 (window or KMS/DRM), development window | Ported |
-| Static ARMv7 binary for the DE10-Nano, test suite run under qemu | Ported |
+* RetroPie's EmulationStation themes and Batocera's themes, with their
+  animations, videos, variants, colour schemes and options.
+* Themes downloaded, updated and removed from the menu, or copied to the
+  themes folder.
+* Transitions, launch effects, splash screens, on-screen clock,
+  controller activity and battery.
 
-[^es]: EmulationStation (RetroPie fork)
-[^roadmap]: Roadmap
+# Artwork and information
+
+* Scrapers: ScreenScraper, TheGamesDB, ArcadeDB, HfsDB, IGDB, Libretro,
+  and on a MiSTer the game artwork databases kept on the card, with no
+  network.
+* One game or the whole library, in the background, with the media you
+  choose: screenshot, title, box, logo, video, fan art, bezel, map,
+  manual.
+* Your own texts, favorites and play statistics are kept.
+* Local pictures and videos beside the games are picked up without
+  scraping.
+* Metadata edited game by game; game lists checked, cleaned and backed
+  up.
+
+# Playing
+
+* The emulator or the core chosen per system and per game, with its
+  options (picture ratio, filters, shaders, latency, bezels...).
+* Save states listed with their picture and date, a game launched from
+  one of them.
+* RetroAchievements: your profile, the achievements of each game, which
+  games have some.
+* Netplay: a lobby of the open games, hosting and joining (with
+  RetroArch).
+* Pictures, maps and comics (CBZ) on screen, full-screen videos; PDF
+  manuals too, except on a MiSTer.
+* A game launched at start-up.
+
+# Controllers
+
+* Keyboards, pads, joysticks, mice, touch screens, HDMI-CEC remotes.
+* Known pads work at once; the others are configured on screen, button by
+  button.
+* Which pad is player 1 to 8, notifications when one is plugged or
+  removed, OK and back swapped if you like.
+* Light guns, Sinden included, with their border, calibration options and
+  recoil.
+* An on-screen keyboard.
+
+# Sound and screensaver
+
+* Background music from your files or the theme's, with the title shown.
+* Internet radios, Audius, your Plex or your Jellyfin server.
+* Theme sounds, volume from the pad, videos with their sound or muted.
+* Screensavers: dim, black, slideshow, random videos with the game's
+  name, launched from there with a button.
+
+# From another device
+
+* A web page on your phone or computer: browse and search the library,
+  launch, edit collections, scrape, use it as a remote control. It is off
+  until you turn it on, and asks for a token on the network.
+* The same web API as Batocera's, for the tools that use it.
+* Games of a [RomM](https://romm.app) server at home shown in the lists
+  and downloaded when you launch them.
+* NFC tags written for Zaparoo.
+* Your scripts run on events: a game selected, started, ended...
+
+# For everyone
+
+* 35 languages, right-to-left ones included.
+* A screen reader (with espeak-ng).
+* Kiosk and kid modes, unlocked by a sequence of buttons.
+
+# On a MiSTer
+
+Details are in [MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
+
+* 195 systems ready to use: consoles, computers, arcade, handhelds; new
+  ones arrive as a small file, without a new version of the program.
+* Games started as FPGA cores; MiSTerStation comes back when you leave
+  the game.
+* The builds of a core side by side: stable, unstable, Dual SDRAM, Y/C,
+  RetroAchievements, chosen per system or per game.
+* Your own MGL files and Main_MiSTer's favorites, shared both ways.
+* Games read inside zips; zips of several games opened as folders; 7z and
+  zipped discs unpacked when needed.
+* Arcade games whose ROMs are missing can be hidden.
+* Personal folders: games of any system, together, in your order.
+* Real discs in a USB optical drive, played or copied to the library.
+* Games on the card, on USB drives and on network shares, in one library.
+* A menu core of its own that lets the FPGA draw the interface at
+  1920x1080 and play the videos; without it, MiSTerStation draws alone.
+* Rotated screens, and an analog 15 kHz screen.
+* The MiSTer's settings, without its menu or its scripts: Wi-Fi, network,
+  Bluetooth, controller maps, `MiSTer.ini` profiles, video and audio,
+  services and passwords, storage, clock.
+* Updates of the cores, of Main_MiSTer and of the Linux system, from the
+  network or from files copied to the card, and what changed in each
+  core.
+* Installing, configuring and playing work without any network.
+
+# On a Batocera installation
+
+MiSTerStation takes the place of the system's frontend:
+
+* it reads and writes `batocera.conf` and follows Batocera's menus,
+  buttons, hotkeys and folders;
+* its emulators, their options, bezels, shaders and pad profiles;
+* its control center, over the interface and over a running game;
+* its system screens: network, Bluetooth, storage, sound and video
+  output, updates, services, backup, BIOS check, support file, content
+  downloader;
+* RomM saves synchronized with the server.
+
+# In place of EmulationStation
+
+* The same files (`es_systems.cfg`, `es_settings.cfg`, `es_input.cfg`,
+  `gamelist.xml`, collections, themes), command line and launch commands
+  as RetroPie's EmulationStation: nothing to convert, in either
+  direction.
+* Settings, scraping and controller configuration work the same way.
+
+# Fast and light
+
+* Made for the MiSTer's two 800 MHz cores and 500 MB of memory.
+* A software renderer that needs no GPU and redraws only what changes;
+  OpenGL, OpenGL ES and Vulkan where there is one.
+* A feature you do not use costs nothing: nothing loaded, nothing polled.
+* A large library is indexed, so that the next starts are quick.
+
+[^mister]: MiSTerStation on MiSTer FPGA
