@@ -143,9 +143,10 @@ A folder, because:
 
 * a cue sheet names its tracks relative to itself[^main-psx];
 * the PSX and CD-i cores name the memory card after the game's **folder**[^main-psx][^main-cdi]:
-  discs unpacked side by side would share one. The card made while the game was in its zip (`Game.zip.sav`) is renamed
-  `Game.sav`, never over an existing one. The other CD cores use the
-  image's name, which does not change[^main-saturn].
+  discs unpacked side by side would share one. The card made while the game
+  was in its zip (`Game.zip.sav`) is renamed `Game.sav`, never over an
+  existing one. The other CD cores use the image's name, which does not
+  change[^main-saturn].
 
 In memory, the same folder is made below the launch's own.
 
