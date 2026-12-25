@@ -10,7 +10,7 @@ sources:
   - { id: b-paths, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Paths.cpp, title: "Batocera Paths.cpp" }
   - { id: b-inputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: "Batocera InputConfig.cpp (BUTTON_OK, AssignActionButtons)" }
   - { id: b-guiinputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiInputConfig.cpp, title: "Batocera GuiInputConfig.cpp" }
-  - { id: b-master-controllers, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp (master, 2026-12-22)" }
+  - { id: b-master-controllers, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp (master)" }
   - { id: b-systemconf, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/SystemConf.cpp, title: "Batocera SystemConf.cpp" }
   - { id: b-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp (saveFile)" }
   - { id: b-locale, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/LocaleES.cpp, title: "Batocera LocaleES.cpp" }
@@ -284,7 +284,7 @@ row that needs a script is shown only when the script is in `/usr/bin`
 * Batocera bugs fixed: user text (Wi-Fi name and key, time zone, audio
   device...) is quoted for the shell; with the current storage missing from
   the list, closing SYSTEM SETTINGS set the storage again and asked for a
-  reboot each time (a choice is now saved only when it differs from the one
+  reboot each time (a choice is saved only when it differs from the one
   shown when the menu opened); a disk of 1024 TB or more read past the list
   of units.
 
@@ -614,7 +614,7 @@ Shown once ENABLE BLUETOOTH is on (`controllers.bluetooth.enabled`):
 [^b43-bezel]: Batocera 43.1 GuiBezelInstaller.cpp
 [^b43-installer]: Batocera 43.1 ContentInstaller.cpp
 [^b43-update]: Batocera 43.1 GuiUpdate.cpp (GuiUpdate, ThreadedUpdater)
-[^b-master-controllers]: Batocera GuiControllersSettings.cpp (master, 2026-12-22)
+[^b-master-controllers]: Batocera GuiControllersSettings.cpp (master)
 [^b43-disks]: Batocera 43.1 GuiBackupStart.cpp, GuiBackup.cpp, GuiInstallStart.cpp, GuiInstall.cpp
 [^b43-formatter]: Batocera 43.1 ThreadedBluetooth.cpp (ThreadedFormatter)
 [^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)
