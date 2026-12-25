@@ -13,12 +13,12 @@
 #
 # The menu core (misterstation-menu.rbf) is built on the owner's PC (no
 # Quartus in CI) and attached to a misterstation-menu release; this
-# workflow downloads it from that release when the secret MENU_REPO_TOKEN
-# (a fine-grained token with "Contents: read" on misterstation-menu, both
-# repositories being private) is set, and checks the ABI fixture against
-# the same tag. Without the secret the tarball ships without the menu core
-# (install.sh keeps the installed one) and the fixture check is skipped,
-# with a warning.
+# workflow downloads it from that release and checks the ABI fixture against
+# the same tag. While misterstation-menu is private it needs the secret
+# MENU_REPO_TOKEN (a fine-grained token with "Contents: read" on it); once
+# public, the workflow's own token reads it. On a version tag a menu core
+# that cannot be read is an error: a release always holds it. A run by hand
+# goes on without it, and without the fixture check, with a warning.
 #
 # Budget (GitHub Free, 2-vCPU runners): about 325 runner minutes per
 # release, about 110 of them the regression guards (the `guard_skip` input
@@ -233,6 +233,8 @@ jobs:
   menu:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     env:
       MENU_TAG: ${{ inputs.menu_tag }}
     steps:
@@ -247,13 +249,18 @@ jobs:
         # the token only in this step: not in the actions' nor in the menu
         # model that `just abi-fixture` builds and runs
         env:
-          GH_TOKEN: ${{ secrets.MENU_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.MENU_REPO_TOKEN || github.token }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::MENU_REPO_TOKEN is not set: no menu core in the tarball, no ABI fixture check"
+          tag=$(gh release view ${MENU_TAG:+"$MENU_TAG"} -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" --json tagName -q .tagName || true)
+          if [ -z "$tag" ]; then
+            why="no release of misterstation-menu can be read (private without MENU_REPO_TOKEN, or no such release)"
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::$why: a release needs the menu core"
+              exit 1
+            fi
+            echo "::warning::$why: no menu core in the tarball, no ABI fixture check"
             exit 0
           fi
-          tag=${MENU_TAG:-$(gh release view -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" --json tagName -q .tagName)}
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           gh release download "$tag" -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" -D menu-core \
             -p misterstation-menu.rbf -p misterstation-menu.rbf.sha256
@@ -264,7 +271,7 @@ jobs:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/misterstation-menu
           ref: ${{ steps.release.outputs.tag }}
-          token: ${{ secrets.MENU_REPO_TOKEN }}
+          token: ${{ secrets.MENU_REPO_TOKEN || github.token }}
           path: misterstation-menu
       - if: steps.release.outputs.tag != ''
         run: just abi-fixture misterstation-menu
@@ -351,6 +358,9 @@ jobs:
         with:
           path: artifacts
       - name: Tarballs
+        env:
+          # where the menu core's sources are (its licence, the GPL)
+          MENU_SOURCE: ${{ needs.menu.outputs.tag }}
         run: |
           version=$(git describe --tags --always)
           rbf=$(ls artifacts/menu-core/misterstation-menu.rbf 2>/dev/null || true)
@@ -361,6 +371,8 @@ jobs:
           # the MiSTer systems catalogue (UPDATES > SYSTEMS CATALOGUE), a
           # release asset; its tests ran in the host job
           scripts/mister-catalogue.sh dist
+          # the installer run from Main's Scripts menu (docs/install-mister.md)
+          cp resources/mister/install_misterstation.sh dist/
           ls -l dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

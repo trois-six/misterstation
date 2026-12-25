@@ -14,6 +14,9 @@
 #     when given, the menu core
 #     misterstation-menu.rbf (built from the misterstation-menu
 #     repository; install.sh keeps the installed one when it is absent).
+#     The menu core is under the GPL: with it, MENU_SOURCE must name the
+#     tag or commit of misterstation-menu it was built from; it goes into
+#     LICENSES/menu-core-source.txt, beside its licence (menu-core.txt).
 #
 #   scripts/package-release.sh pi <binary> <out.tar.gz>
 #     The Raspberry Pi / Batocera on Pi release: misterstation (the
@@ -21,8 +24,8 @@
 #     resources/ (without resources/mister/).
 #
 # Both also hold the licences: LICENSE, LICENSES/ (ported code, fonts,
-# data, FFmpeg, FreeType, musl for the DE10-Nano, hayro's embedded data
-# with the pdf feature) and the third-party notices of the binary,
+# data, FFmpeg, FreeType, musl for the DE10-Nano, the menu core with it,
+# hayro's embedded data with the pdf feature) and the third-party notices of the binary,
 # THIRD-PARTY-NOTICES.txt and THIRD-PARTY-NOTICES-rust-std.html, generated
 # by tools/third-party-notices/third_party_notices.py for the tarball's
 # target and features (the justfile's mister_features / pi_features):
@@ -76,6 +79,10 @@ if [ -n "$rbf" ] && [ ! -s "$rbf" ]; then
   echo "$0: no menu core at $rbf" >&2
   exit 1
 fi
+if [ -n "$rbf" ] && [ -z "${MENU_SOURCE:-}" ]; then
+  echo "$0: MENU_SOURCE must name the tag or commit of misterstation-menu $rbf was built from" >&2
+  exit 1
+fi
 
 name=$(basename "$out" .tar.gz)
 stage=$(mktemp -d)
@@ -91,6 +98,16 @@ install -m 0644 LICENSE "$dir/LICENSE"
 cp -R LICENSES "$dir/LICENSES"
 # musl is linked into the DE10-Nano binary only (the Pi's uses glibc)
 [ "$kind" = mister ] || rm "$dir/LICENSES/musl.txt"
+# the menu core's licence and the source it was built from: only with it
+if [ -n "$rbf" ]; then
+  {
+    echo "misterstation-menu.rbf"
+    echo "sha256: $(sha256sum "$rbf" | cut -d' ' -f1)"
+    echo "source: https://github.com/trois-six/misterstation-menu/tree/$MENU_SOURCE"
+  } >"$dir/LICENSES/menu-core-source.txt"
+else
+  rm "$dir/LICENSES/menu-core.txt"
+fi
 # hayro's embedded data: only with the pdf feature
 case ",$features," in
   *,pdf,*) ;;
@@ -108,9 +125,6 @@ if [ "$kind" = mister ]; then
   install -m 0755 tools/offline-update/prepare_offline_update.py "$dir/tools/prepare_offline_update.py"
   if [ -n "$rbf" ]; then
     install -m 0644 "$rbf" "$dir/misterstation-menu.rbf"
-    # TODO(owner): ship the menu core's licence next to it (MiSTer cores
-    # are usually GPL: its licence text, and its source or a written offer
-    # if so); not settled yet, see docs/development.md, "Release packaging".
   fi
 fi
 (cd "$dir" && find . -type f ! -name SHA256SUMS | LC_ALL=C sort | sed 's|^\./||' |

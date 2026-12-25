@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T06:45:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T11:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -308,12 +308,13 @@ locally anyway.
 * **Docs-only changes** run `just docs` alone (the `changes` job's paths
   filter: everything but `docs/**` and `**/*.md`). A release always runs
   everything: it ships binaries.
-* **Secrets**: `MENU_REPO_TOKEN`, a fine-grained token with "Contents:
-  read" on misterstation-menu (both repositories are private), lets the
-  release take the menu core from misterstation-menu's latest release (or
-  the `menu_tag` input) and check the ABI fixture against that tag.
-  Without it the release ships without the menu core (`install.sh` keeps
-  the installed one), with a warning.
+* **The menu core** comes from misterstation-menu's latest release (or
+  the `menu_tag` input), whose tag the ABI fixture is checked against.
+  While that repository is private, the secret `MENU_REPO_TOKEN`, a
+  fine-grained token with "Contents: read" on it, is needed; once public,
+  the workflow's own token is enough. On a `v*` tag, a menu core that
+  cannot be read fails the release; a run by hand goes on without it, with
+  a warning.
 * **Every job has a timeout**, and runs of the same pull request or ref
   cancel the one in progress.
 
@@ -587,9 +588,17 @@ A catalogue-only update, without a MiSTerStation release:
    leaves out drafts and pre-releases). Older catalogue assets may stay:
    MiSTerStation takes the highest revision that has its `.sha256`.
 
-The menu core's licence (its text, and its source or a written offer if
-it is GPL) is not shipped yet: a `TODO(owner)` in
-`scripts/package-release.sh` marks it.
+The menu core is under the GPL (version 2 or later), a program of its own
+beside MiSTerStation. A tarball that holds it also holds its licence,
+`LICENSES/menu-core.txt`, and `LICENSES/menu-core-source.txt`: its SHA-256
+and the address of the sources it was built from, the tag or commit of
+misterstation-menu given in `MENU_SOURCE` (packaging fails without it; the
+release workflow gives the menu core's release tag). A tarball without the
+menu core holds neither.
+
+`resources/mister/install_misterstation.sh` is an asset of its own: users
+run it from Main's Scripts menu to install the tarball they copied to the
+card ([installation guide](install-mister.md), `tests/mister_install.rs`).
 
 ## Raspberry Pi build (aarch64)
 

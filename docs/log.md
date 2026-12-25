@@ -2,6 +2,8 @@
 
 ## 2026-12-25
 
+* **Creation**: [Installing MiSTerStation on a MiSTer](install-mister.md): a release installed from the SD card and Main's Scripts menu (`install_misterstation.sh`); the [quickstart](quickstart.md) is about building.
+* **Update**: [Development](development.md): the menu core's licence and the address of its sources in the MiSTer tarball (`MENU_SOURCE`), the menu core required on a `v*` tag.
 * **Update**: [RomM](porting/batocera-romm.md) and [music sources](porting/batocera-music-sources.md): the time, CPU and memory measured on the DE10-Nano (a library of 10,000 games, five streams), and what was checked there.
 
 ## 2026-12-24
