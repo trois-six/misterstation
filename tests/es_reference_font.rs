@@ -49,7 +49,7 @@ const PIECES: &[&str] = &[
     "\t",
 ];
 
-/// The porting-notes entry of the bundled fallback fonts (T4).
+/// The porting-notes entry of the bundled fallback fonts.
 const BUNDLED_FONTS: &str = "core-resources Bundled fallback fonts (Batocera T4)";
 
 fn random_text(rng: &mut StdRng) -> String {
@@ -170,7 +170,7 @@ fn font_metrics() {
         // a fresh font per request on both sides: the atlas holds the same
         // glyphs in the same order
         let f = || Font::get(size, font);
-        // documented deviation (T4): a Hangul syllable, missing from ES's
+        // documented deviation: a Hangul syllable, missing from ES's
         // system fallback fonts here, is drawn from the bundled Hangul font
         let bundled = text.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c));
 

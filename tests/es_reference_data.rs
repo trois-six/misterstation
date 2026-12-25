@@ -174,7 +174,7 @@ fn meta_data() {
                 .iter()
                 .map(|d| format!("{}={}", d.key, md.get(d.key))),
         );
-        // Batocera (D3): folders keep the game keys ES declares for games
+        // Batocera: folders keep the game keys ES declares for games
         // only; without them, the output must be ES's
         let deviation = tag == "folder" && {
             let mut es_view = md.clone();

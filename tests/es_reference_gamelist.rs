@@ -1218,9 +1218,9 @@ fn gamelists() {
         }
     }
 
-    // Gamelists roxmltree used to reject (former XML-* divergences of
-    // docs/es-reference.md), and other encodings. Read and checked against
-    // the ROMs, whatever the last scenario drew.
+    // Gamelists an XML parser stricter than pugixml rejects, and other
+    // encodings. Read and checked against the ROMs, whatever the last
+    // scenario drew.
     for key in ["ShowHiddenFiles", "ParseGamelistOnly", "IgnoreGamelist"] {
         es.ok("settings.setbool", &[key, &fmt_b(false)]);
         settings::set_bool(key, false);

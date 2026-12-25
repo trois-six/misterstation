@@ -1,5 +1,5 @@
 //! Differential test of the game launch command against the reference
-//! EmulationStation (SEC-7): for a generated corpus of ROM names (No-Intro
+//! EmulationStation: for a generated corpus of ROM names (No-Intro
 //! and Redump style, and a few hostile ones) and the shipped templates,
 //! MiSTerStation's command is ES's (`FileData::launchGame`) or Batocera's
 //! (`getlaunchCommand`), byte for byte, or differs only where ES's own
@@ -471,8 +471,8 @@ fn launch_commands_are_es_s_but_where_es_fails() {
     let mut same_arguments = 0usize;
     // `%ROM%` inside the template's quotes: ES's backslash style for a
     // character ES's list misses, for the reading again a program the
-    // template does not show may give it (owner's decision: ES's own
-    // backslashes are in that argument already)
+    // template does not show may give it (ES's own backslashes are in that
+    // argument already)
     let mut es_style = 0usize;
     for path in &paths {
         let v = Values::of(path);
