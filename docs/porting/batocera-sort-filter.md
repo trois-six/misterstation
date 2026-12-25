@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Batocera sorting, filters, search and dynamic collections (F1, F2, F3, F6, F8, F9, C5)"
-description: "How Batocera's sorts, per-system sort, Unicode case-insensitive compare, text filter, relevance search, extra filter dimensions and dynamic-collection filters are re-implemented in file_sorts, file_filter_index and string_util, what Batocera does by default, the lean designs, the costs on the DE10-Nano, the Batocera bugs fixed and the differences from ES."
+title: "Batocera sorting, filters, search and dynamic collections"
+description: "How the game lists are sorted, filtered and searched as in Batocera: the sorts and the one remembered per system, case and accents, the filters, similar games, dynamic collections, and what it costs."
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
 sources:
@@ -18,13 +18,12 @@ sources:
 
 # Batocera sorting, filters, search and dynamic collections
 
-Wave 1e of the Batocera inventory: new sorts (F1), the sort
-remembered per system (F2), the Unicode case-insensitive compare (F3), the
-text filter (F6), the relevance search of FIND SIMILAR GAMES (F8), the new
-filter dimensions (F9) and the evaluation of dynamic collections (C5; its
-editor comes with the wave-2 menus). Re-implemented from Batocera's
-behavior[^b-sorts][^b-filter][^b-string], Batocera's behavior by
-default.
+ES sorts and filters a list in a few ways. Batocera adds sorts, remembers
+one per system, compares names in every alphabet, filters by text and by
+many more criteria, finds similar games, and builds collections from a
+filter. MiSTerStation does all of it with Batocera's
+behavior[^b-sorts][^b-filter][^b-string]. What is costly is computed only
+when a menu or a filter needs it.
 
 ## Files
 
@@ -32,7 +31,6 @@ default.
 |---|---|
 | `src/app/file_sorts.rs` | ES's `FileSorts` with Batocera's comparators, sort table, ids, icons, per-system sort, relevance order |
 | `src/app/file_filter_index.rs` | ES's `FileFilterIndex` with Batocera's dimensions, text filter, relevance score; `CollectionFilter` |
-| `src/app/file_filter_index/tests.rs` | its tests |
 | `src/core/utils/string_util.rs` | Batocera's case-insensitive compare, search, `toInteger`, `split`, `trim` |
 | `src/core/utils/string_util/unicode_case.rs` | Batocera's case table (640 non-ASCII pairs) |
 | `src/core/utils/string_util/pinyin.rs`, `pinyin_index.bin` | pinyin initials of the CJK ideographs, generated |
@@ -40,8 +38,7 @@ default.
 
 ## What Batocera does by default
 
-Checked against Batocera's sources, since the inventory's wording
-("search folding (accents, CJK)") was looser than the code:
+Sorting and searching do not treat letters the same way:
 
 * **Sorting is Unicode case-insensitive, by default and always.** Names,
   genres, developers, publishers and systems compare with
@@ -59,19 +56,15 @@ Checked against Batocera's sources, since the inventory's wording
   character (`zgxq` finds `中国象棋`)[^b-han]. Nothing else is done for
   CJK, Hangul or accents in search.
 
-The port does exactly this; the inventory's "UnicodeSort" setting does not
-exist (Batocera's behavior, no switch). ES's `toUpper` / `toLower` stay
-ASCII only, so ES's rendering (`forceUppercase`, menu titles) is
-unchanged.
+MiSTerStation does exactly this.
 
-## Sorts (F1) and the sort per system (F2)
+## Sorts and the sort per system
 
 `ALL_SORT_TYPES` is Batocera's table: ES's 20 sorts with ES's
 descriptions (ids 0-19), then file creation date, game time, system +
 release year, release year + system, ascending and descending (ids 20-27),
 each with Batocera's icon glyph (`"\u{F15D} "`...). `SORT_TYPES` stays
-ES's 20 (the reference ES knows those; the differential test iterates
-them); `get_sort_types()`, `get_sort_type(id)` give all 28.
+ES's 20; `get_sort_types()`, `get_sort_type(id)` give all 28.
 
 | Comparator | Batocera's behavior |
 |---|---|
@@ -85,16 +78,16 @@ them); `get_sort_types()`, `get_sort_type(id)` give all 28.
 
 The sort remembered per system is Batocera's `<system>.sort` integer
 setting (`get_system_sort_id`, `set_system_sort_id`,
-`get_system_sort_type`): always on in Batocera, so no
-`RememberSortPerSystem` switch. The default (0) is not stored, so systems
+`get_system_sort_type`): always on, as in
+Batocera. The default (0) is not stored, so systems
 never sorted otherwise add nothing to `es_settings.cfg`, which ES reads
 unchanged (unknown keys are kept).
 
-Leading articles: Batocera reads a translated `"A,AN,THE"`; the port reads
+Leading articles: Batocera reads a translated `"A,AN,THE"`; MiSTerStation reads
 ES's `LeadingArticles` setting (same default `a,an,the`, entries
 trimmed) so `es_settings.cfg` keeps its meaning.
 
-## Unicode compare (F3)
+## Unicode compare
 
 `string_util` adds `upper_code_point` / `lower_code_point`, makes
 `to_upper` / `to_lower` Batocera's `toUpper` / `toLower` (ES's were
@@ -110,12 +103,11 @@ Comparing two `to_upper` strings bytewise gives exactly
 `compareIgnoreCase`'s order (UTF-8 preserves code point order), which is
 what the sort keys rely on.
 
-## Filters (F9)
+## Filters
 
 ES's dimensions (players, publisher / developer, rating, favorites,
 hidden, kid game) keep ES's keys, counts and menu
-(`get_filter_data_decls()`), indexed at load as in ES; the features
-decision keeps them, hidden included. The genre dimension
+(`get_filter_data_decls()`), indexed at load as in ES. The genre dimension
 uses Batocera's normalized genres (see "Genres" below). Players also match
 Batocera's ranges: a game for `1-4` players shows under 1, 2, 3 and 4, a
 single number `n` counts as `1-n`, `n+` as `n` or more (after ES's exact
@@ -138,8 +130,8 @@ menu or editor needs their keys, then `add_to_index` /
 `remove_from_index` keep them up to date until `reset_index`. Their fixed
 keys (TRUE/FALSE, media names) are accepted by `set_filter` before that.
 
-**Genres.** Owner's decision: Batocera's normalized genres by default,
-gamelists unchanged. Batocera computes each game's genre ids
+**Genres.** The filter offers Batocera's normalized genres, and the
+gamelists stay as they are. Batocera computes each game's genre ids
 (`MetaDataId::GenreIds`, never saved) from its free-text genre while the
 gamelists load, and its genre filter works on those ids[^b-filter]:
 
@@ -149,7 +141,7 @@ gamelists load, and its genre filter works on those ids[^b-filter]:
   parent genre shows the games of its sub-genres;
 * a game whose genre text names no genre of `genres.xml` (or that has no
   genre) has no key: it is never offered and never matches a genre
-  filter (Batocera has no UNKNOWN genre; ES offered any upper-cased genre
+  filter (Batocera has no UNKNOWN genre; ES offers any upper-cased genre
   text, and the first part of `A/B`);
 * the ids come from the in-memory `genres` metadata when the metadata
   editor or a scraper set them, else from the genre text, converted on
@@ -164,8 +156,7 @@ gamelists load, and its genre filter works on those ids[^b-filter]:
 * dynamic collections (`.xcc`): `<genre>` holds the genre's localized
   name upper-cased, as Batocera writes it; on load any language's name
   (or `Parent / Child` path, or alternative name) maps back to the id,
-  an unknown name is dropped. `.xcc` files written before (ES's
-  upper-cased genre texts) load through the same name lookup.
+  an unknown name is dropped.
 
 Lean: the genres are indexed with Batocera's other dimensions, when a
 menu or editor first needs their keys (Batocera: at load for every game,
@@ -184,11 +175,11 @@ is positive, and no other trait.
 answers ES already caches for the process lifetime, so re-applying a
 media filter costs a hash lookup per path, not a `stat`.
 
-## Text filter (F6) and relevance search (F8)
+## Text filter and similar games
 
 `set_text_filter(text, use_relevancy)` parses the text once (comma
-alternatives, words, the UI language); Batocera re-split it and read the
-language setting for every game. `show_file_score(game)` is Batocera's
+alternatives, words, the UI language), where Batocera splits it and reads
+the language setting for every game. `show_file_score(game)` is Batocera's
 `showFile`: 0 when filtered out, else a relevance, lower first:
 
 | Mode | Score |
@@ -204,9 +195,10 @@ keys computed once. Batocera's Jaro-Winkler quirks are kept (transpositions
 halved by an integer division, prefix bonus up to 4 bytes).
 
 `get_display_label(include_text)` gives Batocera's summary
-(`SEARCH : x, GENRE : ACTION`) for the wave-2 summary row and bindings.
+(`SEARCH : x, GENRE : ACTION`) for the menu's summary row and the
+bindings.
 
-## Dynamic collections (C5 evaluation)
+## Dynamic collections
 
 `CollectionFilter` reads and writes Batocera's
 `<collections>/<name>.xcc` (`<filter name="...">` with `<system>`,
@@ -216,7 +208,7 @@ halved by an integer division, prefix bonus up to 4 bytes).
 `<spinner>`, `<hasMedia>`, `<missingMedia>`, `<tag>`), and
 `show_file(game)` scores a game. `create`, `create_from_system`, `load`,
 `save`, `set_system_selected`, `selected_systems` serve the collection
-manager and the wave-2 editor.
+manager and the filter's editor.
 
 Lean: Batocera evaluates the filter over the "all games" collection
 (building it if needed); `selected_systems()` lets the caller go over the
@@ -229,9 +221,9 @@ under Filters).
 
 | Where | Batocera | Here |
 |---|---|---|
-| `CollectionFilter::showFile` | a collection limited to systems without other filters showed nothing (the base `showFile` asked the overridden `isFiltered()`, then found no filter) | every game of those systems |
-| `CollectionFilter::createFromSystem` | `importIndex` copied the keys offered, not the active filters: only the text and the system were kept | the active filters are copied |
-| `CollectionFilter::load` | systems accumulated across reloads | replaced |
+| `CollectionFilter::showFile` | a collection limited to systems without other filters shows nothing (the base `showFile` asks the overridden `isFiltered()`, then finds no filter) | every game of those systems |
+| `CollectionFilter::createFromSystem` | `importIndex` copies the keys offered, not the active filters: only the text and the system are kept | the active filters are copied |
+| `CollectionFilter::load` | systems accumulate across reloads | replaced |
 | `tolowerUnicode` | binary search over an unsorted table: many upper-case letters never lowered | exact inverse of the upper-case table |
 | `toUpper` / `toLower` | 3-byte letters rewritten with `+=`, `ı` written as an overlong sequence: invalid UTF-8 | proper re-encoding |
 | `proper` | upper-cases the first byte, splitting a first character that is not ASCII | the first character |
@@ -250,25 +242,20 @@ under Filters).
 
 ## Differences from ES
 
-Results compared with ES by `tests/es_reference_gamelist.rs` (ES's 20
-sorts on random trees) stay identical: the random names, genres and
-developers only differ from ES's order for lower-case non-ASCII letters
-and for articles ES removed in the middle of a name, which the generated
-data does not produce. Behavior that differs from ES by Batocera's
-design:
+Beyond what is added, these results differ from ES's by Batocera's design:
 
 * names, genres, developers, publishers and systems sort
-  case-insensitively for non-ASCII letters too (`été` with `Été`, ES put
+  case-insensitively for non-ASCII letters too (`été` with `Été`; ES puts
   every lower-case accented letter after the upper-case ones);
-* `IgnoreLeadingArticles` drops the first word only (ES: "An American
-  Tail" sorted as "AMERICTAIL");
+* `IgnoreLeadingArticles` drops the first word only (ES sorts "An American
+  Tail" as "AMERICTAIL");
 * ES's comparators keep ES's number parsing (`atoi` / `atof`) where
   Batocera's `toInteger` / `toFloat` read `1-4` players as 0 and `1e-1`
   as 0: Batocera's parsing would only sort malformed values differently,
   and the metadata accessors are ES's;
 * the genre filter offers Batocera's genres (localized names, sub-genres
   under their parents), not ES's upper-cased genre texts: a genre text
-  naming no known genre cannot be filtered on (owner's decision).
+  naming no known genre cannot be filtered on.
 
 ## Cost on the DE10-Nano (estimates)
 
@@ -282,36 +269,9 @@ design:
 | Text filter | parsed once per change; per game a substring search (+ pinyin with a Chinese UI) | no state |
 | Relevance search | per game: one lower-cased copy and word split, a Jaro-Winkler on two short buffers when needed; ~50-100 ms for 20 000 games, once | no state |
 | Batocera's dimensions | one pass over the system's games when first needed, then ~10 map updates per edited game | nothing at load (Batocera indexes them for every game at boot) |
-| Genre filter (Batocera's genres) | the genre table (38 KB parsed once, ~60 KB resident) when a game with a genre is first indexed or filtered; per game an upper-cased copy of its genre and one or two hash probes per indexing or evaluation | nothing at load: ES's per-game genre key at load is gone, the genre table is not loaded |
+| Genre filter (Batocera's genres) | the genre table (38 KB parsed once, ~60 KB resident) when a game with a genre is first indexed or filtered; per game an upper-cased copy of its genre and one or two hash probes per indexing or evaluation | nothing at load: no genre key per game as in ES, the genre table is not loaded |
 | Media filters | a cached `exists` per path and game | nothing |
 | Dynamic collections | one parse of a small XML file, one pass over the selected systems' games | no `.xcc`, nothing |
-
-## Integration (other modules)
-
-Done: the per-system sort and the relevance order (`file_data.rs`),
-Batocera's sorts in the list options (`gui_gamelist_options.rs`),
-Batocera's filter menu (`gui_gamelist_filter.rs`), `.xcc` collections
-(`collection_system_manager.rs`), and the game trait provider
-(`es_main.rs`).
-
-The genre filter uses Batocera's genre ids (`genres::genre_filter_ids`,
-shared with the per-genre collections; see "Genres" under Filters).
-
-## Tests
-
-`cargo test --lib file_sorts file_filter_index string_util`: keys against
-comparators for every sort type with Unicode and article cases, the
-system / year keys, the creation date read once, the per-system setting,
-the relevance order; the case table (sorted, inverse, same order as the
-folded strings), search and pinyin, `toInteger` and `split`; the filter
-declarations, known keys, import / reset, Jaro-Winkler reference values,
-text, comma and pinyin filters, relevance scores, player ranges, the lazy
-Batocera index, media filters, `copyFrom`, and `.xcc` save / load /
-evaluation with the Batocera bugs fixed; the genre filter on Batocera's
-genres (lazy keys, parents of sub-genres, unknown genres without key,
-stored ids first, gamelists unchanged, localized summary, `.xcc` genres
-by name). `genres` tests the ids derived from the genre text, and
-`gui_gamelist_filter` the genre rows (labels, order, indentation).
 
 [^b-sorts]: Batocera FileSorts.cpp
 [^b-filter]: Batocera FileFilterIndex.cpp
