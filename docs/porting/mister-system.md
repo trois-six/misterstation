@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: MiSTer system integration foundations (src/app/mister/system)"
-description: API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status), wave 1 of the system integration.
+title: "MiSTer system integration: the shared parts (src/app/mister/system)"
+description: "What MiSTerStation's system menus on a MiSTer are built on: worker threads, safe file writes, the MiSTer.ini reader, network status, and how MiSTer Linux boots and keeps its settings."
 tags: [porting, mister, system, mister-ini, network, batocera]
 status: draft
 sources:
@@ -22,232 +22,171 @@ sources:
 
 # Scope
 
-`src/app/mister/system/` is not an ES file. It holds the foundations of
-the Batocera-style system menus on MiSTer: everything here is
-read-only, nothing is written outside `/tmp`. The menus
-([notes](mister-system-menus.md)) call these APIs.
+`src/app/mister/system/` is what the system menus on a MiSTer stand on. It
+replaces the scripts and Main_MiSTer's own menu for the network, Bluetooth,
+the clock, `MiSTer.ini`, the drives and the updates. It is not a port of an
+ES file. This page describes the parts the others share; the rest has its
+own notes: [menus](mister-system-menus.md),
+[settings](mister-system-settings.md), [network](mister-system-network.md),
+[Bluetooth](mister-system-bluetooth.md),
+[services](mister-system-services.md), [updates](mister-system-update.md).
 
 | File | Content |
 |---|---|
-| `mod.rs` | gating ([`enabled`](#gating-and-build)), injectable paths (`Roots`), Main's root directory (`main_root_dir`) |
-| `worker.rs` | the per-menu worker thread (`Worker`, `WorkerContext`, `Source`, `Ready`) |
-| `root_rw.rs` | temporary read-write remount of `/` (`RootRwManager`, `RootRw`, `acquire_root`); implemented and tested, not used yet |
-| `atomic.rs` | the strict atomic file writer (`write_atomic`) |
-| `info.rs` | system information (`collect` and one function per item) |
-| `ini.rs` | `MiSTer.ini` parser, option table, alternative INI files |
-| `net.rs` | network status (`snapshot`), rtnetlink events (`NetlinkSocket`) |
+| `mod.rs` | `enabled`, the paths (`Roots`, which tests replace), Main's root directory |
+| `worker.rs` | the worker thread of a menu |
+| `root_rw.rs` | the temporary read-write remount of `/` |
+| `atomic.rs` | the strict atomic file writer |
+| `info.rs` | system information |
+| `ini.rs` | the `MiSTer.ini` parser, its option table, the alternative INI files |
+| `net.rs` | network status and kernel events |
 
-The study put the worker, `RootRw` and the atomic writer in `mod.rs`; they
-are submodules of their own instead, so each stays small and testable.
-
-# Gating and build
-
-* Cargo feature `mister-system` (no dependency). The module is compiled
-  with the feature and in test builds (`cfg(any(feature = "mister-system",
-  test))`), so `cargo test` and `scripts/test-arm.sh` run its tests while
-  desktop builds do not contain it.
-* The DE10-Nano build enables it:
-  `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg`
-  (`mister-linux-update` enables `mister-system`).
-  Cargo has no per-target default features, so the flag must be given.
-* `system::enabled()`: MiSTer mode (`MiSTer_fb` present), with no setting
-  to turn the menus off (Batocera's behavior). The `MiSTerSystemMenus`
-  setting of earlier versions (default off, which hid SYSTEM SETTINGS on
-  every fresh install) is gone: `settings::REMOVED_KEYS` still loads it
-  from an old `es_settings.cfg`, ignores it and leaves it out of the next
-  save. The main menu calls `enabled()` when it is built.
+The code is compiled with the `mister-system` feature, which the MiSTer
+build turns on through `mister-linux-update`, and in test builds. The menus
+appear in MiSTer mode (`system::enabled()`: `MiSTer_fb` is there); there is
+no setting to hide them, as in Batocera.
 
 # Cost
 
-| State | Threads | fds | Timers | Reads | Writes |
-|---|---|---|---|---|---|
-| Feature off | not compiled | | | | |
-| Setting off, or no system menu open | 0 | 0 | 0 | 0 (one `settings::get_bool` when the main menu is built) | 0 |
-| Information page open | 1 worker (64 KiB stack) while collecting | 0 after | 0 | about 15 procfs/sysfs reads (RAM), one `statvfs` per drive; the first time, Main's executable (about 1.3 MB, 64 KiB blocks, 30 to 60 ms on SD, estimate), then cached by size and mtime | 0 |
-| Network menu open | the Wi-Fi worker (see the [network notes](mister-system-network.md)) | its netlink socket (8 KiB buffer) | 0 | one snapshot (one `getifaddrs`, about 6 sysfs reads per interface, `/proc/net/route`, `resolv.conf`; well under 1 ms, estimate) per burst of kernel events | 0 |
-| INI page open | 0 (parsed on the GUI thread or the worker) | 0 | 0 | the INI (about 20 KB) once; 113 values (a few KB) held while open | 0 |
+Nothing runs while no system menu is open: no thread, descriptor, timer or
+read.
 
-Measured binary size of the module is part of the integrator's ARM build;
-it adds no crate.
+| Open | Cost |
+|---|---|
+| The information page | one worker (64 KiB of stack) while it collects: about 15 small reads in memory, one `statvfs` per drive, and once Main's executable (about 1.3 MB), scanned for its version |
+| A network page | the [Wi-Fi worker](mister-system-network.md), and one status snapshot per burst of kernel events |
+| An INI page | the INI (about 20 KB) read once, its values kept while the page is open |
 
-# APIs for the menus
+# Building blocks
 
-## System calls
-
-The system integration has no unsafe code: `eventfd`, `timerfd`,
-`pidfd_open`, `statvfs`/`statfs`, `mount`/`umount2`, `sync`, `kill`,
-`sethostname`, `geteuid`, `clock_settime` and the netlink, Bluetooth
-and D-Bus sockets go through `rustix`; `poll`, the ioctls (HCI, loop
-devices, `BLKFLSBUF`, RTC, evdev), the `/dev/mem` page, `getifaddrs`,
-`adjtimex` and the daemons' `pre_exec` through the safe wrappers of
-`core::sys` (see the "Unsafe policy" section of `/ARCHITECTURE.md`).
-The calls, their flags and their order are unchanged; the update lock
-is `File::try_lock` (`flock(LOCK_EX | LOCK_NB)`).
+* **System calls** go through `rustix` or the safe wrappers of `core::sys`:
+  this directory has no unsafe code
+  ([unsafe policy](../ARCHITECTURE.md)).
 
 ## Worker (`worker.rs`)
 
-* `Worker::spawn(name, waker, body)`: thread `misterstation-<name>`,
-  64 KiB stack. `body(&WorkerContext<T>)` sleeps in
-  `ctx.wait(&[Source::readable(fd), Source::priority(fd)...])` (at most 7
-  sources plus the stop `eventfd`) and returns on `Ready::Stop`.
-  `ctx.wait_timeout` exists for bounded operations only.
-* `ctx.post(value)`: one-value slot, the latest value wins, then calls the
-  optional `Waker` (menus pass one that pushes an event from another
-  thread, so a result shows while the main loop sleeps in power-saver
-  standby).
-* `worker.take()` in the GUI's `update()`; dropping the worker (or
-  `worker.stop()`) signals the `eventfd` and joins the thread. Bodies must
-  only block in `wait` or in calls bounded in time.
+`Worker::spawn` runs a menu's thread, `misterstation-<name>`. It sleeps in
+`ctx.wait` on its descriptors and a stop `eventfd`; `ctx.wait_timeout`
+exists for bounded operations only. A result goes in a one-value slot, the
+latest wins, and wakes the main loop. The menu takes it in `update()`.
+Dropping the worker stops and joins it, so its body may block only in
+`wait` or in calls bounded in time.
 
 ## Read-write root (`root_rw.rs`)
 
-* `acquire_root()` returns a guard; `guard.release()` reports a failed
-  read-only remount (most likely `EBUSY`: the root stays read-write),
-  dropping it logs it.
-* Reference-counted: the first guard remounts read-write, the last one
-  syncs and remounts read-only, only if the root was read-only before
-  (`/etc/profile` remounts it read-write for every login shell).
-* `MS_REMOUNT` clears the per-mount flags it is not given, so the other
-  `statvfs` flags (`noatime`, `nodiratime`, `nosuid`...) are carried over
-  (`remount_flags`).
+The root file system is read-only. `acquire_root()` gives a guard, counted:
+the first remounts `/` read-write, the last syncs and remounts it
+read-only, if it was read-only before. The other mount flags (`noatime`,
+`nosuid`...) are passed again, since `MS_REMOUNT` clears those it is not
+given. When the read-only remount fails (`EBUSY`), the root stays writable
+and the guard says so.
 
 ## Atomic writer (`atomic.rs`)
 
-`write_atomic(path, data, mode)`: temporary file next to the target,
-`fsync`, `rename`, directory `fsync`; symlinks are followed (the link is
-kept). It is `file_system_util::write_file_atomic`'s procedure without its
-fallback to writing in place, which suits ES's own files but not system
-files: any failure leaves the target untouched. Permissions are an
-explicit mode, else the existing file's, set only when they differ (exFAT
-has no per-file modes).
+`write_atomic` writes a temporary file next to the target, then `fsync`,
+`rename` and an `fsync` of the folder. A symlink is followed. ES's own files
+use a variant that writes in place when this fails; for system files any
+failure leaves the target untouched.
 
 ## System information (`info.rs`)
 
-`collect(&Roots::system())` returns `SystemInfo`: Main and Linux versions,
-kernel, MiSTerStation version, CPU, load, temperature (always `None`: no
-sensor driver in MiSTer's kernel), memory, Main's root, drives, uptime,
-framebuffer mode, Bluetooth adapters and the network snapshot. Each item
-also has its own function (`main_version`, `linux_version`, `storages`...).
-`available_space_text` is Main's "Available space" format (`mb` below
-10 GiB, `gb` above)[^main-menu].
+`collect` gives the versions of Main, Linux, the kernel and MiSTerStation,
+the CPU, load, memory, drives, uptime, framebuffer mode, Bluetooth adapters
+and network. There is no temperature: MiSTer's kernel has no sensor driver
+for this board.
 
-* Main version: the text after the first `$VER:` of `/media/fat/MiSTer`
-  up to the NUL (Main prints `version + 5`), scanned in 64 KiB blocks.
-* Linux version: the first 6 bytes of `/MiSTer.version` (`fread(str, 6,
-  1, f)`; nothing when the file is shorter). Release 260912 ships it
-  without a newline[^release].
-* Drives: the SD card always (Main's `statvfs(getRootDir())`), then
-  `/media/usbN`, `/media/network` and `/media/fat/cifs*` mounts from
-  `/proc/self/mounts`.
+* Main's version is the text after the first `$VER:` of its executable, up
+  to the NUL.
+* The Linux version is the first 6 bytes of `/MiSTer.version`[^release].
+* The free space has Main's format: `mb` below 10 GiB, `gb`
+  above[^main-menu].
 
 ## MiSTer.ini (`ini.rs`)
 
-* `parse(Some(bytes), &ParseContext::menu(vmode))` or `parse_file` returns
-  `Parsed { config, errors, has_video_sections, using_video_section }`;
-  `parsed.error_message()` is Main's `cfg_check_errors` text.
-* `Config::get/uint/int/float/str(name)`, case-insensitive; `INI_VARS`
-  (113 options, Main's order, types and ranges) and `find_var`.
-* `ParseContext`: the core names, arcade flags and the output mode names
-  (`video_mode_names(w, h, vtime)` is `video_get_core_mode_name`). Main's
-  output mode is not visible to MiSTerStation; `None` means no
-  `[video=...]` section matches.
-* `AltInis::scan(root)`: `count()`, `name(alt)`, `path(root, alt)`, as
-  `cfg_get_name`; `read_altcfg("/dev/mem")` reads the selected INI from
-  Main's reserved memory (`0x1FFFFF04`, magic `34 99 BA`), mapped
-  read-only; `write_altcfg` selects one, as Main's OSD does (PROFILE IN
-  USE, [notes](degauss-system-features.md#ini-profiles)).
-* `sections(bytes)`: the section names, for a per-core menu.
+`parse` reads the file as Main does, for a given core and output mode
+(`ParseContext`), and gives the values and Main's own error messages.
+`INI_VARS` lists the 113 options with Main's types and ranges. Main's
+output mode is not visible from Linux; without it no `[video=...]` section
+matches.
+
+`AltInis` finds the alternative INI files. The one in use is read from the
+memory Main reserves (`0x1FFFFF04`, through `/dev/mem`), and written there
+to select another, as Main's OSD does
+([INI profiles](degauss-system-features.md#ini-profiles)).
+
+Writing the file: [settings notes](mister-system-settings.md).
 
 ## Network (`net.rs`)
 
-* `snapshot(&roots)`: `NetStatus { hostname, interfaces, gateway, dns }`.
-  Each `Interface` has its kind (loopback, Ethernet, wireless from
-  `/sys/class/net/<if>/wireless`), MAC, `operstate`, carrier, speed and
-  IPv4 addresses. `main_ip()` is Main's `getNet`: the last IPv4 of `eth0`,
-  overridden by a `wlan*` one, skipping `169.254.x.x`[^main-menu].
-* `NetlinkSocket::open()` subscribes to rtnetlink
-  (`RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE`)[^rtnetlink].
-  The route group is added to the study's two so a new default gateway is
-  seen even when dhcpcd adds it after the address. `ENOBUFS` (lost
-  events) is reported as an event, so it also triggers a snapshot.
-* NETWORK SETTINGS takes its snapshots from the Wi-Fi worker
-  (`WifiMonitor::take_net`): a first one when it starts, after its netlink
-  socket is subscribed, then a new one after each burst of events. A
-  separate status worker (`NetMonitor`) made the screen run two threads
-  and two netlink sockets for the same events; it was removed
-  (2026-11-13).
-* `parse_messages` is a bounds-checked parser of the kernel's datagrams;
-  malformed input ends the parse.
+`snapshot` gives the host name, the gateway, the DNS servers and each
+interface with its kind, MAC, state, speed and IPv4 addresses. `main_ip()`
+is the address Main shows: the last one of `eth0`, or that of a `wlan`
+interface, without `169.254.x.x`[^main-menu].
 
-## Main's root directory and the volume mapping
+`NetlinkSocket` receives the kernel's events for links, IPv4 addresses and
+routes[^rtnetlink], so the pages follow a cable or a DHCP lease without
+polling. Lost events (`ENOBUFS`) count as an event. Messages are parsed with
+bounds checks.
 
-`main_root_dir(&roots)` is Main's `getRootDir()`: `/media/usbN` when
-`config/device.bin` (an `int`, read as `FileLoad` does) is not 0 and
-`isPathMounted` accepts one of `/media/usb0..3` (a directory on another
-device than `/media`, not ext2/3/4), else `/media/fat`[^main-file-io].
-`MiSTer.ini`, `config/` and the cores are read from there.
+## Main's root directory
 
-The volume mapping of this wave (ES's "SYSTEM VOLUME" onto Main's
-`volume` FIFO command, `Volume.dat` read once) already exists in
-`src/app/volume_control.rs` (`MisterVolume`)[^main-audio]. It reads
-`/media/fat/config/Volume.dat`; with USB storage Main keeps it in
-`<root>/config/Volume.dat`, so it should use `main_root_dir` (see
-follow-ups).
+`main_root_dir` is Main's `getRootDir()`: the USB drive Main uses
+(`config/device.bin` not 0 and one of `/media/usb0..3` mounted, not ext2/3/4),
+else `/media/fat`[^main-file-io]. `MiSTer.ini`, `config/` and the cores are
+there, and so is `config/Volume.dat`, Main's volume
+(`src/app/volume_control.rs`)[^main-audio].
 
 # Main_MiSTer behaviors reproduced
 
 From `cfg.cpp`[^main-cfg] and `cfg.h`[^main-cfg-h]:
 
-* Lines keep 1023 characters; `;` ends a line anywhere; leading spaces
-  are skipped until the first non-space character (a dropped character
-  counts, so `"  key=1` becomes `  key=1`, an unknown option with an empty
-  name); trailing spaces are trimmed.
-* Characters outside alphanumerics, space, tab and ``[]()-+/=#$@_,.!*:~``
-  are dropped (quotes, CR, UTF-8). A NUL byte ends the file.
+* Lines keep 1023 characters; `;` ends a line anywhere; leading spaces are
+  skipped until the first non-space character (a dropped character counts,
+  so `"  key=1` becomes `  key=1`, an unknown option with an empty name);
+  trailing spaces are trimmed.
+* Characters outside alphanumerics, space, tab and
+  ``[]()-+/=#$@_,.!*:~`` are dropped (quotes, CR, UTF-8). A NUL byte ends
+  the file.
 * Variables are parsed only inside a matching section; any `[...]` line
   that does not match ends the current one. `[MiSTer]`, `[arcade]`,
-  `[arcade_vertical]`, the core name and the original core name match,
-  case-insensitively; with `*`, only the characters before the last `*`
-  are compared.
+  `[arcade_vertical]`, the core name and the original core
+  name[^main-user-io] match, case-insensitively; with `*`, only the
+  characters before the last `*` are compared.
 * A `+name` line outside a matching section starts one when `name` itself
-  matches; it does not include a `[name]` section (the study's wording
-  "includes another section" is loose). Inside a matching section it is a
-  variable line without `=` and is ignored.
-* `[video=<mode>]`: the name is compared with `video` over the length
-  before `=` only, so `[vid=...]` and `[=...]` are video sections. The
-  first pass uses the mode with its refresh rate; when video sections
-  exist and none matched, a second pass uses `WxH`. The second pass
-  reports the errors again (the error count is not reset).
-* A line without `=` or a space is ignored without error; `name = = v`
-  gives `v`.
-* `STRING` values keep `sizeof - 2` characters (`snprintf(var, sizeof - 1,
-  ...)`), except `video_gain_offset` (`sizeof - 1`).
+  matches; it does not include a `[name]` section. Inside a matching section
+  it is a variable line without `=` and is ignored.
+* `[video=<mode>]`: the name is compared with `video` over the length before
+  `=` only, so `[vid=...]` and `[=...]` are video sections. The first pass
+  uses the mode with its refresh rate[^main-video]; when video sections
+  exist and none matched, a second pass uses `WxH`. The second pass reports
+  the errors again (the error count is not reset).
+* A line without `=` or a space is ignored without error; `name = = v` gives
+  `v`.
+* `STRING` values keep `sizeof - 2` characters, except `video_gain_offset`
+  (`sizeof - 1`).
 * `STRINGARR` items fill the first empty slot, so empty values take none;
   `UINT32ARR`/`HEX32ARR` append; both restart when a matching section
   starts.
-* Numbers: `strtoul`/`strtol` base 0 with 32-bit `long` (ARM): `0x` hex,
-  leading-`0` octal, `08` reads `0` then fails as "not a number", `-1` as
-  unsigned is `0xFFFFFFFF` and is clamped to the maximum. An empty value
-  is 0 without error unless 0 is out of range. Values are clamped to the
-  range; the stored value is kept even on error. Errors: `not a number`,
-  then `out of range`, then `invalid format` (`HEX*` without `0x`), at
-  most 4, 127 characters each.
+* Numbers are read as `strtoul`/`strtol` base 0 with a 32-bit `long`: `0x`
+  hex, leading-`0` octal, `08` reads `0` then fails as "not a number", `-1`
+  as unsigned is `0xFFFFFFFF` and is clamped. An empty value is 0 without
+  error unless 0 is out of range. Values are clamped to the range and kept
+  even on error. Errors: `not a number`, then `out of range`, then `invalid
+  format` (`HEX*` without `0x`), at most 4, 127 characters each.
 * `dvi_mode` defaults to 2 (auto), outside its 0-1 range.
 * `vga_mode` sets `ypbpr` (0 to 4); `subcarrier` also forces
   `composite_sync=1` and `forced_scandoubler=0`.
-* Alternative INIs, since Main 20261203: 1 to 3 are the first three
-  `MiSTer_*.ini` of the root by name, 4 to 63 the `.ini` files of its
-  `INI` folder. An older Main: the first three `MiSTer_*.ini` entries in
-  directory order (directories included), then sorted; names keep 63
-  characters.
+* Alternative INIs, from Main 20261203 on: 1 to 3 are the first three
+  `MiSTer_*.ini` of the root by name, 4 to 63 the `.ini` files of its `INI`
+  folder. An older Main: the first three `MiSTer_*.ini` entries in directory
+  order (directories included), then sorted; names keep 63 characters.
 
 ## Deviations
 
-* Main writes past its 255-entry `UINT32ARR`/`HEX32ARR` arrays when a file
-  has more values; the parser keeps 255 and logs a warning.
-* Hexadecimal floats (`0x1p4`) are converted through `f64`, which may
-  round differently from glibc's `strtof` in the last bit. Decimal floats
-  use Rust's correctly rounded parser, like glibc.
+* Main writes past its 255-entry arrays when a file has more values; the
+  parser keeps 255 and logs a warning.
+* Hexadecimal floats (`0x1p4`) may round differently from glibc's in the
+  last bit.
 * `DEBUG` redirects Main's `stdout`; here it is only a value.
 
 # The MiSTer Linux system
@@ -297,38 +236,16 @@ kept on the card:
 This is why a change of the hostname or of the address is written twice,
 in `/etc` and in `/media/fat/linux/`.
 
-# Tests
-
-46 unit tests, run on the host and under `qemu-arm`
-(`scripts/test-arm.sh`):
-
-* fake `/proc`, `/sys`, `/media` trees built by the tests: a DE10-Nano's
-  `cpuinfo`, `meminfo`, `mounts` (SD, USB, CIFS), interfaces (`lo`,
-  `eth0`, a wireless `wlan0`), `/proc/net/route`, `resolv.conf`,
-  `MiSTer_fb` mode; `MiSTer.version` as release 260912 ships it;
-* `tests/fixtures/mister-system/MiSTer.ini`: the active settings of the
-  `MiSTer.ini` Main ships (at `afb917f`), without its comment text
-  (Main_MiSTer is GPL-3.0); parsed without errors. With
-  `MISTER_MAIN_DIR=<Main_MiSTer checkout>`, its own `MiSTer.ini` is parsed
-  too;
-* `strtoul`/`strtol`/`strtof` edge cases, every parser quirk above;
-* rtnetlink messages built byte by byte, malformed and truncated input;
-* a real netlink socket and `getifaddrs`, the worker's stop and wake
-  paths, `RootRw` against a fake mount, `read_altcfg` on a sparse 512 MiB
-  file.
-
-To check on a DE10-Nano: netlink events at DHCP lease time and Wi-Fi
-association, `read_altcfg` on `/dev/mem`, the remount flags on the real
-loop root (wave 5), the 64 KiB worker stack in release builds.
-
-[^main-cfg]: Main_MiSTer cfg.cpp
-[^main-cfg-h]: Main_MiSTer cfg.h
-[^main-menu]: Main_MiSTer menu.cpp
-[^main-file-io]: Main_MiSTer file_io.cpp
-[^main-audio]: Main_MiSTer audio.cpp
-[^release]: MiSTer Linux release 260912
+[^main-cfg]: Main_MiSTer cfg.cpp (ini_vars, ini_getline, ini_get_section, ini_parse_var, cfg_parse, cfg_get_name)
+[^main-cfg-h]: Main_MiSTer cfg.h (cfg_t field sizes)
+[^main-user-io]: Main_MiSTer user_io.cpp (altcfg, core names)
+[^main-video]: Main_MiSTer video.cpp (video_get_core_mode_name)
+[^main-menu]: Main_MiSTer menu.cpp (getNet, System Settings page)
+[^main-file-io]: Main_MiSTer file_io.cpp (FindStorage, isPathMounted, getRootDir, FileLoad)
+[^main-audio]: Main_MiSTer audio.cpp (set_volume, Volume.dat)
+[^release]: MiSTer Linux release 260912 (linux.img: /MiSTer.version, /etc/fstab)
 [^rtnetlink]: rtnetlink(7)
-[^linux-kernel]: Linux-Kernel_MiSTer at 3726e2e
-[^linux-image]: Linux_Image_creator_MiSTer at f86912b
-[^linux-release]: MiSTer Linux release 260912
-[^linux-downloader]: Downloader_MiSTer constants.py
+[^linux-kernel]: Linux-Kernel_MiSTer at 3726e2e (init/do_mounts.c, MiSTer_defconfig)
+[^linux-image]: Linux_Image_creator_MiSTer at f86912b (create_img.sh, rootfs, u-boot)
+[^linux-release]: MiSTer Linux release 260912 (linux.img: /etc/inittab, /etc/fstab, /etc/init.d)
+[^linux-downloader]: Downloader_MiSTer constants.py (FILE_Linux_user_files)
