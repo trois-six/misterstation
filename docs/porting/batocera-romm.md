@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: RomM (Batocera's integration of the RomM game server)"
-description: How MiSTerStation re-implements Batocera's RomM integration (pairing, the server's games in the lists, downloads, media cache, collections, play time, BIOS files, save sync on Batocera only), for Batocera and for the MiSTer, with what is asked of the server, the files, the costs, the deviations, the gaps and the tests.
+title: "RomM: the games of a home server"
+description: "How MiSTerStation shows and downloads the games of a RomM server: pairing, reading the library, media, downloads, save sync on Batocera, what is asked of the network, the costs and the differences from Batocera."
 tags: [porting, batocera, romm, network, downloads, collections, saves, mister]
 status: draft
 sources:
@@ -14,9 +14,8 @@ sources:
 # Scope
 
 RomM[^romm-api] is a server of games one runs at home. Batocera's
-EmulationStation gained its integration in December
-2026[^batocera-romm][^batocera-guis].
-It is re-implemented here from its behaviour, in `src/app/romm/` and
+EmulationStation can use one[^batocera-romm][^batocera-guis], and so can
+MiSTerStation: re-implemented from its behaviour, in `src/app/romm/` and
 `src/app/guis/gui_romm_*.rs`; no code is copied, from Batocera nor from
 RomM (AGPL).
 
@@ -24,7 +23,7 @@ RomM (AGPL).
 |---|---|---|
 | Pairing, library, media, collections, downloads, play time | yes | yes |
 | DOWNLOAD MISSING BIOS, BIOS files at launch | yes | no, not shown |
-| SYNC SAVES | yes | no, not shown (owner's decision) |
+| SYNC SAVES | yes | no, not shown: it knows the saves of Batocera's emulators, not those of the cores |
 
 # For users
 
@@ -86,7 +85,7 @@ setting is read at start and when the lists are loaded. Once paired:
 
 * at start, one synchronization, in the background, silent when it fails,
   unless ROMM > SYNCHRONIZE AT START is off (`romm.syncatstart`, on by
-  default: the owner's decision of 2026-12-22);
+  default, so that the server's new games are there without asking);
 * after a game of the server, its play time (when on), and on Batocera its
   save (when on) around the launch;
 * everything else is asked for by the user.
@@ -149,15 +148,13 @@ are read.
 
 # Games of several discs
 
-Upstream's 9e8b4269 fixes two consequences of adding the server's games
-*before* the gamelist and the playlists are read: a playlist that is not on
-the device was opened, and media saved in the gamelist replaced the
-cache's. Here the server's games are added after both, so neither happens
-in general. With PARSE GAMESLISTS ONLY, though, a gamelist describing a
-game that is no longer on the card gave the same result: its empty list of
-discs (`multidisk`) and its lost media are now forgotten when the game is
-found to be the server's. Discs a playlist of the server lists are hidden
-by the snapshot, whatever the setting.
+The server's games are added to the lists after the gamelist and the
+playlists are read, so a playlist that is not on the device is not opened
+and the media saved in the gamelist do not replace the cache's. With PARSE
+GAMESLISTS ONLY a gamelist may still describe a game that is no longer on
+the card: its empty list of discs (`multidisk`) and its lost media are
+forgotten when the game is found to be the server's. Discs a playlist of
+the server lists are hidden by the snapshot, whatever the setting.
 
 # Downloads
 
@@ -186,14 +183,13 @@ By design:
 | | Cost |
 |---|---|
 | Integration off | one setting read at start and by load of the lists |
-| Requests for the media | one for each page of 100 games (100 for 10,000 games, as before the choice of the sources was added); one in all with an older server |
+| Requests for the media | one for each page of 100 games (100 for 10,000 games); one in all with an older server |
 | Synchronization | a page of about 1 MB of JSON, 12 bytes per game of the library, 16 bytes per media kept; priority 19 |
 | Loading the lists | the snapshots read once, one record at a time |
 | Media cache | AUTOMATIC: a tenth of the card, 10 GB at most; 5 GB or a tenth of the card stay free |
 
-Measured on the DE10-Nano on 2026-12-25 (61910d0c), with a stand-in for
-the server running on the board itself: 10,000 games of 9.5 KB of JSON
-each, on 10 platforms. The stand-in shares the two cores and has no
+Measured on the DE10-Nano with a stand-in for the server running on the
+board itself: 10,000 games of 9.5 KB of JSON each, on 10 platforms. The stand-in shares the two cores and has no
 network delay, so a real server's time differs; the CPU and memory are
 MiSTerStation's own.
 
@@ -209,9 +205,8 @@ MiSTerStation's own.
 | Start, caches dropped | 2.6 s, 2.0 s without RomM |
 | Lists loaded | 78 to 82 MB private: about 2.5 KB a game |
 
-These figures are from before the server's choice of the sources was
-followed; what a complete media list costs (one more JSON answer for each
-page) is still to be measured on the board.
+They do not include the server's list of media files, one more JSON answer
+for each page.
 
 With tens of thousands of games on the server, the lists themselves are
 the cost on a MiSTer: about 75 MB for 30,000 games. SYSTEMS hides the ones
@@ -219,8 +214,9 @@ not wanted, whose games are then not loaded.
 
 # Deviations
 
-* **One attempt at start.** Batocera tries six times over a minute; the
-  owner's rules leave retries to the user.
+* **One attempt at start.** Batocera tries six times over a minute;
+  here the user decides to try again, and nothing waits for a network that
+  is not there.
 * **Nothing is fetched while browsing.** Batocera downloads the media of
   the selected game and ranks the cache by the last time a game was seen,
   which writes a file as one browses; here media come with the
@@ -240,7 +236,7 @@ not wanted, whose games are then not loaded.
   state is not kept.
 * The client introduces itself as `misterstation`.
 
-# Gaps
+# Limits
 
 * A media already in the cache is not fetched again when it changes on the
   server, as on Batocera: DOWNLOAD MEDIA AGAIN does it.
@@ -256,25 +252,6 @@ not wanted, whose games are then not loaded.
   `.mra` files the cores need.
 * A favorite set on a game that is not on the card lasts until the lists
   are loaded again (its favorites come from the server's).
-
-# Tests
-
-`cargo test --lib romm` runs against a small HTTP server in the test
-process: a server away, silent, refusing the token, cutting a transfer,
-lying about sizes and hashes; hostile names and archives; a clock at 1970;
-the lists loaded with the server's games, and a gamelist written without
-them. The QR codes were read back with `zbarimg` (12 lengths from 5 to
-420 characters).
-
-What needs a real server: the pairing with RomM 4 and 5, a large library,
-the save channels, the media list (written from RomM's source; no release
-had it on 2026-12-25).
-
-Checked on the DE10-Nano with the stand-in of "Costs": a game of the
-server launched from the lists is downloaded (same bytes), starts in its
-core, and is then listed once, with its texts in the `gamelist.xml`; a
-server that is away, or that accepts and never answers, holds neither the
-start, the interface nor the end of the program.
 
 [^batocera-romm]: batocera-emulationstation, es-app/src/romm
 [^batocera-guis]: batocera-emulationstation, the RomM GUIs

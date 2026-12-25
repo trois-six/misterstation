@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: Batocera notifications, busy popup, UI-thread queue and splash screens
-description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
+title: "Batocera notifications, busy popup, UI-thread queue and splash screens"
+description: "How MiSTerStation tells the user what happens in the background: stacked toasts, progress cards, the busy popup, the splash screens, and the queue through which other threads reach the interface without polling."
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
 sources:
@@ -17,9 +17,11 @@ sources:
 
 # Batocera notifications, busy popup, UI-thread queue and splash screens
 
-Batocera's toasts, progress cards, busy popup, UI-thread queue and splash
-screens, re-implemented from Batocera's behavior with Batocera's behavior by default
-and RetroPie themes rendering as in ES.
+ES has one popup and one loading screen. Batocera adds toasts that stack,
+cards for the tasks in the background, a busy popup, splash screens a theme
+can draw, and a queue through which the other threads reach the
+interface. MiSTerStation has them all, with Batocera's behavior; the
+splash screen of a RetroPie theme stays ES's.
 
 ## Module mapping
 
@@ -35,7 +37,7 @@ and RetroPie themes rendering as in ES.
 | `Splash`, `Window::renderSplashScreen`, `setCustomSplashScreen`, `closeSplashScreen`, `getCustomSplashScreenImage` | `core::splash::Splash`, `window::render_loading_screen`, `window::set_custom_splash_screen`, `window::render_splash_screen`, `window::close_splash_screen`, `splash::custom_splash_screen_image` |
 | `GuiMenu` `onFinalize` (`reboot` / `exitreboot`) | `window::reboot_required(exit_reboot)` |
 
-## Posting to the UI thread (A8)
+## Posting to the UI thread
 
 Batocera's worker threads hold a `Window*`; here they hold a
 `window::UiThread`, taken on the UI thread with `window::ui_thread()` and
@@ -57,19 +59,17 @@ messages, new progress cards) is behind one mutex, like Batocera's
 * `window::update` first reads the flag (one atomic load); only when set
   does it take the lock, drain the descriptor and run the functions in
   order, then accept the toasts and cards.
-* Port bug fixed: the frame took the refresh event's flag, then drained
-  the descriptor. A push landing between the two set the flag again and
-  signalled the descriptor, and the drain took that wake-up: the event
-  stayed pending without a wake-up, every later push was coalesced into
-  it, and the main loop slept through the posted work until an input or
-  its timeout. The descriptor is now signalled again after the drain when
-  the flag is set (one atomic load more per taken event). Functions posted for a
-  component (`post_for`) are dropped by `unregister_posted_functions`.
+* After draining the descriptor, `window::update` signals it again when the
+  flag is set: a push landing between the taking of the flag and the drain
+  would otherwise lose its wake-up, and the loop would sleep on posted
+  work.
+* Functions posted for a component (`post_for`) are dropped by
+  `unregister_posted_functions`.
 * Posted functions must be `Send`: Batocera's closures capturing
   `FileData*` become closures carrying a path or an id, resolved on the UI
   thread.
 
-## Stacked toasts (A5)
+## Stacked toasts
 
 * `display_notification_message(message, duration)` works from any thread;
   a duration of 0 or less is the `audio.display_titles_time` setting in
@@ -85,14 +85,12 @@ messages, new progress cards) is behind one mutex, like Batocera's
 * Toasts and cards are drawn after the GUIs and before the screensaver,
   not while it runs.
 * Icons are private-use glyphs of the icon font inside the message
-  (U+F011 power for "REBOOT REQUIRED"); they render once the icon font of
-  T4 is in the font fallback chain.
+  (U+F011 power for "REBOOT REQUIRED").
 * ES's single popup: every ES caller of `setInfoPopup` shows a toast, so
   the window has no popup slot (`setInfoPopup`, `stopInfoPopup` and
-  `Window::InfoPopup` are not ported); `GuiInfoPopup::new` (ES's popup)
-  is only built by the tests.
+  `Window::InfoPopup` are not ported).
 
-## Progress cards (A6)
+## Progress cards
 
 * `create_async_notification(action_line)` returns an
   `AsyncNotificationHandle` (`update_title`, `update_text(text, action)`,
@@ -122,7 +120,7 @@ when its task updates it (one wake per change). ES's uncounted
 `pause` / `resume` keep their behavior; `get_state` is also false while
 something holds the power saver[^bato-power-saver].
 
-## Busy popup (A7)
+## Busy popup
 
 `GuiLoading::new(title, func, callback)` covers the screen with the busy
 animation and `title`, fading it in over 250 ms, ignores input, runs
@@ -141,7 +139,7 @@ result[^bato-loading].
 * Batocera's `setTag("GuiLoading")` is not ported (RetroPie components
   have no tags).
 
-## Splash screens (A16)
+## Splash screens
 
 * `window::render_loading_screen(text, percent, opacity)` keeps ES's
   signature and callers. At the first call of a loading sequence it
@@ -149,9 +147,8 @@ result[^bato-loading].
   always shows it, with MiSTerStation's picture here), when the selected
   theme set has a `splash.xml` or when the `AlternateSplashScreen`
   setting (`--splash-image`) names an existing picture; otherwise ES's
-  loading screen, pixel for pixel. Port bug fixed: the cabinet's reloads
-  (UPDATE GAMELISTS, `/reloadgames`) showed ES's loading screen and its
-  "Favorites" step.
+  loading screen, pixel for pixel. Reloads (UPDATE GAMELISTS,
+  `/reloadgames`) decide the same way.
 * The steps of the systems' loading (`SystemData::load_config`) are
   Batocera's on a Batocera installation: the name of the system being
   loaded at `index / (systemCount + 2)` (ES: `+ 1`), redrawn every 50 ms
@@ -183,7 +180,7 @@ result[^bato-loading].
   corners, linear smoothing, `{game:...}` bindings; Batocera's
   `SDL_GL_SetSwapInterval(0)` during the splash.
 
-## Reboot required (P8)
+## Reboot required
 
 `window::reboot_required(exit_reboot)`: with `ExitOnRebootRequired`
 (`--exit-on-reboot-required`) and a change flagged `exitreboot`, quits
@@ -202,23 +199,6 @@ The menus call it when they close.
 | Loading screen | ES's | RetroPie: one theme set lookup and one `stat` per loading sequence, then ES's drawing; themed: the theme file parsed once per sequence and its picture texture until the first frame |
 | Launch splash | nothing | the game picture's texture until closed |
 | Window state | about 100 bytes (empty lists, a boxed splash slot) | |
-
-## Verification
-
-Unit tests cover the power saver's counted holds, wake deadlines and
-coalesced refresh events (descriptor readable once, hook called once,
-nothing pushed while off or held); posted functions running on the UI
-thread in order and being unregistered; toasts created one per update,
-stacked, sliding up on fade-out, holding the power saver only while
-animating and asking for a wake at the fade-out; toast alpha, scale and
-fade-out values; cards' layout, update coalescing, slide in / out, bar
-geometry, closing on handle drop, and not being drawn over the
-screensaver; `GuiLoading` running on the worker, updating its text,
-calling back on the UI thread, surviving a panic, fading in, and the
-worker stopping when idle; the splash choice (RetroPie theme, theme
-`splash.xml`, alternate picture), the built-in and launch layouts, ES's
-loading screen unchanged and closed by the main loop; the reboot-required
-toast and quit.
 
 [^bato-window]: Batocera Window.cpp
 [^bato-info-popup]: Batocera GuiInfoPopup.cpp
