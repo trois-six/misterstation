@@ -446,6 +446,7 @@ mod tests {
                 file: format!("{id}.nes"),
                 rom_id: id,
                 media: vec![Media {
+                    extension: String::new(),
                     kind: 0,
                     size: 5,
                     url: format!("/assets/{id}.png"),

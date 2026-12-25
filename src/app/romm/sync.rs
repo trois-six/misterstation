@@ -51,6 +51,8 @@ const MAX_CHANGES: usize = 2000;
 /// An update asks for a little more than what is new (Batocera's overlap):
 /// a game changed while the last answer was made.
 const OVERLAP: i64 = 120;
+/// The media lists that may fail before they are no longer asked for.
+const MAX_MEDIA_FAILURES: u32 = 3;
 /// The largest playlist read.
 const MAX_PLAYLIST: usize = 64 * 1024;
 
@@ -165,6 +167,38 @@ pub struct Sync<'a> {
 /// The records of a library being written, by system.
 type Writers = BTreeMap<usize, SnapshotWriter>;
 
+/// What the server has on its disk, by game; `None` for a game whose files
+/// it does not list.
+type StoredByGame = HashMap<u32, Option<Stored>>;
+
+/// Whether `/api/roms/media` is asked for, decided once for a whole
+/// synchronization: RomM 5.5.2 and older do not have it.
+#[derive(Debug, Default)]
+struct MediaList {
+    missing: bool,
+    failures: u32,
+}
+
+impl MediaList {
+    fn is_asked(&self) -> bool {
+        !self.missing && self.failures < MAX_MEDIA_FAILURES
+    }
+
+    fn failed(&mut self, e: &Error) {
+        if *e == Error::Cancelled {
+            return;
+        }
+        // (an older RomM takes `media` for the number of a game: 422)
+        self.missing = e.is_missing_route();
+        self.failures += 1;
+        if self.missing {
+            log::info!("RomM: server without a media list: media taken as recorded");
+        } else {
+            log::warn!("RomM: media list: {}", e.message());
+        }
+    }
+}
+
 /// A page of games: a record, or nothing for a game not shown here.
 type Page = Vec<(u32, Option<(usize, Record)>)>;
 
@@ -237,46 +271,35 @@ impl Sync<'_> {
         format!("{:016x}", config::fnv1a(text.as_bytes()))
     }
 
-    /// The media the server has on its disk for a page of games; `None`
-    /// when it does not say (`known` then turns false for an older RomM).
-    fn stored(&self, roms: &[Value], known: &mut bool) -> Option<HashMap<u32, Stored>> {
-        if !*known || roms.is_empty() {
+    /// The files the server has on its disk for a page of games, by game;
+    /// `None` when it does not say: the media are then taken as recorded.
+    fn stored(&self, roms: &[Value], list: &mut MediaList) -> Option<StoredByGame> {
+        let ids: Vec<u32> = roms.iter().map(|r| r.id("id")).filter(|i| *i > 0).collect();
+        if !list.is_asked() || ids.is_empty() {
             return None;
         }
-        let mut query = format!("/api/roms/media?include_shadowed=true&limit={}", roms.len());
-        for rom in roms {
-            let _ = write!(query, "&rom_ids={}", rom.id("id"));
+        let mut query = format!("/api/roms/media?include_shadowed=true&limit={}", ids.len());
+        for id in &ids {
+            let _ = write!(query, "&rom_ids={id}");
         }
         let answer = match self.get(&query) {
             Ok(v) => v,
             Err(e) => {
-                if e != Error::Cancelled {
-                    // asked once per synchronization
-                    *known = false;
-                    log::info!("RomM: no media list ({e:?}): media taken as recorded");
-                }
+                list.failed(&e);
                 return None;
             }
         };
-        let items = answer.get("items");
-        if !items.is_array() {
-            *known = false;
+        let found: StoredByGame = answer
+            .get("items")
+            .items()
+            .iter()
+            .map(|game| (game.id("rom_id"), Stored::parse(game.get("media"))))
+            .filter(|(id, _)| ids.contains(id))
+            .collect();
+        // (a game without media is listed too)
+        if found.is_empty() {
+            list.failed(&Error::Invalid);
             return None;
-        }
-        let mut found = HashMap::new();
-        for game in items.items() {
-            let files = game
-                .get("media")
-                .items()
-                .iter()
-                .map(|f| {
-                    (
-                        f.text("path").trim_start_matches('/').to_owned(),
-                        f.count("size_bytes"),
-                    )
-                })
-                .collect();
-            found.insert(game.id("rom_id"), files);
         }
         Some(found)
     }
@@ -286,7 +309,7 @@ impl Sync<'_> {
         &self,
         filter: &str,
         platforms: &HashMap<u32, &Platform>,
-        media_known: &mut bool,
+        media_list: &mut MediaList,
         each: &mut dyn FnMut(Page) -> Result<bool, Error>,
     ) -> Result<i64, Error> {
         let here = Installation {
@@ -317,13 +340,15 @@ impl Sync<'_> {
                 return Err(Error::Invalid);
             }
             let roms = items.items();
-            let stored = self.stored(roms, media_known);
-            let nothing = Stored::new();
+            let stored = self.stored(roms, media_list);
+            let nothing = Stored::default();
             let mut page = Page::with_capacity(roms.len());
             for rom in roms {
                 let id = rom.id("id");
                 newest = newest.max(mapping::epoch(&rom.text("updated_at")).unwrap_or(0));
-                let media = stored.as_ref().map(|s| s.get(&id).unwrap_or(&nothing));
+                let media = stored
+                    .as_ref()
+                    .and_then(|s| s.get(&id).map_or(Some(&nothing), Option::as_ref));
                 let record = platforms
                     .get(&rom.id("platform_id"))
                     .and_then(|p| mapping::record(rom, &p.candidates, &here, media));
@@ -463,20 +488,24 @@ impl Sync<'_> {
     }
 
     /// Every game of every platform.
-    fn full(&self, platforms: &[Platform], summary: &mut Summary) -> Result<i64, Error> {
+    fn full(
+        &self,
+        platforms: &[Platform],
+        media_list: &mut MediaList,
+        summary: &mut Summary,
+    ) -> Result<i64, Error> {
         let by_id: HashMap<u32, &Platform> = platforms.iter().map(|p| (p.id, p)).collect();
         let expected = platforms.iter().map(|p| p.games).sum();
         let mut writers = Writers::new();
         let mut playlists: BTreeMap<usize, Vec<Record>> = BTreeMap::new();
         let mut failed_ids: Vec<(u32, HashSet<u32>)> = Vec::new();
         let (mut newest, mut received, mut read) = (0, 0, 0);
-        let mut media_known = true;
         for p in platforms.iter().filter(|p| p.games > 0) {
             let mut written = HashSet::new();
             let result = self.pages(
                 &format!("platform_ids={}", p.id),
                 &by_id,
-                &mut media_known,
+                media_list,
                 &mut |page| {
                     received += page.len();
                     for (id, record) in page {
@@ -572,17 +601,21 @@ impl Sync<'_> {
 
     /// The games changed since the last synchronization, and the ones that
     /// are gone; `None` when there are too many: read everything instead.
-    fn update(&self, platforms: &[Platform], since: i64) -> Result<Option<i64>, Error> {
+    fn update(
+        &self,
+        platforms: &[Platform],
+        media_list: &mut MediaList,
+        since: i64,
+    ) -> Result<Option<i64>, Error> {
         let by_id: HashMap<u32, &Platform> = platforms.iter().map(|p| (p.id, p)).collect();
         let since = chrono::DateTime::from_timestamp(since - OVERLAP, 0)
             .map(|d| d.format("%Y-%m-%dT%H:%M:%S+00:00").to_string())
             .unwrap_or_default();
         let mut changes: HashMap<u32, Option<(usize, Record)>> = HashMap::new();
-        let mut media_known = true;
         let newest = self.pages(
             &format!("updated_after={}", HttpReq::url_encode(&since)),
             &by_id,
-            &mut media_known,
+            media_list,
             &mut |page| {
                 changes.extend(page);
                 (self.progress)(Progress::Games(changes.len(), 0));
@@ -671,14 +704,15 @@ impl Sync<'_> {
             ..Summary::default()
         };
         let mut watermark = state.watermark;
+        let mut media_list = MediaList::default();
         if !summary.full {
-            match self.update(&platforms, state.watermark)? {
+            match self.update(&platforms, &mut media_list, state.watermark)? {
                 Some(newest) => watermark = watermark.max(newest),
                 None => summary.full = true,
             }
         }
         if summary.full {
-            watermark = self.full(&platforms, &mut summary)?;
+            watermark = self.full(&platforms, &mut media_list, &mut summary)?;
         }
 
         let after = self.digests();

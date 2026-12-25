@@ -16,14 +16,13 @@
 //!
 //! A game the system cannot load is left out.
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use super::client::Json;
 use super::media;
 use super::names;
 use super::platforms::{self, System};
-use super::snapshot::{Kind, Media, Part, Record};
+use super::snapshot::{Kind, Media, Part, Record, is_extension};
 use crate::app::scrapers::rapid_json::Value;
 use crate::core::http_req::HttpReq;
 
@@ -67,8 +66,120 @@ const ARCHIVES: [&str; 11] = [
 /// Where RomM's static files are served.
 const RESOURCES: &str = "/assets/romm/resources/";
 
-/// What RomM has on its disk for a game (`/api/roms/media`): path → size.
-pub type Stored = HashMap<String, u64>;
+/// The most files of a game read from `/api/roms/media`, and the longest
+/// path: more is not what RomM answers.
+const MAX_STORED: usize = 500;
+const MAX_PATH: usize = 2048;
+
+/// The artwork RomM gives a slot to: our kind of media and the field of
+/// the scrapers' metadata, which is the slot's name and `_path`.
+const SLOTS: [(&str, &str); 14] = [
+    ("marquee", "marquee_path"),
+    ("bezel", "bezel_path"),
+    ("box", "box2d_path"),
+    ("boxback", "box2d_back_path"),
+    ("box3d", "box3d_path"),
+    ("fanart", "fanart_path"),
+    ("titleshot", "title_screen_path"),
+    ("wheel", "logo_path"),
+    ("mix", "miximage_path"),
+    ("mixv2", "miximage_v2_path"),
+    ("cartridge", "physical_path"),
+    ("boxside", "box2d_side_path"),
+    ("video", "video_path"),
+    ("video", "video_normalized_path"),
+];
+
+/// A file RomM has for a game.
+struct StoredFile {
+    /// Its position in [`SLOTS`]; `None` for the others (the covers, the
+    /// manual, the screenshots: RomM records one of each).
+    slot: Option<usize>,
+    /// The [`resource`], or the whole address of a file served by the API.
+    name: String,
+    /// Served by the API: a file of the platform's media folders.
+    served: bool,
+    size: u64,
+    extension: String,
+    /// RomM shows this one, not another source's.
+    shown: bool,
+    /// Not the art of a disc after the first.
+    main: bool,
+}
+
+/// The files RomM has on its disk for a game (`/api/roms/media`), by the
+/// priority of their sources.
+#[derive(Default)]
+pub struct Stored(Vec<StoredFile>);
+
+impl Stored {
+    /// From the `media` of a game of the answer; `None` when it is not a
+    /// list.
+    pub fn parse(media: &Value) -> Option<Self> {
+        if !media.is_array() {
+            return None;
+        }
+        let file = |f: &Value| {
+            let path = f.get("path").get_string();
+            // the pictures beside the game's files have no slot
+            if path.len() > MAX_PATH || f.get("source").get_string() == "library" {
+                return None;
+            }
+            let served = is_media_route(&path);
+            let name = if served { &*path } else { resource(&path)? };
+            let slot = f.get("type").get_string();
+            let extension = format!(".{}", f.get("format").get_string());
+            Some(StoredFile {
+                slot: SLOTS
+                    .iter()
+                    .position(|(_, field)| field.strip_suffix("_path") == Some(&*slot)),
+                name: name.to_owned(),
+                served,
+                size: f.count("size_bytes"),
+                extension: if served && is_extension(&extension) {
+                    extension
+                } else {
+                    String::new()
+                },
+                shown: !f.boolean("shadowed", false),
+                main: f.integer("disc", 0) <= 1,
+            })
+        };
+        let files = media.items().iter().take(MAX_STORED);
+        Some(Self(files.filter_map(file).collect()))
+    }
+
+    /// The first file of a slot among the ones RomM shows, or the others.
+    fn best(&self, slot: usize, shown: bool) -> Option<&StoredFile> {
+        self.0
+            .iter()
+            .filter(|f| f.slot == Some(slot) && f.shown == shown)
+            .min_by_key(|f| !f.main)
+    }
+
+    /// The size of the static file `name`, `None` when RomM lacks it.
+    fn size(&self, name: &str) -> Option<u64> {
+        self.0
+            .iter()
+            .find(|f| !f.served && f.name == name)
+            .map(|f| f.size)
+    }
+}
+
+/// Whether `path` is `/api/roms/<id>/media/<slot>`, where RomM serves a
+/// file of the platform's media folders.
+fn is_media_route(path: &str) -> bool {
+    let route = path.split('?').next().unwrap_or(path);
+    route
+        .strip_prefix("/api/roms/")
+        .and_then(|r| r.split_once("/media/"))
+        .is_some_and(|(id, slot)| {
+            !id.is_empty()
+                && id.bytes().all(|b| b.is_ascii_digit())
+                && !slot.is_empty()
+                && slot.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+}
 
 /// The number of a disc in a file's name: `(Disc 2)`, `(CD 2)`,
 /// `(Disk 1 of 2)`, `(Disc B)`.
@@ -392,82 +503,107 @@ fn resource(path: &str) -> Option<&str> {
     (!path.is_empty() && !path.split('/').any(|p| p == "..")).then_some(path)
 }
 
-/// The media of `rom`, each kind from the first source that has it.
-fn media_of(rom: &Value, stored: Option<&Stored>) -> Vec<Media> {
-    let mut found: Vec<Media> = Vec::new();
-    let mut add = |key: &str, path: String| {
-        let Some(kind) = media::index(key).and_then(|i| u8::try_from(i).ok()) else {
+/// The media found for a game, one of each kind: the first one added.
+struct Found<'a> {
+    media: Vec<Media>,
+    stored: Option<&'a Stored>,
+}
+
+impl Found<'_> {
+    /// The number of a kind that has no media yet.
+    fn missing(&self, key: &str) -> Option<u8> {
+        let kind = u8::try_from(media::index(key)?).ok()?;
+        (!self.media.iter().any(|m| m.kind == kind)).then_some(kind)
+    }
+
+    /// The static file at `path`, as a game records it.
+    fn add(&mut self, key: &str, path: &str) {
+        let (Some(kind), Some(name)) = (self.missing(key), resource(path)) else {
             return;
         };
-        if found.iter().any(|m| m.kind == kind) {
-            return;
-        }
-        let Some(name) = resource(&path) else {
-            return;
-        };
-        let size = match stored {
+        let size = match self.stored.map(|s| s.size(name)) {
+            Some(Some(size)) => size,
             // recorded, but not on the server's disk: the next source
-            Some(stored) => match stored.get(name) {
-                Some(size) => *size,
-                None => return,
-            },
+            Some(None) => return,
             None => 0,
         };
         let query = path.find('?').map_or("", |i| &path[i..]);
-        found.push(Media {
+        self.media.push(Media {
             kind,
             size,
             url: encoded(&format!("{RESOURCES}{name}{query}")),
+            ..Media::default()
         });
-    };
+    }
 
+    /// For each slot, the file RomM shows (`shown`), or one it has besides.
+    fn add_stored(&mut self, shown: bool) {
+        let Some(stored) = self.stored else { return };
+        for (slot, (key, _)) in SLOTS.iter().enumerate() {
+            let (Some(kind), Some(file)) = (self.missing(key), stored.best(slot, shown)) else {
+                continue;
+            };
+            self.media.push(Media {
+                kind,
+                size: file.size,
+                url: if file.served {
+                    encoded(&file.name)
+                } else {
+                    encoded(&format!("{RESOURCES}{}", file.name))
+                },
+                extension: file.extension.clone(),
+            });
+        }
+    }
+
+    /// The media of `from` stands for `key` too.
+    fn copy(&mut self, key: &str, from: &str) {
+        let from = media::index(from);
+        if let Some(kind) = self.missing(key)
+            && let Some(m) = self
+                .media
+                .iter()
+                .find(|m| Some(usize::from(m.kind)) == from)
+        {
+            let copy = Media { kind, ..m.clone() };
+            self.media.push(copy);
+        }
+    }
+}
+
+/// The media of `rom`, each kind from the first source that has it: the
+/// one the server shows when it says (`stored`), ScreenScraper's then the
+/// gamelist's otherwise.
+fn media_of(rom: &Value, stored: Option<&Stored>) -> Vec<Media> {
+    let mut found = Found {
+        media: Vec::new(),
+        stored,
+    };
     let manual = rom.text("path_manual");
     if names::extension(manual.split('?').next().unwrap_or("")) == ".pdf" {
-        add("manual", manual);
+        found.add("manual", &manual);
     }
-    add("cover", rom.text("path_cover_small"));
-    add("video", rom.text("path_video"));
+    found.add("cover", &rom.text("path_cover_small"));
+    found.add_stored(true);
+    found.add("video", &rom.text("path_video"));
     let sources = [rom.get("ss_metadata"), rom.get("gamelist_metadata")];
-    for (key, field) in [
-        ("marquee", "marquee_path"),
-        ("bezel", "bezel_path"),
-        ("box", "box2d_path"),
-        ("boxback", "box2d_back_path"),
-        ("box3d", "box3d_path"),
-        ("fanart", "fanart_path"),
-        ("titleshot", "title_screen_path"),
-        ("wheel", "logo_path"),
-        ("mix", "miximage_path"),
-        ("mixv2", "miximage_v2_path"),
-        ("cartridge", "physical_path"),
-        ("boxside", "box2d_side_path"),
-        ("video", "video_normalized_path"),
-    ] {
+    for (key, field) in SLOTS {
         for source in sources {
-            add(key, source.text(field));
+            found.add(key, &source.text(field));
         }
     }
+    found.add_stored(false);
     let large = rom.text("path_cover_large");
-    let shot = rom
-        .get("merged_screenshots")
-        .at(0)
-        .get_string()
-        .into_owned();
-    add("coverlarge", large.clone());
-    add("screenshot", shot.clone());
+    let shot = rom.get("merged_screenshots").at(0).get_string();
+    found.add("coverlarge", &large);
+    found.add("screenshot", &shot);
     // no cover: what looks the most like one
-    add("cover", large);
-    add("cover", shot);
-    for field in [
-        "title_screen_path",
-        "miximage_path",
-        "miximage_v2_path",
-        "box2d_path",
-    ] {
-        for source in sources {
-            add("cover", source.text(field));
-        }
+    found.add("cover", &large);
+    found.add("cover", &shot);
+    for key in ["titleshot", "mix", "mixv2", "box"] {
+        found.copy("cover", key);
     }
+    let mut found = found.media;
 
     // the documents the user put on the server win over the scraped ones
     for file in rom.get("files").items() {
@@ -489,6 +625,7 @@ fn media_of(rom: &Value, stored: Option<&Stored>) -> Vec<Media> {
                 kind,
                 size: file.count("file_size_bytes"),
                 url: content_url(rom.id("id"), file.id("id"), &name),
+                ..Media::default()
             });
         }
     }
@@ -722,19 +859,122 @@ mod tests {
         assert_eq!(resource("/assets/romm/resources/../../x"), None);
     }
 
+    /// The media of a game: kind, size, address.
+    fn media(rom: &str, stored: Option<&str>) -> Vec<(&'static str, u64, String)> {
+        let doc = Document::parse(rom.as_bytes());
+        let list = stored.map(|s| Document::parse(s.as_bytes()));
+        let stored = list.as_ref().map(|l| Stored::parse(l.root()).unwrap());
+        media_of(doc.root(), stored.as_ref())
+            .into_iter()
+            .map(|m| (media::ALL[usize::from(m.kind)].key, m.size, m.url))
+            .collect()
+    }
+
+    fn at(name: &str) -> String {
+        format!("{RESOURCES}{name}")
+    }
+
     #[test]
     fn media_missing_from_the_disk_of_the_server_are_not_listed() {
-        let doc = Document::parse(
-            br#"{"path_cover_small":"roms/1/s.png","path_cover_large":"roms/1/l.png"}"#,
+        let rom = r#"{"path_cover_small":"/assets/romm/resources/roms/1/s.png?ts=1",
+            "path_cover_large":"/assets/romm/resources/roms/1/l.png?ts=1"}"#;
+        // (as RomM writes them: with the static files' prefix)
+        let large = r#"[{"type":"cover_large","source":"romm","size_bytes":99,
+            "path":"/assets/romm/resources/roms/1/l.png","shadowed":false}]"#;
+        assert_eq!(
+            media(rom, Some(large)),
+            [
+                ("coverlarge", 99, at("roms/1/l.png?ts=1")),
+                ("cover", 99, at("roms/1/l.png?ts=1"))
+            ]
         );
-        let stored = Stored::from([("roms/1/l.png".to_owned(), 99)]);
-        let media = media_of(doc.root(), Some(&stored));
-        assert_eq!(media.len(), 2);
-        assert!(
-            media
-                .iter()
-                .all(|m| m.size == 99 && m.url.ends_with("l.png"))
+        assert!(media(rom, Some("[]")).is_empty());
+        assert_eq!(media(rom, None).len(), 2);
+    }
+
+    #[test]
+    fn the_server_chooses_the_source_of_each_media() {
+        let rom = r#"{"path_video":"roms/1/ss.mp4",
+            "ss_metadata":{"box3d_path":"roms/1/ss3d.png","logo_path":"roms/1/gone.png",
+            "video_path":"roms/1/ss.mp4","bezel_path":"roms/1/ssb.png"},
+            "gamelist_metadata":{"box3d_path":"roms/1/gl3d.png","marquee_path":"roms/1/glm.png"}}"#;
+        let file = |slot: &str, path: &str, more: &str| {
+            format!(r#"{{"type":"{slot}","path":"{path}","size_bytes":7{more}}}"#)
+        };
+        let list = format!(
+            "[{}]",
+            [
+                // put by the user in the platform's media folders
+                file(
+                    "bezel",
+                    "/api/roms/1/media/bezel?ts=12",
+                    r#","source":"romm","format":"jpg","shadowed":false"#
+                ),
+                file("bezel", &at("roms/1/ssb.png"), r#","shadowed":true"#),
+                file("box3d", &at("roms/1/ss3d.png"), r#","shadowed":true"#),
+                file("box3d", &at("roms/1/gl3d.png"), r#","shadowed":false"#),
+                // only a shadowed copy is left
+                file("marquee", &at("roms/1/glm.png"), r#","shadowed":true"#),
+                // a source the games do not record for us
+                file("box2d", &at("roms/1/lb.png"), r#","shadowed":false"#),
+                file("physical", &at("roms/1/d2.png"), r#","disc":2"#),
+                file("physical", &at("roms/1/d1.png"), r#","disc":1"#),
+                file("video_normalized", &at("roms/1/n.mp4"), ""),
+                file("video", &at("roms/1/ss.mp4"), ""),
+                // a video beside the game's files, and nonsense
+                file("fanart", "https://elsewhere/f.png", ""),
+                file("fanart", "/api/roms/../media/x", ""),
+                file(
+                    "video",
+                    "/api/roms/9/files/content/x.mp4",
+                    r#","source":"library""#
+                ),
+                "7".to_owned(),
+            ]
+            .join(",")
         );
+        let mut found = media(rom, Some(&list));
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                ("bezel", 7, "/api/roms/1/media/bezel?ts=12".to_owned()),
+                ("box", 7, at("roms/1/lb.png")),
+                ("box3d", 7, at("roms/1/gl3d.png")),
+                ("cartridge", 7, at("roms/1/d1.png")),
+                ("cover", 7, at("roms/1/lb.png")),
+                ("marquee", 7, at("roms/1/glm.png")),
+                ("video", 7, at("roms/1/ss.mp4")),
+            ]
+        );
+        // an older server: ScreenScraper's first
+        let old = media(rom, None);
+        assert!(old.contains(&("box3d", 0, at("roms/1/ss3d.png"))));
+        assert!(old.contains(&("wheel", 0, at("roms/1/gone.png"))));
+
+        let doc = Document::parse(list.as_bytes());
+        let stored = Stored::parse(doc.root()).unwrap();
+        let bezel = stored.best(1, true).unwrap();
+        assert_eq!(bezel.extension, ".jpg");
+        assert!(Stored::parse(&Value::Null).is_none());
+    }
+
+    #[test]
+    fn hostile_media_lists_are_bounded() {
+        let one = r#"{"type":"logo","path":"roms/1/a.png"}"#;
+        let many = format!("[{}]", vec![one; 5000].join(","));
+        let doc = Document::parse(many.as_bytes());
+        assert_eq!(Stored::parse(doc.root()).unwrap().0.len(), MAX_STORED);
+        let long = format!(r#"[{{"type":"logo","path":"{}"}}]"#, "a".repeat(5000));
+        let doc = Document::parse(long.as_bytes());
+        assert!(Stored::parse(doc.root()).unwrap().0.is_empty());
+        for bad in [
+            "/api/roms//media/x",
+            "/api/roms/1/media/",
+            "/api/roms/1/media/a/b",
+        ] {
+            assert!(!is_media_route(bad), "{bad}");
+        }
     }
 
     #[test]

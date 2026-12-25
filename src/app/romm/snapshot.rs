@@ -21,7 +21,7 @@ use crate::app::library_index::{Reader, Writer};
 /// The first bytes of a file; its last byte is the format. A change of
 /// [`Record`] or of the order of `media::ALL` changes it: the next
 /// synchronization is then a full one.
-pub const MAGIC: [u8; 8] = *b"MSROMM\x00\x01";
+pub const MAGIC: [u8; 8] = *b"MSROMM\x00\x02";
 /// The length of the closing mark.
 const END: u32 = u32::MAX;
 /// The largest record read.
@@ -78,6 +78,8 @@ pub struct Media {
     /// 0 when unknown.
     pub size: u64,
     pub url: String,
+    /// The file's (`.mp4`), when the address does not end with it.
+    pub extension: String,
 }
 
 /// A game of the server.
@@ -115,6 +117,12 @@ pub struct Record {
     pub rating: String,
 }
 
+/// Whether `text` is a dot and one to four letters or digits.
+pub fn is_extension(text: &str) -> bool {
+    text.strip_prefix('.')
+        .is_some_and(|e| (1..=4).contains(&e.len()) && e.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
 impl Record {
     /// The media of `kind`.
     pub fn media(&self, kind: usize) -> Option<&Media> {
@@ -125,9 +133,10 @@ impl Record {
     pub fn media_file(&self, media: &Media) -> String {
         let path = media.url.split('?').next().unwrap_or("");
         let extension = super::names::extension(path);
-        let valid = (2..=5).contains(&extension.len())
-            && extension[1..].bytes().all(|b| b.is_ascii_alphanumeric());
-        let extension = if valid { &extension[..] } else { ".png" };
+        let extension = [&extension, &media.extension]
+            .into_iter()
+            .find(|e| is_extension(e))
+            .map_or(".png", String::as_str);
         format!("{}{extension}", self.rom_id)
     }
 
@@ -176,6 +185,7 @@ impl Record {
             w.u8(m.kind);
             w.num(m.size);
             w.str(&m.url);
+            w.str(&m.extension);
         }
     }
 
@@ -226,6 +236,7 @@ impl Record {
                 kind: r.u8()?,
                 size: r.num()?,
                 url: text(&mut r)?,
+                extension: text(&mut r)?,
             };
             if usize::from(media.kind) < media::COUNT {
                 record.media.push(media);
@@ -416,6 +427,7 @@ mod tests {
                 kind: 0,
                 size: 12,
                 url: "/assets/romm/resources/roms/1/cover.JPG?ts=1 2".into(),
+                extension: ".gif".into(),
             }],
             cheevos_id: 9,
             cheevos_hash: "AB".into(),
@@ -450,6 +462,13 @@ mod tests {
             ..Media::default()
         };
         assert_eq!(all[0].media_file(&odd), "1.png");
+        let served = |extension: &str| Media {
+            url: "/api/roms/1/media/video?ts=5".into(),
+            extension: extension.into(),
+            ..Media::default()
+        };
+        assert_eq!(all[0].media_file(&served(".mp4")), "1.mp4");
+        assert_eq!(all[0].media_file(&served("./../x")), "1.png");
     }
 
     #[test]

@@ -735,6 +735,7 @@ mod tests {
         let mut r = single();
         for (kind, url) in [(0, "/assets/x/c.png"), (1, "/assets/missing.png")] {
             r.media.push(super::super::snapshot::Media {
+                extension: String::new(),
                 kind,
                 size: 3,
                 url: url.into(),

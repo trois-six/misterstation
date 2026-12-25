@@ -11,6 +11,10 @@ struct Library {
     /// Platforms whose pages fail.
     broken: Vec<u32>,
     playlists: Vec<(u32, String)>,
+    /// What `/api/roms/media` answers, in order, the last one repeated;
+    /// none: an older RomM.
+    media: Vec<Answer>,
+    media_asked: usize,
 }
 
 impl Library {
@@ -24,7 +28,7 @@ impl Library {
         ));
     }
 
-    fn answer(&self, r: &Request) -> Answer {
+    fn answer(&mut self, r: &Request) -> Answer {
         match r.path.as_str() {
             "/api/platforms" => {
                 let count = |p| self.roms.iter().filter(|r| r.1 == p).count();
@@ -83,6 +87,15 @@ impl Library {
                 r#"[{"id":1,"name":"Fav","is_favorite":true,"user_id":4,"rom_ids":[1,2,999]},
                 {"id":2,"name":"Shared","user_id":5,"owner_username":"bob","rom_ids":[]}]"#,
             ),
+            // (an older RomM reads `media` as the number of a game)
+            "/api/roms/media" => {
+                self.media_asked += 1;
+                let last = self.media.len().saturating_sub(1);
+                self.media
+                    .get(last.min(self.media_asked - 1))
+                    .cloned()
+                    .unwrap_or_else(|| Answer::status(422, r#"{"detail":[]}"#))
+            }
             path => self
                 .playlists
                 .iter()
@@ -329,4 +342,114 @@ fn a_playlist_of_the_server_is_one_game() {
     b.library.lock().unwrap().roms.retain(|r| r.0 != 2);
     b.sync(false).unwrap();
     assert_eq!(b.games("psx"), ["G (Disc 1).chd"]);
+}
+
+/// A game of the answer to `/api/roms/media`, with its cover or not.
+fn listed(id: u32, cover: bool) -> String {
+    let media = if cover {
+        format!(
+            r#"{{"type":"cover_small","source":"romm","size_bytes":{id}5,"format":"png","disc":null,
+            "path":"/assets/romm/resources/roms/{id}/c.png","shadowed":false}}"#
+        )
+    } else {
+        String::new()
+    };
+    format!(r#"{{"rom_id":{id},"total_bytes":0,"media":[{media}]}}"#)
+}
+
+impl Bench {
+    /// The size and address of the cover of a game of the NES.
+    fn cover(&self, file: &str) -> Option<(u64, String)> {
+        let r = snapshot::find(&library_file(&self.config.url, "nes"), file).unwrap();
+        r.media(0).map(|m| (m.size, m.url.clone()))
+    }
+
+    fn media_requests(&self) -> Vec<Request> {
+        let all = self.server.requests().into_iter();
+        all.filter(|r| r.path == "/api/roms/media").collect()
+    }
+}
+
+#[test]
+fn the_server_says_which_media_it_has() {
+    let b = Bench::new();
+    {
+        let mut l = b.library.lock().unwrap();
+        for i in 1..=3 {
+            l.add(i, 1, &format!("g{i}.nes"), 1);
+        }
+        // the first has its cover, the second lost it, the third is not
+        // described
+        let text = format!(
+            r#"{{"items":[{},{},{{"rom_id":3,"media":7}}],"total":3}}"#,
+            listed(1, true),
+            listed(2, false)
+        );
+        l.media = vec![Answer::json(&text)];
+    }
+    b.sync(false).unwrap();
+    let at = |id: u32| format!("/assets/romm/resources/roms/{id}/c.png");
+    assert_eq!(b.cover("g1.nes"), Some((15, at(1))));
+    assert_eq!(b.cover("g2.nes"), None);
+    assert_eq!(b.cover("g3.nes"), Some((0, at(3))));
+    let asked = b.media_requests();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        asked[0].query,
+        "include_shadowed=true&limit=3&rom_ids=1&rom_ids=2&rom_ids=3"
+    );
+    assert_eq!(asked[0].header("authorization"), "Bearer t");
+}
+
+#[test]
+fn an_older_server_is_asked_once_for_its_media() {
+    let b = Bench::new();
+    {
+        let mut l = b.library.lock().unwrap();
+        for i in 1..=250 {
+            l.add(i, 1, &format!("g{i}.nes"), 1);
+        }
+        l.add(900, 2, "a.chd", 1);
+    }
+    b.sync(false).unwrap();
+    assert_eq!(b.media_requests().len(), 1);
+    assert!(b.cover("g250.nes").is_some_and(|c| c.0 == 0));
+
+    // an update that turns into a full synchronization: once too
+    {
+        let mut l = b.library.lock().unwrap();
+        let count = u32::try_from(MAX_CHANGES).unwrap() + 1;
+        for i in 1..=count {
+            l.add(i, 1, &format!("g{i}.nes"), 9);
+        }
+    }
+    assert!(b.sync(false).unwrap().full);
+    assert_eq!(b.media_requests().len(), 2);
+}
+
+#[test]
+fn media_lists_that_fail_do_not_stop_the_library() {
+    let b = Bench::new();
+    {
+        let mut l = b.library.lock().unwrap();
+        for i in 1..=600 {
+            l.add(i, 1, &format!("g{i}.nes"), 1);
+        }
+        // one failure is not an older server
+        let text = format!(r#"{{"items":[{}]}}"#, listed(101, true));
+        l.media = vec![
+            Answer::status(500, ""),
+            Answer::json(&text),
+            Answer::json("[1,"),
+            Answer::json(r#"{"items":{"rom_id":1}}"#),
+        ];
+    }
+    let s = b.sync(false).unwrap();
+    assert_eq!((s.games, s.failed.len()), (600, 0));
+    // the 500, the second page, the two malformed ones, then no more
+    assert_eq!(b.media_requests().len(), 4);
+    assert!(b.cover("g1.nes").is_some_and(|c| c.0 == 0));
+    assert!(b.cover("g101.nes").is_some_and(|c| c.0 == 1015));
+    assert_eq!(b.cover("g102.nes"), None);
+    assert!(b.cover("g600.nes").is_some_and(|c| c.0 == 0));
 }
