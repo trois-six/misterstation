@@ -143,7 +143,8 @@ pub fn game_id_url(config: &ScreenScraperConfig, id: u32, system_id: Option<u16>
         + &dev_login_query(config)
         + &format!("&gameid={id}");
     if let Some(system) = system_id {
-        url.push_str(&format!("&systemeid={system}"));
+        url += "&systemeid=";
+        url += &system.to_string();
     }
     append_user_credentials(&mut url);
     url

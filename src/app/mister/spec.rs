@@ -974,10 +974,10 @@ mod tests {
         let (ngage, ext) = system("ngage");
         assert!(!ext.to_ascii_lowercase().contains(".vhd"));
         assert_eq!(ngage.select_slot(Path::new("a.img")).unwrap().index, 4);
-        let (lisa, _) = system("lisa");
-        assert_eq!(lisa.folders, ["Apple-Lisa", "LISA"]);
-        assert_eq!(lisa.aliases, ["LISA"]);
-        assert_eq!(lisa.select_slot(Path::new("a.dc42")).unwrap().index, 1);
+        let (apple, _) = system("lisa");
+        assert_eq!(apple.folders, ["Apple-Lisa", "LISA"]);
+        assert_eq!(apple.aliases, ["LISA"]);
+        assert_eq!(apple.select_slot(Path::new("a.dc42")).unwrap().index, 1);
         let (mac, _) = system("macppc");
         assert_eq!(mac.rbf.as_deref(), Some("_Computer/MacPPC7300OC"));
         assert_eq!(mac.cores[0].rbf, "_Computer/MacPPC7300");

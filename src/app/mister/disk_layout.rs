@@ -136,8 +136,7 @@ fn iigs_drive(ext: &str, size: u64, header: &[u8]) -> Option<u32> {
         return matches!(data, DISK_400K | DISK_800K).then_some(DISK_35);
     }
     match (ext, size) {
-        ("nib", _) | (_, NIBBLES) => Some(DISK_525),
-        ("po" | "do" | "dsk", DISK_140K) => Some(DISK_525),
+        ("nib", _) | (_, NIBBLES) | ("po" | "do" | "dsk", DISK_140K) => Some(DISK_525),
         (_, DISK_800K) => Some(DISK_35),
         ("po" | "hdv" | "img" | "iso", n) if n > 0 && n.is_multiple_of(512) => Some(HARD_DISK),
         _ => None,
