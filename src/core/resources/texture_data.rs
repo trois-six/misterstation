@@ -70,6 +70,15 @@ enum RamPixels {
     Texels(ArgbTexels),
 }
 
+/// Whether the file of an image was read. ES's message says SVG for every
+/// image.
+fn image_found(path: &str, data: &resource_manager::ResourceData) -> bool {
+    if data.ptr.is_none() {
+        log::debug!("SVG image not found: {path}");
+    }
+    data.ptr.is_some()
+}
+
 impl RamPixels {
     /// An image's RGBA pixels `data` of `width` x `height`, held as the
     /// renderer's texels.
@@ -277,7 +286,7 @@ impl TextureDataShared {
     fn load_svg(&self, path: &str) -> bool {
         if !svg_cache::is_cacheable_path(path) {
             let data = resource_manager::get_file_data(path);
-            return self.init_svg_from_memory(data.as_slice());
+            return image_found(path, &data) && self.init_svg_from_memory(data.as_slice());
         }
 
         // If already initialised then don't read again
@@ -293,6 +302,9 @@ impl TextureDataShared {
             Some(raster) => raster,
             None => {
                 let data = resource_manager::get_file_data(path);
+                if !image_found(path, &data) {
+                    return false;
+                }
                 let svg_image = nanosvg::parse(data.as_slice(), "px", DPI);
                 let Some(sizes) = SvgSizes::new(&svg_image, source_height) else {
                     log::error!("Error parsing SVG image.");
@@ -450,7 +462,7 @@ impl TextureDataShared {
                         inner.file_stamp = data.stamp;
                     }
                 }
-                retval = self.init_image_from_memory(data.as_slice());
+                retval = image_found(&path, &data) && self.init_image_from_memory(data.as_slice());
             }
         }
         if !retval {

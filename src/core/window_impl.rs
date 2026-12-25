@@ -33,7 +33,7 @@ use crate::core::components::window_overlays;
 use crate::core::gui_component::{ComponentRef, GuiComponent};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
-use crate::core::input_config::{self, DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::input_config::{self, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::input_manager;
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::power_saver;
@@ -157,6 +157,23 @@ pub fn deinit() {
 
 /// `Window::input`.
 pub(super) fn input(config: &InputConfig, input: Input) {
+    // Some controllers report activity on axes which have no mapped action.
+    // Keep forwarding these to input configuration dialogs, but do
+    // not treat them as activity or wake a screensaver/sleeping window.
+    if input.r#type == InputType::Axis && config.is_configured() {
+        // Check both directions, including a mapped axis release.
+        let axis = Input { value: 0, ..input };
+        if config.get_mapped_to(axis).is_empty() {
+            if !with(|w| w.sleeping || w.render_screen_saver)
+                && let Some(top) = peek_gui()
+                && top.borrow_mut().input(config, input)
+            {
+                with(|w| w.time_since_last_input = 0);
+            }
+            return;
+        }
+    }
+
     if let Some(ss) = screen_saver() {
         let active = ss.borrow_mut().is_screen_saver_active();
         if active
@@ -1214,7 +1231,6 @@ mod tests {
     use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
     use crate::core::components::test_util::{self, Recorder};
     use crate::core::gui_component::{self as gc, GuiComponentBase};
-    use crate::core::input_config::InputType;
     use crate::core::window;
 
     type Log = Rc<RefCell<Vec<String>>>;
@@ -1479,6 +1495,36 @@ mod tests {
         assert!(help().borrow().grid().is_some());
         window::remove_gui(gui.borrow().id());
         window::flush_deferred();
+    }
+
+    #[test]
+    fn an_axis_without_an_action_wakes_nothing() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        let log = Log::default();
+        let _top = push("top", &log, &[]);
+        let axis = |id, value| Input::new(0, InputType::Axis, id, value, false);
+        let pad = InputConfig::new(0, "pad", "guid");
+        let mut up = axis(1, -1);
+        up.configured = true;
+        pad.map_input("up", up);
+
+        // awake: the dialogs still see it, the idle time goes on unless used
+        with(|w| w.time_since_last_input = 500);
+        window::input(&pad, axis(4, 1));
+        assert_eq!(take(&log), ["top input 4=1"]);
+
+        with(|w| {
+            w.sleeping = true;
+            w.time_since_last_input = 500;
+        });
+        window::input(&pad, axis(4, 1));
+        assert!(window::is_sleeping());
+        assert_eq!(with(|w| w.time_since_last_input), 500);
+        assert!(take(&log).is_empty());
+        // both directions of a mapped axis, and its release, wake
+        window::input(&pad, axis(1, 0));
+        assert!(!window::is_sleeping());
     }
 
     #[test]
