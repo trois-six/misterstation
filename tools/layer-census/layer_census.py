@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Layer census: stage 0 of the FPGA layered composition
-(docs/research/mister-fpga-layered-composition.md, section 7 "Census").
+"""Layer census: what a display controller's layers would take off the CPU
+(the MiSTer menu core's, docs/porting/mister-fpga.md).
 
 Runs MiSTerStation (a `perf-stats,sdl` build, software renderer,
 1920x1080 under Xvfb) on every theme of the theme sweep
@@ -8,28 +8,26 @@ Runs MiSTerStation (a `perf-stats,sdl` build, software renderer,
 list census (`MISTERSTATION_PERF_CENSUS`: every presented frame's whole
 display list) and the frame log (`MISTERSTATION_PERF_LOG`), then
 classifies each draw command's change from a frame to the next and
-models what each stage of the layered composition leaves to the CPU.
+models what each set of layers (`LAYER_SETS`) leaves to the CPU.
 
 Usage:
 
-  layer_census.py run [--jobs N] [--transitions slide,fade] [--pages MS] [--page-abi MINOR] [THEME...]
+  layer_census.py run [--jobs N] [--transitions slide,fade] [--pages MS] [--page-format FMT] [THEME...]
   layer_census.py analyze [THEME...]   # target/layer-census/results.json
-  layer_census.py report               # summary.{json,md}: per theme, screen and stage
-  layer_census.py pages [--page-abi MINOR] [THEME...]   # pages.{json,md}: the runs with stage A's pages
+  layer_census.py report               # summary.{json,md}: per theme, screen and layer set
+  layer_census.py pages [--page-format FMT] [THEME...]   # pages-FMT.{json,md}: the runs with camera pages
 
-`run --pages MS` runs the build with stage A's camera pages
+`run --pages MS` runs the build with camera pages
 (`MISTERSTATION_PERF_PAGES=MS`: a page layer simulated on the PC, each
-upload taking MS milliseconds, 85 for the menu core's `/dev/mem` copy of a
-3840x1080 RGB565 page, 170 for an XRGB8888 one) into
-target/layer-census/runs-pages; `pages` reports, per theme and screen,
+upload taking MS milliseconds, 170 for the menu core's `/dev/mem` copy of a
+3840x1080 XRGB8888 page, 85 for an RGB565 one) into
+target/layer-census/runs-pages-FMT; `pages` reports, per theme and screen,
 the frames drawn over a page, the pages made and the CPU work the frames
 left (the census's board model of what the renderer still drew), next to
 the same screens of the runs without pages (results.json) when they were
-analyzed. `--page-abi 5` (both commands) simulates the menu core of ABI
-1.5 (`MISTERSTATION_PERF_PAGE_ABI`): XRGB8888 pages shown bilinear at
-fractions of a pixel, read through the core's second port; its runs go
-to runs-pages-1.5 and its report to pages-1.5.{json,md} (the page's
-reads counted as 7,680 bytes a line, no RGB565 conversion).
+analyzed. `--page-format` (both commands, `MISTERSTATION_PERF_PAGE_FORMAT`):
+`xrgb8888` (by default), shown bilinear at fractions of a pixel and read
+through the core's second port, or `rgb565`, shown at whole pixels.
 
 Runs go to target/layer-census/runs/THEME/TRANSITION. The themes are the
 sweep's (`theme_sweep.py fetch` first) plus RetroPie's carbon; the home
@@ -40,7 +38,7 @@ starts on the system view, NES selected), `GamelistViewStyle` automatic
 (slide: the carousel and view slides, the launch zoom; fade: ES's
 carousel crossfade, the view fades, the launch fade).
 
-The sequence, every phase bracketed by marks (marks.tsv):
+The sequence, every part bracketed by marks (marks.tsv):
 
   idle        3 s on the system view
   car_step    Right (Down for vertical carousels) pressed once, 1.5 s
@@ -54,8 +52,7 @@ The sequence, every phase bracketed by marks (marks.tsv):
   launch      Return: the game launch effect (the command is `true`), 6 s
   back        BackSpace: the transition back to the system view, 2.5 s
 
-The analysis (the study's census section has the rules and their
-reasons):
+The analysis:
 
 * commands are matched from a frame to the next by what they draw (the
   texture object, its version for images, the texture coordinates, the
@@ -67,7 +64,7 @@ reasons):
   or a tenth of the screen) are a camera, and commands entering or leaving
   the screen with it belong to it; invisible commands (alpha 0, off the
   screen) go with any group;
-* each stage's layers are filled from the bottom of the list (pages:
+* each set's layers are filled from the bottom of the list (pages:
   contiguous z-ranges moving rigidly, a camera's members within 2 px;
   sprites: rigid groups that no CPU-drawn command under them overlaps),
   within the ports' 853 MB/s, and the rest is drawn by the CPU into the UI
@@ -133,14 +130,14 @@ def ms_bin():
     return Path(os.environ.get("MISTERSTATION_BIN", ROOT / "target" / "release" / "misterstation"))
 
 
-def pages_dir(abi):
-    """The runs with pages of the core of ABI 1.`abi`."""
-    return "runs-pages" if abi < 5 else f"runs-pages-1.{abi}"
+def pages_dir(fmt):
+    """The runs with pages in `fmt`."""
+    return f"runs-pages-{fmt}"
 
 
-def run_one(theme, transition, pages=None, abi=4):
+def run_one(theme, transition, pages=None, fmt="xrgb8888"):
     _, dialect, _, _ = ts.theme_entry(theme)
-    out = OUT / (pages_dir(abi) if pages is not None else "runs") / theme / transition
+    out = OUT / (pages_dir(fmt) if pages is not None else "runs") / theme / transition
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -158,7 +155,7 @@ def run_one(theme, transition, pages=None, abi=4):
                MISTERSTATION_PERF_TIMERS="1", MISTERSTATION_PERF_CENSUS=str(out / "census.tsv"))
     if pages is not None:
         env["MISTERSTATION_PERF_PAGES"] = str(pages)
-        env["MISTERSTATION_PERF_PAGE_ABI"] = str(abi)
+        env["MISTERSTATION_PERF_PAGE_FORMAT"] = fmt
     cmd = [str(ms_bin()), "--home", str(home), "--windowed", "--resolution", str(W), str(H),
            "--no-splash", "--video", "sdl", "--renderer", "software"]
     marks = []
@@ -220,7 +217,7 @@ def cmd_run(args):
     for n in names:
         ts.fetch(n)
     ts.gen_home()
-    jobs = [(n, tr, args.pages, args.page_abi) for n in names for tr in args.transitions.split(",")]
+    jobs = [(n, tr, args.pages, args.page_format) for n in names for tr in args.transitions.split(",")]
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for f in [pool.submit(run_one, *j) for j in jobs]:
             f.result()
@@ -577,21 +574,25 @@ def cpu_pixels(cur, ch, cpu_set, prev, removed):
 
 
 # ---------------------------------------------------------------------------
-# Stages
+# The layer sets
 #
-# today  everything drawn by the CPU (native 1080p, ES's dirty rectangles)
-# A      ABI 1.2: one page in the background layer (RGB565, nearest, whole
-#        pixel moves: a translation only), the UI layer (XRGB8888, full
-#        width) on top, the video layer; a fade over a frozen frame is the
-#        UI layer's opacity
-# B      ABI 1.3: page 1 on the second port (XRGB8888, bilinear: moves,
-#        scales, opacity), page 2 on the third (nearest) plane (moves,
-#        opacity), the master fade, the UI layer's occupancy map (64x8
-#        blocks: only those holding CPU-drawn pixels are fetched)
-# C      B plus a sprite layer: up to 64 sprites, 8 a line, each moved,
-#        scaled and faded on its own; a sprite holds one command that no
-#        CPU-drawn command under it overlaps
-# D      C plus affine sprites (turned commands)
+# today    everything drawn by the CPU (native 1080p, ES's dirty rectangles)
+# page     one page in the background layer (RGB565, nearest, whole pixel
+#          moves: a translation only), the UI layer (XRGB8888, full width)
+#          on top, the video layer; a fade over a frozen frame is the UI
+#          layer's opacity
+# pages    page 1 on the second port (XRGB8888, bilinear: moves, scales,
+#          opacity), page 2 on the third (nearest) plane (moves, opacity),
+#          the master fade, the UI layer's occupancy map (64x8 blocks: only
+#          those holding CPU-drawn pixels are fetched)
+# sprites  `pages` plus a sprite layer, which the menu core does not have:
+#          up to 64 sprites, 8 a line, each moved, scaled and faded on its
+#          own; a sprite holds one command that no CPU-drawn command under
+#          it overlaps
+# turned   `sprites` plus affine sprites (turned commands)
+# sprites_uncapped   `sprites` without the bandwidth cap (more than one
+#          853 MB/s port for the sprites)
+LAYER_SETS = ("today", "page", "pages", "sprites", "turned", "sprites_uncapped")
 
 
 def motion(x):
@@ -693,9 +694,9 @@ def union_span(cur, idx):
             max(s[2] for s in spans), max(s[3] for s in spans))
 
 
-def runs_above(ch, start, stop, stage):
+def runs_above(ch, start, stop):
     """The rigid runs of commands from `start`: (first, end, motion), a
-    turned command (D) or new content alone in its run."""
+    turned command or new content alone in its run."""
     out = []
     i = start
     while i < stop:
@@ -713,10 +714,10 @@ def moving(mo):
     return mo is not None and (mo[0] == "s" or mo[2] != 1.0 or mo[1] != (0.0, 0.0))
 
 
-def pick_sprites(cur, ch, start, stop, stage, budget):
+def pick_sprites(cur, ch, start, stop, layers, budget):
     """The sprites, bottom to top: each a rigid run of commands moving,
-    scaling or fading together (rendered once into the sprite's image; D:
-    a turned command too), that no CPU-drawn command under it overlaps,
+    scaling or fading together (rendered once into the sprite's image;
+    `turned`: a turned command too), that no CPU-drawn command under it overlaps,
     64 at most, 8 a line, within `budget` bytes a line. Returns (indices
     of the commands in sprites, sprite rectangles with their bytes a
     pixel)."""
@@ -724,13 +725,13 @@ def pick_sprites(cur, ch, start, stop, stage, budget):
     cpu_below = Mask()
     spans = {}
     sprites, rects = set(), []
-    for a, b, mo in runs_above(ch, start, stop, stage):
+    for a, b, mo in runs_above(ch, start, stop):
         idx = [i for i in range(a, b)
                if not cur[i].video and not ch[i].get("fade") and cur[i].path != "none"]
         if not idx:
             continue
         turned_one = b - a == 1 and ch[a]["cls"] == "rotate"
-        ok = (moving(mo) or (stage == "D" and turned_one)) and len(rects) < 64
+        ok = (moving(mo) or (layers == "turned" and turned_one)) and len(rects) < 64
         s = union_span(cur, idx) if ok else None
         if ok and s is None:
             sprites.update(idx)  # off screen: nothing to show either way
@@ -777,11 +778,11 @@ def page_extent(cur, a, b):
     return (round(x1 - x0), round(y1 - y0))
 
 
-def evaluate(cur, ch, prev, removed, stage, pages, fade_free, use_sprites, page_fade=None):
+def evaluate(cur, ch, prev, removed, layers, pages, fade_free, use_sprites, page_fade=None):
     """The frame with `pages` (z-ranges (first, end, motion)) composed by
     the core: `fade_free`, the top full-screen black rectangle is the
     master fade; `page_fade`, a full-screen black rectangle right above
-    the pages is their opacity; `use_sprites`, C and D's sprites. The rest
+    the pages is their opacity; `use_sprites`, the sprites. The rest
     is drawn by the CPU into the UI layer."""
     n = len(cur)
     start = pages[-1][1] if pages else 0
@@ -794,19 +795,19 @@ def evaluate(cur, ch, prev, removed, stage, pages, fade_free, use_sprites, page_
         fade.add(page_fade)
         start = page_fade + 1
     video = any(c.video for c in cur)
-    # the sprites' share of the two ports (C's sprite fetcher reads from
+    # the sprites' share of the two ports (a sprite fetcher reads from
     # either): what the pages, the video and a quarter of a UI line leave
-    budget = (2 * cap(stage) - (UI_LINE if pages else 0) - (UI_LINE if len(pages) > 1 else 0)
+    budget = (2 * cap(layers) - (UI_LINE if pages else 0) - (UI_LINE if len(pages) > 1 else 0)
               - (VIDEO_LINE if video else 0) - UI_LINE // 4)
     stop = n - 1 if (n - 1) in fade else n
-    sprites, rects = (pick_sprites(cur, ch, start, stop, stage, budget) if use_sprites
+    sprites, rects = (pick_sprites(cur, ch, start, stop, layers, budget) if use_sprites
                       else (set(), []))
     cpu = [i for i in range(n)
            if i not in in_page and i not in sprites and i not in fade and not cur[i].video]
     drawn, dirty = cpu_pixels(cur, ch, cpu, prev, removed)
-    if stage == "today":
+    if layers == "today":
         ports = {"port1": UI_LINE + (VIDEO_LINE if video else 0)}
-    elif stage == "A":
+    elif layers == "page":
         ports = {"port1": UI_LINE + (PAGE565_LINE if pages else 0) + (VIDEO_LINE if video else 0)}
     else:
         ports = {"port1": ui_line_bytes(cur, cpu) + (UI_LINE if len(pages) > 1 else 0)
@@ -823,31 +824,31 @@ def evaluate(cur, ch, prev, removed, stage, pages, fade_free, use_sprites, page_
             "fade": bool(fade)}
 
 
-def stage_model(cur, ch, prev, removed, stage):
-    """What `stage` does with this frame: the layer set, the CPU's pixels
+def layers_model(cur, ch, prev, removed, layers):
+    """What `layers` does with this frame: the layer set, the CPU's pixels
     and the bytes a line on each port."""
     n = len(cur)
-    if stage == "today":
-        return evaluate(cur, ch, prev, removed, stage, [], False, False)
+    if layers == "today":
+        return evaluate(cur, ch, prev, removed, layers, [], False, False)
     k = find_fade(cur, ch)
     top_fade = k is not None and k == n - 1
     if k is not None and cur[k].amin == 255:
         # black: the new view is drawn once while nothing shows (what is
         # above the fade is unchanged)
-        r = evaluate(cur, ch, prev, removed, stage, [], top_fade, False)
+        r = evaluate(cur, ch, prev, removed, layers, [], top_fade, False)
         r.update({"drawn": {}, "cpu_drawn": 0, "cpu_dirty": 0, "fade": True})
         return r
-    if stage == "A":
+    if layers == "page":
         # the UI layer's opacity over black: the frame under the fade must
         # be frozen (or hidden: the new view drawn while black)
         if top_fade and (cur[-1].amin == 255 or all(x["cls"] == "static" for x in ch[:-1])):
-            r = evaluate(cur, ch, prev, removed, stage, [], True, False)
+            r = evaluate(cur, ch, prev, removed, layers, [], True, False)
             r.update({"drawn": {}, "cpu_drawn": 0, "cpu_dirty": 0, "fade": True})
             return r
         end, mo = rigid_range(ch, 0, False, False)
         pages = [(0, end, mo)] if end > 0 else []
-        return evaluate(cur, ch, prev, removed, stage, pages, False, False)
-    # B and later: the master fade takes the top fade rectangle; pages from
+        return evaluate(cur, ch, prev, removed, layers, pages, False, False)
+    # the larger sets: the master fade takes the top fade rectangle; pages from
     # the bottom (under the fade); a black rectangle fading right above
     # the pages is their opacity (over the black background)
     stop = k if k is not None else n
@@ -866,9 +867,9 @@ def stage_model(cur, ch, prev, removed, stage):
                 options.append((p2, end2))
     best = None
     for pages, pf in options:
-        for spr in ((False, True) if stage in ("C", "D", "Cx") else (False,)):
-            r = evaluate(cur, ch, prev, removed, stage, pages, True, spr, pf)
-            over = overage(r["line_bytes"], cap(stage))
+        for spr in ((False, True) if layers in ("sprites", "turned", "sprites_uncapped") else (False,)):
+            r = evaluate(cur, ch, prev, removed, layers, pages, True, spr, pf)
+            over = overage(r["line_bytes"], cap(layers))
             rank = (over, r["cpu_drawn"] + r["cpu_dirty"])
             if best is None or rank < best[0]:
                 best = (rank, r)
@@ -882,9 +883,6 @@ def stage_model(cur, ch, prev, removed, stage):
 
 
 PHASES = [s[0] for s in SEQUENCE]
-# Cx: C without the bandwidth cap (what C would give with more bandwidth
-# than one 853 MB/s port for the sprites)
-STAGES = ("today", "A", "B", "C", "D", "Cx")
 
 
 def overage(ports, limit=None):
@@ -895,8 +893,8 @@ def overage(ports, limit=None):
     return max(0, p1 - limit) + max(0, p2 - limit) + max(0, p1 + p2 + sp - 2 * limit)
 
 
-def cap(stage):
-    return 10 ** 9 if stage == "Cx" else LINE_CAP
+def cap(layers):
+    return 10 ** 9 if layers == "sprites_uncapped" else LINE_CAP
 
 
 def phase_windows(marks):
@@ -948,12 +946,12 @@ def analyze_run(d):
                 areas[x["cls"]] = areas.get(x["cls"], 0) + c.area()
                 counts[x["cls"]] = counts.get(x["cls"], 0) + 1
                 paths[c.path] = paths.get(c.path, 0) + c.area()
-            st = {s: stage_model(cur, ch, prev, removed, s) for s in STAGES}
+            st = {s: layers_model(cur, ch, prev, removed, s) for s in LAYER_SETS}
             per.append({"t": frames[k]["t"], "page": frames[k]["page"],
                         "page_prev": frames[k - 1]["page"], "made": frames[k]["made"],
                         "cmds": len(cur), "counts": counts, "areas": areas,
                         "paths": paths, "cams": [list(c) for c in cams],
-                        "removed": len(removed), "stages": st})
+                        "removed": len(removed), "layer_sets": st})
         res[name] = {"frames": per, "log": [
             {"t": r["t_us"], "drawn": r["drawn_px"], "presented": r["presented_px"],
              "cleared": r["cleared_px"], "frame_us": r["frame_us"], "vsync_us": r["vsync_us"],
@@ -986,15 +984,14 @@ def cmd_analyze(args):
 # `over_const` 5.6 ns, glyph runs 10 ns, images at one texel a pixel 10.2
 # ns (translucent chunks of `bench_over`), 5.2 when the texels and the
 # color are opaque, `GL_LINEAR` images 25 to 30 ns with the NEON loop
-# (P1080-2's target; 54 to 87 interleaved), turned quads 75 to 125 ns
+# (54 to 87 interleaved), turned quads 75 to 125 ns
 # (Hypermax's `triangle`: 100), clearing 2 ns; two threads draw a frame
 # (THREADS: their gain, memory bound); the copy of the presented pixels
-# 7.0 ms a million (the 1080p campaign's median, 6.3 to 9.4 on every
+# 7.0 ms a million (the median, 6.3 to 9.4 on every
 # theme); the per-frame constant 3.5 ms (1 M instructions). The scale
 # THREADS is fitted on the two native 1080p carousel frames measured on
-# the board (2026-11-20: carbon 51.5 ms, art-book-next 140 ms), see the
-# study's census section. Those runs read the 1080p UI layer at 498 MB/s
-# (step 0: renderer 14 % slower); another FPGA read rate scales the
+# the board (carbon 51.5 ms, art-book-next 140 ms). Those runs read the
+# 1080p UI layer at 498 MB/s (the renderer 14 % slower for it); another FPGA read rate scales the
 # pixel work by (1 + 3.7 % per 100 MB/s) / 1.14.
 
 NS_PER_PX = {"solid": 5.6, "glyph": 10.0, "image": 10.2, "image_opaque": 5.2, "linear": 30.0,
@@ -1069,8 +1066,8 @@ def summarize(ph, name):
     if logs:
         res["pc_drawn_p50"] = pct([r["drawn"] for r in logs], 0.5)
         res["pc_presented_p50"] = pct([r["presented"] for r in logs], 0.5)
-    for s in STAGES:
-        rs = [f["stages"][s] for f in fr]
+    for s in LAYER_SETS:
+        rs = [f["layer_sets"][s] for f in fr]
         ports = {}
         for r in rs:
             for k, v in r["line_bytes"].items():
@@ -1122,52 +1119,52 @@ def cmd_report(args):
                          f"{s['n_camera']}/{s['n_transform']}/{s['n_rotate']}/{s['n_content']}",
                          f"{s['mpx_camera']}/{s['mpx_transform']}/{s['mpx_rotate']}/"
                          f"{s['mpx_content']}"]
-                for st in STAGES:
+                for st in LAYER_SETS:
                     x = s[st]
                     cells.append(f"{x['drawn_p50'] / 1e6:.2f} {x['ms_p50']} ({x['fps']:g})"
                                  + (" !bw" if x["over_cap"] else ""))
                 lines.append("| " + " | ".join(cells) + " |")
     hdr = ("| Theme | Tr. | Screen | Frames | Cmds cam/tr/rot/new | Mpx cam/tr/rot/new | "
-           "Today Mpx ms (fps) | A | B | C | D | C uncapped |\n|" + "---|" * 12)
+           "Today Mpx ms (fps) | Page | Pages | Sprites | Turned | Sprites uncapped |\n|" + "---|" * 12)
     (OUT / "summary.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
     print(f"wrote {OUT / 'summary.md'}")
 
 
 # A page made in a frame: its pixels drawn by the frame's loops (an image a
 # pixel, two threads) and turned into RGB565 (2 ns a pixel, one thread);
-# ABI 1.5's XRGB8888 page is the frame's own pixels (no conversion).
+# an XRGB8888 page is the frame's own pixels (no conversion).
 PAGE_NS_PER_PX = NS_PER_PX["image"] / THREADS + 2.0
 PAGE8888_NS_PER_PX = NS_PER_PX["image"] / THREADS
 UI565_LINE = UI_LINE + PAGE565_LINE
-# ABI 1.5: the XRGB8888 page on the second port (the DDR3's reads, which
+# the XRGB8888 page on the second port (the DDR3's reads, which
 # slow the CPU down, are both ports' together)
 UI8888_LINE = UI_LINE + 2 * PAGE565_LINE
 
 
-def pages_ms(f, abi=4):
+def pages_ms(f, fmt):
     """The board milliseconds of a frame of a run with pages: what the
     renderer drew (the census's model of its list, which lacks the
     commands a page showed), the whole screen when the page came or went
     (the alpha changes everywhere), and a page made in it."""
-    r = f["stages"]["today"]
+    r = f["layer_sets"]["today"]
     drawn, dirty = r["drawn"], r["cpu_dirty"]
     if f["page"] != f["page_prev"]:
         drawn = dict(f["paths"])
         dirty = W * H
-    page_line, make_ns = (UI565_LINE, PAGE_NS_PER_PX) if abi < 5 else (UI8888_LINE, PAGE8888_NS_PER_PX)
+    page_line, make_ns = (UI565_LINE, PAGE_NS_PER_PX) if fmt == "rgb565" else (UI8888_LINE, PAGE8888_NS_PER_PX)
     read = mbps(page_line if f["page"] else UI_LINE)
     return board_ms(drawn, dirty, read) + f["made"] * make_ns / 1e6
 
 
-def summarize_pages(ph, name, abi=4):
+def summarize_pages(ph, name, fmt):
     moving = {id(f) for f in motion_frames(ph, name)}
     fr = [f for f in ph["frames"] if id(f) in moving or f["page"] or f["made"]]
     if not fr:
         return {"n": 0}
-    ms = [pages_ms(f, abi) for f in fr]
+    ms = [pages_ms(f, fmt) for f in fr]
     # the frames over a page, the switch to it left out
-    over = [pages_ms(f, abi) for f in fr if f["page"] and f["page_prev"]]
-    drawn = [f["stages"]["today"]["cpu_drawn"] for f in fr if f["page"] and f["page_prev"]]
+    over = [pages_ms(f, fmt) for f in fr if f["page"] and f["page_prev"]]
+    drawn = [f["layer_sets"]["today"]["cpu_drawn"] for f in fr if f["page"] and f["page_prev"]]
     return {"n": len(fr), "paged": sum(1 for f in fr if f["page"]),
             "made": sum(1 for f in fr if f["made"]),
             "ms_p50": round(pct(ms, 0.5), 1), "ms_p90": round(pct(ms, 0.9), 1),
@@ -1184,16 +1181,16 @@ def cmd_pages(args):
     out, lines = {}, []
     for n in names:
         for tr in ("slide", "fade"):
-            d = OUT / pages_dir(args.page_abi) / n / tr
+            d = OUT / pages_dir(args.page_format) / n / tr
             if not (d / "census.tsv").exists():
                 continue
             print(f"analyzing {n} {tr} (pages)", flush=True)
             for name, ph in analyze_run(d).items():
-                s = summarize_pages(ph, name, args.page_abi)
+                s = summarize_pages(ph, name, args.page_format)
                 out.setdefault(n, {}).setdefault(tr, {})[name] = s
                 b = before.get(n, {}).get(tr, {}).get(name, {})
                 today = b.get("today", {})
-                a = b.get("A", {})
+                a = b.get("page", {})
                 was = f"{today['ms_p90']} ({today['fps_p90']:g})" if today else "-"
                 model = f"{a['ms_p90']} ({a['fps_p90']:g})" if a else "-"
                 if not s["n"]:
@@ -1204,11 +1201,11 @@ def cmd_pages(args):
                 lines.append(f"| {n} | {tr} | {name} | {s['n']} | {s['paged']} | {s['made']} | "
                              f"{ov} | {s['ms_p50']} / {s['ms_p90']} ({s['fps_p90']:g}) | "
                              f"{was} | {model} |")
-    report = "pages" if args.page_abi < 5 else f"pages-1.{args.page_abi}"
+    report = f"pages-{args.page_format}"
     (OUT / f"{report}.json").write_text(json.dumps(out, indent=1))
     hdr = ("| Theme | Tr. | Screen | Frames | Over a page | Pages made | "
            "Frames over a page: CPU Mpx p50, ms p50 / p90 (fps) | All frames: ms p50 / p90 (fps) | "
-           "Without pages: ms p90 (fps) | Census A model: ms p90 (fps) |\n|" + "---|" * 10)
+           "Without pages: ms p90 (fps) | Census `page` model: ms p90 (fps) |\n|" + "---|" * 10)
     (OUT / f"{report}.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
     print(f"wrote {OUT / (report + '.md')}")
 
@@ -1221,13 +1218,13 @@ def main():
     r.add_argument("--jobs", type=int, default=2)
     r.add_argument("--transitions", default="slide,fade")
     r.add_argument("--pages", type=int, default=None,
-                   help="stage A's pages, simulated: an upload's milliseconds")
-    r.add_argument("--page-abi", type=int, default=4,
-                   help="the menu core's minor ABI version the pages simulate (5: XRGB8888, bilinear)")
+                   help="camera pages, simulated: an upload's milliseconds")
+    r.add_argument("--page-format", choices=("xrgb8888", "rgb565"), default="xrgb8888",
+                   help="the pixels of the simulated pages")
     r.add_argument("themes", nargs="*")
     pg = sub.add_parser("pages")
-    pg.add_argument("--page-abi", type=int, default=4,
-                    help="report the runs of `run --page-abi` (5: runs-pages-1.5)")
+    pg.add_argument("--page-format", choices=("xrgb8888", "rgb565"), default="xrgb8888",
+                    help="report the runs of `run --page-format`")
     pg.add_argument("themes", nargs="*")
     a = sub.add_parser("analyze")
     a.add_argument("themes", nargs="*")
