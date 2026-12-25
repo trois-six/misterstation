@@ -148,7 +148,7 @@ Batocera uses SDL_mixer. Here ES's mixer is kept and the music is mixed in
 its callback, before the sounds, with SDL_mixer's
 volumes[^b-audio-manager][^sdl-mixer-music]. It is on by default
 (`audio.bgmusic`); without a music file nothing opens and nothing runs.
-Network sources (radio, Plex, Jellyfin, Audius, RomM) play through the same
+Network sources (radio, Plex, Jellyfin, Audius) play through the same
 path: [music sources](batocera-music-sources.md).
 
 * **Where songs come from**: the first folder that has any of the theme's
