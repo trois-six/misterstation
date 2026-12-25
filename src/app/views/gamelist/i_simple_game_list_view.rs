@@ -270,8 +270,7 @@ impl ISimpleGameListView {
     }
 }
 
-/// Not in ES (owner's decision of 2026-12-15, see
-/// `docs/research/startup-large-library.md`): whether a game list view of
+/// Not in ES (see `docs/porting/app-views.md`): whether a game list view of
 /// `root`'s system loads its images visible first. ES reads every image of
 /// a game list view when the view is built (its theme images and extras,
 /// the selected game's media, the grid's tiles); here an image of a view

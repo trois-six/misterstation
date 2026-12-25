@@ -41,8 +41,7 @@
 //!
 //! # Assets loaded visible first
 //!
-//! Not in ES (owner's decision of 2026-12-14, see
-//! `docs/research/startup-large-library.md`): ES loads every system's
+//! Not in ES (see `docs/porting/app-views.md`): ES loads every system's
 //! carousel logo and image extras when the view is built, before its first
 //! frame. Here their files are read later (`ImageComponent::set_deferred`):
 //! what a frame draws is loaded first, at once, as ES loads it (the

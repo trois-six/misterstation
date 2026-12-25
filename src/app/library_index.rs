@@ -1,8 +1,7 @@
 //! MiSTerStation addition (not in ES nor Batocera): the library index, a
 //! cache of each system's folder scan and gamelist reading
-//! (`SystemData::populate`), owner's decision of 2026-12-14 (lever 8 of
-//! the start-up study, `docs/research/startup-large-library.md`). Design
-//! and measurements: `docs/porting/library-index.md`.
+//! (`SystemData::populate`). Design and measurements:
+//! `docs/porting/library-index.md`.
 //!
 //! * **A cache only.** Without an index, or with one that does not match
 //!   the files, a system is scanned and its gamelist read as before: the

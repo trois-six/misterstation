@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Theme cost sweep: where the software renderer's time goes, per theme,
-per screen and per pixel loop (docs/research/theme-cost-sweep.md).
+per screen and per pixel loop (docs/performance.md).
 
   cost_sweep.py run [--jobs N] [THEME...]   # target/theme-sweep/cost/THEME/
   cost_sweep.py report                      # cost.json in the runs' folder

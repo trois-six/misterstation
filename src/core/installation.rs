@@ -3,8 +3,8 @@
 //! Batocera's conventions, or anything else (RetroPie / ES files, MiSTer),
 //! where it is ES.
 //!
-//! On a Batocera installation (owner's decision, see
-//! `docs/research/decisions.md`):
+//! On a Batocera installation (see
+//! `docs/porting/batocera-installation.md`):
 //!
 //! * the confirm and cancel buttons follow Batocera's convention
 //!   (`core::input_config::button_ok`);

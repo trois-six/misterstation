@@ -1032,8 +1032,8 @@ pub fn optimize_vram() -> bool {
 /// `AsyncImages` ("ASYNC IMAGE LOADING"), applied by `ImageComponent` to
 /// its dynamic images (see `image_component`).
 ///
-/// Its default follows the owner's installation rule (see
-/// `docs/research/decisions.md`): on (Batocera's default) with a
+/// Its default follows the installation (see
+/// `docs/porting/batocera-installation.md`): on (Batocera's default) with a
 /// `batocera` theme and on a Batocera installation, off (ES's
 /// synchronous loading) for RetroPie themes elsewhere. A value the user
 /// set wins everywhere.

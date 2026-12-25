@@ -4,10 +4,10 @@
 //! reload the game lists, quit or reboot; and a web page using it.
 //! Re-implemented from Batocera's behavior; not part of RetroPie ES.
 //!
-//! Owner's decisions (`docs/research/decisions.md`): off by default
+//! Access rules (`docs/porting/batocera-web-api.md`): off by default
 //! (`WebApi`), except on a Batocera installation, where it starts at every
 //! start as Batocera's does (Batocera's own services call it on
-//! `localhost:1234`, decision of 2026-11-11); localhost only by default;
+//! `localhost:1234`); localhost only by default;
 //! opening it to the network (`PublicWebAccess`, Batocera's switch) needs
 //! a token (`WebApiToken`), which the network clients send; the
 //! destructive requests (quit, reboot, game deletion) are a separate

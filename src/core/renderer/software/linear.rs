@@ -21,7 +21,7 @@
 //! Elsewhere (x86, AArch64) the interleaved loop of [`super::rect_spans`]
 //! stays, which LLVM vectorizes there; the scalar twins of the kernels
 //! run this loop in the tests. Measured on the DE10-Nano: see
-//! `docs/porting/backend-native.md` ("`GL_LINEAR` with NEON").
+//! `docs/porting/software-renderer.md` ("`GL_LINEAR` with NEON").
 
 use std::ops::Range;
 

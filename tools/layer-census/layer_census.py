@@ -979,8 +979,8 @@ def cmd_analyze(args):
 # ---------------------------------------------------------------------------
 # Report: pixels to DE10-Nano milliseconds
 #
-# Board costs per pixel of each pixel loop, one thread, from the backend
-# notes' board measurements (docs/porting/backend-native.md): solid fills
+# Board costs per pixel of each pixel loop, one thread, from the
+# renderer's board measurements (docs/porting/software-renderer.md): solid fills
 # `over_const` 5.6 ns, glyph runs 10 ns, images at one texel a pixel 10.2
 # ns (translucent chunks of `bench_over`), 5.2 when the texels and the
 # color are opaque, `GL_LINEAR` images 25 to 30 ns with the NEON loop

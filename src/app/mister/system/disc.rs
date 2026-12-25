@@ -1,6 +1,5 @@
 //! Physical discs on MiSTer (not part of ES; a Degauss feature done with
-//! stock Main_MiSTer, `docs/research/mister-scripts-discs-crt.md`,
-//! "2. Physical discs"): a game disc in a USB optical drive identified
+//! stock Main_MiSTer, `docs/porting/mister-physical-discs.md`): a game disc in a USB optical drive identified
 //! offline, then played by its system's core from a virtual cue sheet and
 //! raw tracks that a small FUSE server reads from the drive, or copied to
 //! the system's games folder.

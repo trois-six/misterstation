@@ -14,7 +14,6 @@ sources:
   - { id: fix-95512, resource: https://gitlab.freedesktop.org/freetype/freetype/-/commit/f3ca71c9900fe860849b3163a6e2c1e765b291d9, title: "cid_read_subrs: Limit overlaps (f3ca71c9)" }
   - { id: bug-50811, resource: https://gitlab.freedesktop.org/freetype/freetype/-/commit/f64c7db2fee3f5304df1cd722df72699736118f3, title: "[gxvar] Set doblend to FALSE if at default location (f64c7db2, introduces CVE-2026-50811)" }
   - { id: debian, resource: https://security-tracker.debian.org/tracker/source-package/freetype, title: Debian security tracker (freetype) }
-  - { id: decisions, resource: ../../docs/research/decisions.md, title: "Decisions: FreeType's security fixes" }
 ---
 
 # Vendored FreeType
@@ -23,7 +22,8 @@ MiSTerStation renders all text with FreeType, compiled from the sources
 in this directory and linked statically (CLAUDE.md's exception to the C
 dependency rule: ES's text layout depends on FreeType's exact glyph
 metrics). It stays at the FreeType it has always used, with the security
-fixes of its known CVEs backported (owner's decision[^decisions]).
+fixes of its known CVEs backported: a newer FreeType changes the glyphs
+(2.14.3 fails 721 of the 1,508 font comparisons with the reference ES).
 
 | Path | What it is |
 |---|---|
@@ -107,7 +107,7 @@ Both fixes only change what happens with these malformed fonts. Checked:
 
 1. Pick the new upstream commit or release; check its glyph metrics
    against the reference ES first (`docs/es-reference.md`: 2.14.3 changes
-   721 of 1,508 font comparisons, which needs the owner's decision).
+   721 of 1,508 font comparisons, visible in every theme).
 2. Replace `freetype2/` with the same subset of the new tree, as a commit
    of its own ("vendor as-is").
 3. Re-apply each patch still needed (`patch -p1 -d freetype2 <
@@ -138,4 +138,3 @@ CVE id, which `LICENSES/FreeType.txt` must then name).
 [^fix-95512]: cid_read_subrs: Limit overlaps (f3ca71c9)
 [^bug-50811]: [gxvar] Set doblend to FALSE if at default location (f64c7db2)
 [^debian]: Debian security tracker (freetype)
-[^decisions]: Decisions: FreeType's security fixes

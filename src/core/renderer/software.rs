@@ -3532,7 +3532,7 @@ impl Sources for Run<'_> {
 /// image), checked once against the texture's width so that each texel row
 /// is gathered without a bounds check per texel: the measured shortcut of
 /// the unsafe policy (`docs/ARCHITECTURE.md`, measured in
-/// `docs/porting/backend-native.md`).
+/// `docs/porting/software-renderer.md`).
 #[allow(unsafe_code)]
 mod checked {
     /// Columns all below `width`, made by [`CheckedCols::new`] only.

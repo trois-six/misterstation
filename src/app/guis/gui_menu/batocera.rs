@@ -1,7 +1,7 @@
 //! The main menu of a Batocera installation (not in RetroPie ES).
 //!
-//! Owner's decision (`docs/research/decisions.md`, "Running on a
-//! Batocera installation"): there, MiSTerStation behaves like Batocera's
+//! There, MiSTerStation takes Batocera's conventions
+//! (`docs/porting/batocera-installation.md`): it behaves like Batocera's
 //! EmulationStation. The main menu then has Batocera 43's entries, in its
 //! order, and its submenus have Batocera's rows, re-implemented from the
 //! behavior of Batocera's `GuiMenu` (`BATOCERA` build): GAME SETTINGS,

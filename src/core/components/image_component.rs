@@ -49,8 +49,7 @@ fn convert_color(color: u32) -> u32 {
     color
 }
 
-/// Not in ES (owner's decision of 2026-12-14, see
-/// `docs/research/startup-large-library.md`): where an image that loads
+/// Not in ES (see `docs/porting/app-views.md`): where an image that loads
 /// its file later stands ([`ImageComponent::set_deferred`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Deferral {

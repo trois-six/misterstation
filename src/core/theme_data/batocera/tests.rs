@@ -1,5 +1,5 @@
 //! Characterization of the `batocera` dialect, with themes written from
-//! Batocera's theme format (docs/research/batocera/theme-format.md).
+//! Batocera's theme format (docs/porting/batocera-theme-format.md).
 
 use std::collections::HashMap;
 use std::rc::Rc;

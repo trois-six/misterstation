@@ -1,6 +1,6 @@
 //! Native MiSTer Linux system integration (not part of ES): the
 //! foundations of the Batocera-style system menus described in
-//! `docs/research/mister-system.md` ("Proposed design").
+//! `docs/porting/mister-system.md`.
 //!
 //! Compiled only with the cargo feature `mister-system` (and in test
 //! builds), and active only when [`enabled`] says so: MiSTer mode

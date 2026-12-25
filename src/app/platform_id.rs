@@ -574,7 +574,7 @@ const BATOCERA_NAMES: &[(&str, PlatformId)] = &[
 /// a test), looked up after ES's and Batocera's: the machines of MiSTer's
 /// cores no other frontend names (the systems of
 /// `resources/mister/es_systems.cfg`, see
-/// `docs/research/mister-system-libraries.md`), and two aliases of known
+/// `docs/porting/mister-systems.md`), and two aliases of known
 /// ids that the MiSTer systems use (`cdimono1` and `sv328`, ES-DE's and
 /// RetroPie's names of the CD-i and the Spectravideo). The first name of
 /// each id is its [`get_platform_name`].

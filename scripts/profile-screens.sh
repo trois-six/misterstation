@@ -17,7 +17,7 @@
 # GL variant: MS_FEATURES=sdl,gl CARGO_TARGET_DIR=target/profile-gl \
 #   scripts/profile-screens.sh --ms-name msgl --ms-args '--video sdl --renderer gl' ...
 # Results: target/profile/LABEL/ (summary.md, summary.json, per-run folders).
-# See docs/research/performance-baseline.md.
+# See docs/development.md.
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in

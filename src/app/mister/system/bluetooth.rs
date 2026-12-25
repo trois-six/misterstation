@@ -1,6 +1,6 @@
 //! Bluetooth on MiSTer Linux through BlueZ (not part of ES): what the
-//! "CONTROLLER & BLUETOOTH SETTINGS" menus call (study
-//! `docs/research/mister-system.md`, "Bluetooth").
+//! "CONTROLLER & BLUETOOTH SETTINGS" menus call
+//! (`docs/porting/mister-system-bluetooth.md`).
 //!
 //! MiSTer runs bluetoothd 5.61 (`-n -E -C`, `Name = MiSTer`,
 //! `JustWorksRepairing = always`, `AutoEnable = true`) with its pairings in

@@ -1,8 +1,7 @@
 //! A minimal D-Bus client (not part of ES), for BlueZ.
 //!
-//! The study (`docs/research/mister-system.md`, "Bluetooth") rejected
-//! `zbus` (+1.1 MB and an async executor) and libdbus-based crates (C),
-//! and asked for this in-tree client instead:
+//! In-tree (`docs/porting/mister-system-bluetooth.md`) rather than `zbus`
+//! (+1.1 MB and an async executor) or a libdbus-based crate (C):
 //!
 //! * [`Connection`]: a Unix stream socket to the system bus
 //!   (`/run/dbus/system_bus_socket`, or `DBUS_SYSTEM_BUS_ADDRESS`),

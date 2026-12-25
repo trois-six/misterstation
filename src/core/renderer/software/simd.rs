@@ -17,7 +17,7 @@
 //! working on pointers and a count, the tails in Rust.
 //!
 //! Measured on the DE10-Nano (1920x1080 carbon system view): see
-//! `docs/porting/backend-native.md`, "NEON kernels".
+//! `docs/porting/software-renderer.md`, "NEON kernels".
 
 #![allow(unsafe_code)]
 

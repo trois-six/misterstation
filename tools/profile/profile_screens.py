@@ -8,7 +8,7 @@ collects per scenario and per phase: wall and CPU time, frames, per-frame
 allocations and CPU, pixels drawn, RSS, I/O counters, file system syscalls
 (strace), heap profile (heaptrack) and instruction counts (callgrind).
 
-Usage (see docs/research/performance-baseline.md):
+Usage (see docs/development.md):
 
   profile_screens.py run [--app ms|es|both] [--tool stats|strace|heaptrack|callgrind|all]
                  [--label NAME] [--ms-bin PATH] [--scale K] [--media-size WxH]

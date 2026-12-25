@@ -43,9 +43,8 @@ Usage:
 Needs Python 3.8 or newer and FFmpeg 4.0 or newer (ffmpeg and ffprobe).
 Nothing is downloaded: the tool never uses the network.
 
-The user guide is docs/video-conversion.md in MiSTerStation's
-repository; the format's measurements are in
-docs/research/mister-video-reencoding.md.
+The user guide, with the reasons for the format, is
+docs/video-conversion.md in MiSTerStation's repository.
 """
 
 import argparse
@@ -61,7 +60,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from fractions import Fraction
 
-# --- The format (docs/research/decisions.md, "Video re-encoding") ---------
+# --- The format (docs/video-conversion.md, "Why MPEG-2") ------------------
 
 MAX_WIDTH = 960
 MAX_HEIGHT = 540

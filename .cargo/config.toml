@@ -4,7 +4,7 @@
 # `-C target-feature=+neon` as well, which rustc now rejects as an unstable
 # feature name on 32-bit ARM ("will become a hard error"): `target-cpu`
 # alone generates the same code (qemu instruction counts of the NEON
-# benchmarks, see docs/porting/backend-native.md, "NEON kernels").
+# benchmarks, see docs/porting/software-renderer.md, "NEON kernels").
 # `--cfg=neon_asm` builds the software renderer's NEON assembly kernels
 # (rustc exposes no `target_feature = "neon"` cfg on 32-bit ARM); a CPU
 # without NEON makes them fail to assemble rather than run.
