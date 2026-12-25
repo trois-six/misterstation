@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, scrapers)
-description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiGameScraper, GuiScraperStart and ScraperSearchComponent map to MiSTerStation's Rust modules, why GuiScraperMulti, GuiFastSelect and AsyncReqComponent are not ported, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
+description: "The screens opened from a game list (game menu, list options, filters, metadata editor, scraping): what comes from ES, what Batocera adds, and the bugs fixed."
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
 sources:
@@ -28,436 +28,189 @@ sources:
   - { id: app-scrapers, resource: /porting/app-scrapers.md, title: Scrapers porting notes }
 ---
 
-# Gamelist and scraper GUIs: porting notes
+# Game list and scraper screens
 
-Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
-building on [the core GUIs](core-guis.md)[^core-guis] and
-[the scrapers](app-scrapers.md)[^app-scrapers]. Every function of
-each ES file is ported in ES's order with ES's comments and log messages;
-quirks are kept and marked `// ES quirk:` in the code.
+The game menu, the list options, the filter menu, the metadata editor and
+the scraper screens. ES's are ported function by function on top of
+[the core GUIs](core-guis.md)[^core-guis] and
+[the scrapers](app-scrapers.md)[^app-scrapers]; Batocera's entries are
+added to them. The menus keep ES's look: its fonts, colors and centered
+place. Batocera's group headers show only with a theme that styles them
+([menus](batocera-menus.md))[^menus].
 
-## Module mapping
+## Files
 
-| ES | Rust |
+| Origin | Rust, in `src/app/` |
 |---|---|
-| `guis/GuiGamelistOptions`[^es-options] | `app::guis::gui_gamelist_options::GuiGamelistOptions` |
-| `guis/GuiGamelistFilter`[^es-filter] | `app::guis::gui_gamelist_filter::GuiGamelistFilter` |
-| `guis/GuiMetaDataEd`[^es-mded] | `app::guis::gui_meta_data_ed` (`GuiMetaDataEd`, `Callback`) |
-| `guis/GuiFastSelect`[^es-fastselect] | not ported (see [Not ported](#not-ported)) |
-| Batocera `guis/GuiGameOptions`[^b-gameoptions] | `app::guis::gui_game_options::GuiGameOptions` (new) |
-| `guis/GuiGameScraper`[^es-gamescraper] | `app::guis::gui_game_scraper` (`GuiGameScraper`, `DoneFunc`) |
-| `guis/GuiScraperMulti`[^es-multi] | not ported (see [Not ported](#not-ported)) |
-| `guis/GuiScraperStart`[^es-start] | `app::guis::gui_scraper_start` (`GuiScraperStart`, `GameFilterFunc`) |
-| `components/ScraperSearchComponent`[^es-search] | `app::components::scraper_search_component` (`ScraperSearchComponent`, `AcceptCallback`, `Callback`) |
-| `components/AsyncReqComponent`[^es-asyncreq] | not ported (see [Not ported](#not-ported)) |
+| ES and Batocera `GuiGamelistOptions`[^es-options][^b-options] | `guis/gui_gamelist_options.rs` |
+| ES and Batocera `GuiGamelistFilter`[^es-filter][^b-filter] | `guis/gui_gamelist_filter.rs` |
+| ES and Batocera `GuiMetaDataEd`[^es-mded][^b-mded] | `guis/gui_meta_data_ed.rs` |
+| Batocera `GuiGameOptions`[^b-gameoptions] | `guis/gui_game_options.rs` |
+| ES `GuiGameScraper`[^es-gamescraper] | `guis/gui_game_scraper.rs` |
+| ES `GuiScraperStart`[^es-start] | `guis/gui_scraper_start.rs` |
+| ES `ScraperSearchComponent`[^es-search] | `components/scraper_search_component.rs` |
 
-## Public API
-
-Constructors return the GUI by value; push it with
-`window::push_gui(gui_component::make(gui))`. ES's `std::function`s are
-`Rc<dyn Fn...>`, `nullptr` is `None`.
-
-| ES | Rust |
-|---|---|
-| `GuiGamelistOptions(window, system)` | `GuiGamelistOptions::new(&system)`; accessors `menu`, `jump_to_letter_list`, `list_sort` |
-| `GuiGamelistFilter(window, system)` | `GuiGamelistFilter::new(&system)`; `menu`, `filter_options` |
-| `GuiMetaDataEd(window, md, mdd, params, header, savedCallback, deleteFunc)` | `GuiMetaDataEd::new(&md_file, mdd, params, header, saved, delete)`: `md` (ES `&file->metadata`) is the file whose `metadata` is edited; `editors`, `list`, `button_grid`, `subtitle`, `has_changes` |
-| Batocera `GuiGameOptions(window, game)` | `GuiGameOptions::new(&FileDataRef)`; `menu`, `has_advanced_game_options` |
-| Batocera `GuiGamelistFilter(window, filterIndex)` | `GuiGamelistFilter::new_collection(Rc<RefCell<CollectionFilter>>)`, `set_on_finalize` |
-| Batocera `GuiMenu::popGameConfigurationGui` / `popSystemConfigurationGui` | `gui_game_options::open_configuration(title, config_name, &system, Option<&game>)` |
-| `GuiGameScraper(window, params, doneFunc)` | `GuiGameScraper::new(params, done)`; `search`, `search_params`, `grid`, `titles` |
-| `GuiScraperStart(window)` | `GuiScraperStart::new()`; `menu`, `systems`, `approve_results` |
-| `ScraperSearchComponent(window, NEVER_AUTO_ACCEPT)` | `ScraperSearchComponent::new() -> Rc<RefCell<_>>` (ES always `make_shared`s it); `search`, `stop`, `open_input_screen(&Rc<RefCell<ScraperSearchParams>>)`, `set_accept_callback`, `set_cancel_callback`, read accessors for tests |
+Not ported: `GuiScraperMulti`[^es-multi] and the automatic modes that
+served it, replaced by Batocera's background scraper; `GuiFastSelect` and
+`AsyncReqComponent`[^es-fastselect][^es-asyncreq], which ES compiles and
+never uses.
 
 ## Ownership and re-entrancy
 
-* `delete this` is `window::remove_gui(id)`; the GUI is dropped once the
-  current event has been handled. ES's destructors
-  (`~GuiGamelistOptions`: apply the sort, refresh the view after filter or
-  metadata changes) are window close hooks (`window::set_close_hook`), run by `remove_gui`
-  itself, at ES's `delete`: while the view controller and the systems
-  still exist. They capture the shared state, not the GUI (which may be
-  handling the event). Before, they were `Drop` implementations, run
-  after the event: a full reload (UPDATE GAMELISTS, the MiSTer boot
-  report, a VIEW CUSTOMIZATION reload) deleted the options menu, dropped
-  the view controller, then ran the destructor, which reached the
-  controller and aborted the process. `Drop` only runs the hook of a GUI
-  never removed from the window.
-* The members ES's lambdas reach through `this` live in a private shared
-  `State` (`Inner` for the metadata editor) captured by the row, button and
-  message box callbacks: the system, flags as `Cell`s, the option lists,
-  the editors, the search queue. Callbacks owned by a component the state
-  owns hold a `Weak` (no cycle).
-* `ScraperSearchComponent`: the result list's cursor callback
-  (`updateInfoPane()`) and the result rows' accept handlers
-  (`returnResult(...)`) fire while the component is being dispatched to.
-  They set shared cells, and the component runs the work right after the
-  list call returns (after `mResultList->clear()`, after its children's
-  `input` / `update`): the same order of effects as ES's inline calls.
-  Its own msgbox buttons (RETRY) and the search popup reach it through a
-  weak self reference.
-* The accept / cancel callbacks are called inline like ES.
-* `mGrid.resetCursor()` after the INPUT / SKIP buttons runs after the
-  button press (the grid is dispatching it).
-* "LAUNCH SYSTEM SCREENSAVER": `Window::startScreenSaver` tells every GUI
-  of the stack, the options GUI included (borrowed while it handles the
-  press); start, render and `delete this` run together right after the
-  press, in ES's order.
-* `ScraperSearchComponent::openInputScreen(params&)` writes the entered
-  name into the caller's params (`GuiGameScraper::mSearchParams`) before
-  searching: those params are
-  `Rc<RefCell<ScraperSearchParams>>`.
-* `while(window->peekGui() != ViewController::get()) delete
-  window->peekGui();` (metadata editor's START, `GuiScraperStart`'s START):
-  `main` pushes the `ViewController` first[^es-main], so everything above
-  the bottom GUI of the stack is removed.
-* `GuiGamelistOptions::new` borrows the gamelist
-  view (`getGamelist()->getCursor()`): a view opening them from its own
-  input must defer the push. `GuiGameOptions::new` reads no view.
+* **Destructors.** ES applies a menu's changes when it deletes the menu.
+  Here they are window close hooks (`window::set_close_hook`), which
+  `remove_gui` runs at once, while the views and systems still exist. A
+  Rust destructor would run after the event, when a full reload may have
+  destroyed them.
+* What ES's handlers reach through `this` lives in a shared state. A
+  callback owned by one of its members holds a `Weak`, so that nothing
+  keeps itself alive.
+* The scraper's result list calls back while it is borrowed: the work is
+  done right after, in ES's order.
+* "Close everything" loops stop at the bottom GUI, the view controller,
+  which `main` pushes first[^es-main].
+* `GuiGamelistOptions::new` reads the game list view: a view opens it
+  through `window::defer`.
 
-### Test seams
+In the unit tests, a private `ext` module replaces the view controller and
+the collections, and the scrapers talk to local servers.
 
-`ViewController` and `CollectionSystemManager` are ported separately (stub
-contracts at the time of this port), and `FileData::getChildrenListToDisplay`
-goes through `CollectionSystemManager`. Each GUI reaches them through a
-private `ext` module (the real calls); test builds swap it for
-`app::guis::test_util::ext`, which logs the calls and serves fake gamelist
-views. Nothing else is faked: scraping runs against local HTTP servers
-through `screen_scraper::test_api_url`.
+## Game menu
+
+Batocera's menu for the game or folder under the cursor (long A in a game
+list):
+
+| Group | Entries |
+|---|---|
+| GAME | LAUNCH, or OPEN for an image; FIND SIMILAR GAMES...; DELETE GAME |
+| COLLECTIONS | ADD TO or REMOVE FROM FAVORITES and each custom collection, in a list when there are several; DELETE COLLECTION on a collection's folder |
+| OPTIONS | SCRAPE; ADVANCED GAME OPTIONS; EDIT THIS GAME'S METADATA |
+
+GAME MEDIA, SAVESTATES, achievements and ZAPAROO entries show when the
+game has them, netplay and pad-to-key entries on a Batocera installation
+only. DELETE, COLLECTIONS and OPTIONS need the full UI mode. X opens the
+advanced options.
+
+* DELETE GAME deletes the game a collection entry stands for, with ES's
+  rule for media that another game shares.
+* SCRAPE merges its result at once and writes the gamelist
+  ([merge rules](app-scrapers.md#media)).
+* FIND SIMILAR GAMES compares the name with every game shown in the game
+  systems and lists the 100 closest; choosing one shows it in its system.
+  Batocera shows them in a temporary list view, which needs its "all
+  games" collection.
+
+ADVANCED GAME OPTIONS and ADVANCED SYSTEM OPTIONS show the emulator and
+core, then the options of `es_features.cfg` that apply to them
+([options engine](batocera-options.md))[^options][^b-menu]. On a MiSTer they
+are the core's options, never RetroArch's. An option left on AUTO shows
+the value it inherits.
+
+## List options
+
+| Group | Entries |
+|---|---|
+| NAVIGATION | RESET FILTERS; FILTER GAMES BY TEXT; FILTER GAMELIST, with the active filters under it; SELECT RANDOM GAME; JUMP TO ...; LAUNCH SYSTEM SCREENSAVER; SORT GAMES BY |
+| COLLECTION | ES's entries for a custom or random collection; EDIT DYNAMIC COLLECTION FILTERS; DELETE COLLECTION; CREATE NEW DYNAMIC COLLECTION from a filtered list |
+| OPTIONS | GAMELIST VIEW STYLE, VIEW CUSTOMIZATION, ADVANCED SYSTEM OPTIONS, EDIT THIS GAME'S METADATA |
+
+* SORT GAMES BY offers Batocera's 28 sorts and remembers the choice for
+  the system.
+* JUMP TO ... works under any sort, where ES offers it by name only: it
+  lists the first letters of the games shown, and jumping sorts them by
+  name first. A Hangul syllable counts by its first consonant.
+* CREATE NEW DYNAMIC COLLECTION saves the filters in use as a
+  [dynamic collection](app-collections.md#dynamic-collections).
+
+## Filter menu
+
+It lists each filter that has values, in Batocera's order
+([sorts and filters](batocera-sort-filter.md))[^sort-filter]. Batocera's own
+filters are counted when the menu first opens for a system, in one pass
+over its games. Genres are Batocera's normalized ones: a sub-genre is
+indented under its parent and counts for it, and a genre with no known
+name is not listed.
+
+For a dynamic collection, the menu also has FIND GAMES and SYSTEMS, and
+leaving it saves the `.xcc` file.
+
+## Metadata editor
+
+ES's rows, then Batocera's: TAGS, FAN ART, TITLE SHOT, MANUAL, MAGAZINE,
+MAP, BEZEL, BOX BACKSIDE, GAME FAMILY, GENRES, ARCADE SYSTEM, LANGUAGES,
+REGION. A folder has HIDDEN, TAGS and the media.
+
+* Media are chosen in a file browser and shown relative to the system's
+  folder. For a file outside it, the editor offers to copy it into the
+  system's media folder.
+* GENRES and ES's genre text follow each other: changing one rewrites the
+  other ([reference data](batocera-data.md))[^data].
+* A scrape keeps the user's flags, and the rating and media the result
+  does not have.
+* The emulator is chosen in ADVANCED GAME OPTIONS.
 
 ## ES bugs fixed
 
 Marked `// ES bug fixed:` in the code.
 
-| ES | Symptom in ES | Fix |
+| Where | In ES | Here |
 |---|---|---|
-| `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](app-scrapers.md), with the ScreenScraper 404 handled as no result) |
-| `GuiGamelistOptions::jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | skipped (Batocera's search, which replaces the binary search) |
-| `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written; the editor shows an unset date empty (see [lists and editors](core-components-lists.md)) |
-| Accept callback unset; "NO GAMES FOUND - SKIP" accepted (`GuiGameScraper` sets no skip callback) | `std::bad_function_call` | nothing happens |
+| `ScraperSearchComponent::update`[^es-search] | network, quota and login errors show as "NO GAMES FOUND" | the error, with RETRY, SKIP and CANCEL |
+| `jumpToLetter` on a game without a name | loops forever | skipped |
+| metadata editor with no release date | always asks "SAVE CHANGES?" and saves 1970 | an unset date is empty, and is no change |
+| accepting without a callback ("NO GAMES FOUND - SKIP") | crash | nothing |
+
+Batocera bugs fixed:
+
+| Where | In Batocera | Here |
+|---|---|---|
+| filter menu in kiosk and kid modes | leaves out the last filters by position: PUBLISHER instead of HIDDEN | by type |
+| JUMP TO letters | the first byte of the name: a broken letter for `É` | the first character |
+| list options in kiosk and kid modes | may create and delete collections | full mode only |
+| DELETE COLLECTION | the closing menu then saves its sort for the deleted collection and builds its view | forgotten first |
+| a scrape in the editor | resets the kid game flag | kept |
+
+## Differences from Batocera
+
+| Batocera | MiSTerStation | Why |
+|---|---|---|
+| side panel, logo as the title, BACK buttons | ES's centered menu | ES's look |
+| VIEW OPTIONS, OTHER FILTERS, JUMP TO GAME BEGINNING WITH THE LETTER | OPTIONS, FILTER GAMELIST, JUMP TO ... | ES's texts and translations |
+| a slider saves its value at each close | only when moved | nothing is written for nothing |
+| a switch with a third, automatic state | a list AUTO, ON, OFF | the switch component has two states |
+| its order of rows in the editor, without the genre text | ES's rows, then Batocera's | ES's rows are kept |
 
 ## ES quirks kept
 
-* `ScraperSearchComponent::search`: clearing the list runs
-  `updateInfoPane()` with the previous results, which starts a thumbnail
-  request for the previous result, dropped right after.
-* `ScraperSearchComponent::updateViewStyle` removes `mResultDesc` (inside
-  the container) instead of `mDescContainer`; `resizeMetadata` compares
-  label widths with the previous maximum plus its 6 px padding;
-  `render` ignores visibility.
-* An HTTP error status is a successful download (curl without
-  `FAILONERROR`): the thumbnail / image is whatever the server answered.
-* `GuiGameScraper` pauses the power saver; only B resumes it (CANCEL and
-  accepting don't).
-* `GuiGamelistFilter`: the last one (not full) or two (kid) filter
-  declarations are skipped by position; every type gets an option list
-  (and a `setFilter` on BACK) even when it has no key and no row; B applies
-  the filters and still returns false.
-* `GuiMetaDataEd`: ratings are compared as floats (`"0.0"` equals `"0"`),
-  logging a warning for each string that isn't a complete number (empty
-  ratings); `header` is unused; the `MD_TIME` editor is never built (the
-  only time field is a statistic).
-* `GuiGamelistOptions`: "EDIT THIS ...'S METADATA" edits the source file
-  of a collection entry. (ES's jump-to letters, from the sort name between
-  `!` and `_` under the name sort only, are replaced by Batocera's, see
-  below.)
+* A new search first clears the list, which starts a thumbnail request for
+  the previous result, dropped at once.
+* An HTTP error counts as a downloaded picture for the thumbnail.
+* `GuiGameScraper` pauses the power saver, and only B resumes it.
+* `GuiGamelistFilter`: B applies the filters and still says it did nothing.
+* `GuiMetaDataEd` compares ratings as numbers, and logs a warning for an
+  empty one.
+* EDIT THIS GAME'S METADATA edits the source game of a collection entry.
 
-## Not ported
+## Cost
 
-| ES | Why |
+Nothing is read or built before a menu opens.
+
+| Screen | When it opens |
 |---|---|
-| `GuiScraperMulti`[^es-multi] and the automatic modes of `ScraperSearchComponent` (`ALWAYS_ACCEPT_FIRST_RESULT`, `ALWAYS_ACCEPT_MATCHING_CRC`, `getSearchType`, `setSkipCallback`)[^es-search] | Batocera's background scraper (`threaded_scraper`, see [scrapers](app-scrapers.md)) replaced the modal multi-game scraper: SCRAPE NOW never opens it, and the automatic modes and the skip callback only served it. A documented deviation; the scraped metadata merge keeps the user's flags and statistics there (`MetaDataList::import_scraped_metadata`) |
-| `GuiFastSelect`[^es-fastselect], `AsyncReqComponent`[^es-asyncreq] | ES compiles them but never constructs them: deleting them changes nothing observable |
-
-## Deliberate differences
-
-| Item | ES | Rust | Why |
-|---|---|---|---|
-| Re-entrant callbacks | inline | right after the event (see above) | the component is borrowed; same order of effects |
-| Jump-to letters | `getChildrenListToDisplay()` re-filtered for each of the 63 letters | Batocera's initials, computed once | Batocera's behavior (N3) |
-| `ViewController::get()` on the stack | pointer comparison | the bottom GUI | `main` pushes it first |
-| Entries, labels, sorts and editors of the list options, filter menu and metadata editor | ES's | ES's kept, Batocera's added (see below) | Batocera's behavior by default (decision) |
-
-## Follow-ups
-
-None open: the game lists open `GuiGamelistOptions` through
-`window::defer` (`i_simple_game_list_view.rs`, `show_gamelist_options`),
-and the `ext` modules call the ported `ViewController` and
-`CollectionSystemManager` (the fakes stay for the unit tests).
-
-## Batocera features (game menu, editor, list options, filters)
-
-Wave 2d of the Batocera inventory: G-1, G-2, G-4, G-7, the C5
-editor, C7, the F8 entry, F11, N3, N4, plus the sort, filter, genre and
-options wiring left by the earlier waves. Re-implemented from Batocera's
-behavior[^b-gameoptions][^b-options][^b-filter][^b-mded], Batocera's
-behavior by default without a switch. The menus keep ES's
-look (the menu decision): ES's fonts, colors, sizes and centered
-placement, no title image, no side panel; Batocera's group headers are
-added with the menu framework and only show with a theme styling them
-([menus](batocera-menus.md)[^menus]).
-
-| Item | Where |
-|---|---|
-| G-1 game menu | `app::guis::gui_game_options::GuiGameOptions` (new) |
-| G-7 SCRAPE in the game menu | `GuiGameOptions` (`State::scrape`) |
-| C7 favorites and custom collections from the game menu | `GuiGameOptions` (`toggle_favorite`, `toggle_in_custom_collection`) |
-| F8 FIND SIMILAR GAMES entry | `gui_game_options::{find_similar_games, MAX_SIMILAR_GAMES}` |
-| E5 subset: ADVANCED GAME / SYSTEM OPTIONS | `gui_game_options::{open_configuration, configuration_gui, add_features, add_feature_item, emulator_choices, has_configuration}` |
-| G-4, F2, F11, N3, N4, C5 entries | `app::guis::gui_gamelist_options` (`initial_letter`, `entries_letters`, `is_dynamic_collection`) |
-| F9 menu, C5 editor | `app::guis::gui_gamelist_filter` (`GuiGamelistFilter::new_collection`, `set_on_finalize`) |
-| G-2 | `app::guis::gui_meta_data_ed` (`editor_keys`) |
-
-### Game menu (G-1, G-7, C7, F8)
-
-`GuiGameOptions::new(game)` builds Batocera's menu for the game or folder
-under the cursor, titled with its name:
-
-| Group | Entries |
-|---|---|
-| GAME (games) | LAUNCH (OPEN in an image viewer system), FIND SIMILAR GAMES... (not for image viewers), DELETE GAME / DELETE ITEM (full UI mode, after ES's confirmation) |
-| COLLECTIONS (full UI mode) | ADD TO / REMOVE FROM FAVORITES and each enabled static custom collection, for a game of a game or group system; with more than one collection to add to, one ADD TO CUSTOM COLLECTION... entry opens their list; DELETE COLLECTION on a custom collection's folder |
-| OPTIONS (full UI mode, not a placeholder, an image viewer or a collection folder) | SCRAPE, ADVANCED GAME OPTIONS (games of a system with options), EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA |
-
-B and SELECT close it; X opens ADVANCED GAME OPTIONS when offered (help
-prompts `close`, `advanced game options`). The constructor reads no view,
-so a view may push it from its own input. Opening it is up to the views
-(N1, N2, wave 2a).
-
-* LAUNCH: `ViewController::launch` after the menu is closed (deferred).
-* DELETE GAME: the source game, ES's deletion (collection files, then the
-  view's `remove(game, true, true)`, ES's shared-media check kept).
-* Favorites: Batocera's direct toggle (no double press), the filter index
-  updated, the game journaled for the gamelist recovery, the collections
-  refreshed, a toast (`Added 'X' to 'FAVORITES'`).
-* A custom collection: ES's edit mode is entered quietly for one toggle
-  (`set_edit_mode(name, quiet)`, `toggle_game_in_collection`), then the
-  previous edit mode comes back (leaving it saves the collection file);
-  `DoublePressRemovesFromFavs` is off for that toggle. The manager does
-  the bookkeeping and shows ES's popup. Dynamic collections (a `.xcc`
-  file) are not offered.
-* DELETE COLLECTION: Batocera's confirmation, `delete_custom_collection`,
-  then the enabled list, the systems list and the views are reloaded.
-* SCRAPE (G-7): `GuiGameScraper` on the source game; the result is
-  merged at once (the game's favorite, hidden, kid game flags, tags and
-  statistics kept, and the media the result has none of; the scraper's
-  game id taken), the scrape date set, languages and region detected
-  again, the filter index updated, the system's gamelist written at once
-  (upstream 48b823f4; it was journaled in the recovery file
-  before) and the views told.
-* FIND SIMILAR GAMES (F8): Batocera's relevance search
-  (`FileFilterIndex::set_text_filter(name, true)`, `show_file_score`) over
-  the displayed games of every game system, ordered by
-  `file_sorts::sort_by_relevance`, at most 100; a menu lists them
-  (`NAME [SYSTEM]`) and picking one shows it in its system's game list.
-  NO GAMES FOUND otherwise.
-
-### Options engine menus (E4/E5 subset)
-
-`open_configuration(title, config_name, system, game)` is Batocera's
-`popSpecificConfigurationGui`[^b-menu] on the
-[options engine](batocera-options.md)[^options], used by ADVANCED GAME OPTIONS
-(`<system>["<rom>"]`) and ADVANCED SYSTEM OPTIONS (`<system>`):
-
-* EMULATOR (systems with a choice): AUTO, then each emulator, or
-  `emulator: core` per core (Batocera's labels); picking one stores
-  `emulator` / `core` (`FileData::set_emulator` / `set_core`, or the
-  system keys) and reopens the menu with that emulator's options.
-* The options of `es_features.cfg` for the resolved emulator and core
-  (`features_for`) that are available (`is_available`) and offered in the
-  current mode (`is_offered(mister_mode)`: no RetroArch option in MiSTer
-  mode, MGL options only there; MiSTer mode is a `<mister>` spec and the
-  MiSTer framebuffer driver, as at launch), grouped by `group` (groups
-  sorted by name, ungrouped first), the options of a `submenu` behind an
-  entry listing the values set.
-* Editors per preset: lists (AUTO, then the available choices), the
-  switch kinds (their stored values), `switchauto` as AUTO / ON / OFF, the
-  sliders, text and password rows, the file browsers; "Current setting :
-  X" under an option inheriting a system or global value.
-
-### Gamelist options (G-4, F2, F11, N3, N4, C5)
-
-Batocera's grouping with ES's entries kept, ES's title (OPTIONS):
-
-| Group | Entries |
-|---|---|
-| NAVIGATION | RESET FILTERS (when the list is filtered), FILTER GAMES BY TEXT (the text shown, the popup filters at once), FILTER GAMELIST (ES's entry; the active filters under it, F11), SELECT RANDOM GAME (N4), JUMP TO ... (N3), LAUNCH SYSTEM SCREENSAVER (ES), SORT GAMES BY |
-| COLLECTION (full UI mode) | ES's ADD/REMOVE GAMES TO THIS GAME COLLECTION, FINISH EDITING, GET NEW RANDOM GAMES; in a dynamic collection EDIT DYNAMIC COLLECTION FILTERS (its filters under it) and DELETE COLLECTION; in another custom collection DELETE COLLECTION; in a filtered game system (or "all") CREATE NEW DYNAMIC COLLECTION |
-| OPTIONS (full UI mode) | ADVANCED SYSTEM OPTIONS (systems with options; a collection or group shows the game's system's), ES's EDIT THIS GAME'S / FOLDER'S METADATA |
-
-* SORT GAMES BY lists `file_sorts::get_sort_types()` (28, with
-  Batocera's icons), the root's sort selected. Closing with another sort
-  stores it (`set_system_sort_id`, settings written) and sorts the root.
-* JUMP TO ... is offered under any sort (N3): the initials of the games
-  displayed in the cursor's folder (display names), the cursor's
-  selected; jumping under another sort sorts by name first (remembered),
-  then the cursor goes to Batocera's entry of that letter. Initials are
-  the first character upper-cased with the Unicode table (F3), the
-  initial consonant of a Hangul syllable (Batocera's chosung search),
-  none for a Hangul vowel. The menu and the jump share the quick jump's
-  letter code (`i_simple_game_list_view::letters_of`,
-  `letter_position`): the names read in place, no allocation per game
-  (see the [game list notes](batocera-gamelist.md), "Costs").
-* SELECT RANDOM GAME: a random entry of the list displayed (`sURNG`).
-* CREATE NEW DYNAMIC COLLECTION: the name popup (the text filter as
-  default), then `CollectionFilter::create_from_system` writes
-  `<name>.xcc`, the name joins `CollectionSystemsCustom` (settings
-  written), the collection is added, the menus close and the views are
-  reloaded on its system view.
-* EDIT DYNAMIC COLLECTION FILTERS opens the filter menu on the
-  collection's `CollectionFilter`; leaving it saves the file and reloads
-  the collections.
-
-### Filter menu (F9, C5 editor)
-
-* Every dimension of `get_all_filter_data_decls()` with keys, in
-  Batocera's order ([sorting and filters](batocera-sort-filter.md)[^sort-filter]); Batocera's dimensions are indexed when the menu opens
-  (`ensure_extended_index(root)`: one pass over the system's games, once),
-  so their yes / no and media keys show.
-* Labels: YES / NO for `TRUE` / `FALSE`, `Unknown`, a tag after its icon.
-* GENRE: Batocera's normalized genres (owner's decision): the keys are
-  genre ids, indexed with Batocera's dimensions; each row is the
-  localized genre name (`Parent / Child` for a sub-genre), the rows
-  ordered by label, a sub-genre indented under its parent's name when
-  the parent is listed (always: a sub-genre's game counts for its parent
-  too). Games whose genre names no known genre are not listed.
-* `new_collection(filter)`: FIND GAMES (text) and SYSTEMS (the game
-  systems; none or all selected means every system) first, the keys of
-  every game system offered (their extended index built once), leaving
-  applies the text, systems and filters and saves the `.xcc`, then runs
-  `set_on_finalize`'s function.
-
-### Metadata editor (G-2)
-
-* ES's rows, in ES's order and look, then Batocera's: TAGS (the nine user
-  tags with their icons, multi-select), FAN ART, TITLE SHOT, MANUAL,
-  MAGAZINE, MAP, BEZEL (16:9), BOX BACKSIDE, GAME FAMILY, GENRES (the
-  genre tree, sub-genres indented, multi-select), ARCADE SYSTEM,
-  LANGUAGES, REGION. A folder gets HIDDEN, TAGS and the media rows
-  (Batocera's folder rows).
-* Media paths (ES's and Batocera's) are file browser rows: the value is
-  shown relative to the system's folder (`./images/x.png`, `~/...`), the
-  browser opens in the file's folder (manuals, magazines and maps also
-  list documents, videos only videos), and the path is stored absolute as
-  ES stores paths.
-* Saving with a path picked outside the system's folder asks Batocera's
-  question (YES copies the file to
-  `<system folder>/<images|videos|manuals|magazines>/<rom>-<kind><ext>`,
-  NO keeps the path, CANCEL keeps the editor open).
-* The genre ids are computed from the genre text when the editor opens
-  ([reference data](batocera-data.md)[^data],
-  `convert_genre_to_genre_ids`; `genres` is kept in memory, so the game
-  is not marked changed). Changing GENRES rewrites the genre text from
-  the ids (`genre_string_from_ids(ids, false)`); changing the genre text
-  (ES's row or a scrape) computes the ids again.
-* Scraping into the editor keeps the favorite, hidden and kid game flags,
-  a rating the result does not give, and the media it has none of.
-* The emulator and core are chosen in ADVANCED GAME OPTIONS (stored as
-  options, as on Batocera Linux), not in the editor.
-
-### Fast select
-
-The sorts are Batocera's 28 with their icons; the sort applied on
-release is remembered for the system (settings written when it changed).
-
-### Cost on the DE10-Nano (estimates)
-
-| Feature | When used | When unused |
-|---|---|---|
-| Game menu | one menu (~10 rows) per opening; one membership check per enabled custom collection (each populated on its first check, as Batocera); one `stat` per custom collection for its `.xcc`; `es_features.cfg` read once per run when the system has emulators (the engine's cache) | nothing: built only when opened |
-| FIND SIMILAR GAMES | one pass over the displayed games of every game system: per game a lower-cased copy and a few comparisons, a Jaro-Winkler on short buffers when needed (~50-100 ms for 20,000 games, once); at most 100 rows built | nothing |
-| Favorites / custom collection toggle | one index update, one recovery journal write (favorites) or the collection file written when the quiet edit ends | nothing |
-| Options menus | one row per option offered; values written to `es_settings.cfg` when the menu closes, only when set (untouched sliders store nothing) | nothing |
-| Gamelist options | the initials of the displayed list (one pass, no allocation per game but the initial); 28 sort names; one `stat` for a custom collection's `.xcc` | nothing |
-| Remembered sort | one setting written when the sort changes | no key stored |
-| Filter menu | Batocera's dimensions indexed once per system (one pass over its games, ~10 map updates per game), then kept up to date; a dynamic collection's editor indexes every game system once | nothing at load |
-| Metadata editor | 13 more rows for a game (9 for a folder); the genre table (38 KB, parsed once per run, ~60 KB resident) when a game is edited; the GENRES list holds ~150 short names while the editor is open | nothing until a game is edited |
-
-### Batocera bugs fixed
-
-| Batocera | Symptom | Fix |
-|---|---|---|
-| `GuiGamelistFilter::addFiltersToMenu` | skips the last one (kiosk) or two (kid) declarations by position, as ES does with ES's list; Batocera's list ends with TRACKBALL, SPINNER, PUBLISHER / DEVELOPER, which kiosk and kid modes lost instead of HIDDEN and KIDGAME | HIDDEN (kiosk, kid) and KIDGAME (kid) are left out by type |
-| `ISimpleGameListView::getEntriesLetters`, `GuiGamelistOptions::jumpToLetter` | the letter is the first byte of the name, upper-cased: a name starting with a non-ASCII letter gives an invalid one-byte letter | the first character, upper-cased with the Unicode table |
-| `GuiGamelistOptions` | CREATE NEW DYNAMIC COLLECTION and DELETE COLLECTION offered in kiosk and kid modes | full UI mode only, like ES's collection entries |
-| `GuiGamelistOptions::deleteCollection` | `delete this` after the collection is deleted: the destructor applies the menu's sort (saved under the deleted collection's name), view style and filter changes to it, and builds a view of it | the menu's changes are forgotten before it is deleted |
-| `GuiMetaDataEd::fetchDone` | the kid game flag is replaced by the scraper's default | kept, like favorite and hidden |
-
-### Deliberate differences from Batocera
-
-| Item | Batocera | Rust | Why |
-|---|---|---|---|
-| Menu look | side panel sliding from the right (game menu), marquee as the title image, BACK buttons, 85 % max height | ES's centered menus, the game's name as title, no buttons | ES's menu look (decision) |
-| Gamelist options title, filter entry | VIEW OPTIONS, OTHER FILTERS, JUMP TO GAME BEGINNING WITH THE LETTER | ES's OPTIONS, FILTER GAMELIST, JUMP TO ... | ES's entries kept, translations keyed on ES's strings |
-| Text filter icon | a search icon of the menu theme | ES's arrow | no search icon in the resources |
-| FIND SIMILAR GAMES | a temporary "all games" list view ordered by relevance | a menu of the 100 most relevant games, picking one shows it in its list | no temporary list view in the view controller yet (see integration); no "all games" collection built |
-| Custom collection toggle | its own `toggleGameInCollection(game, name)` | ES's edit mode for one toggle; ES's popup | the manager's API (see integration) |
-| START A NETPLAY GAME, pad-to-key entries | shown when available | shown on a Batocera installation only (START A NETPLAY GAME, EDIT / CREATE PADTOKEY PROFILE with `evmapy`); GAME MEDIA, SAVESTATES, ZAPAROO, GAMELIST VIEW STYLE and VIEW CUSTOMIZATION are shown as in Batocera | the features behind them need Batocera's netplay launcher and `evmapy` |
-| `switchauto` | a switch with an AUTO state | an AUTO / ON / OFF list | `SwitchComponent` has no AUTO state |
-| Sliders | write their value at every close | write only when moved | no default written to `es_settings.cfg` |
-| Metadata editor rows | Batocera's order, no genre text row, emulator and core rows on Windows | ES's rows in ES's order, then Batocera's; ES's genre row kept | ES's rows kept |
-| Metadata editor subtitle | the path relative to the system | ES's `GAME: FILE.EXT` | ES's look |
-| Tag and sort icons | the icon font | the glyphs, drawn once the icon font is bundled (name decorations, V4) | the font comes with V4 |
-
-### Integration (other modules)
-
-Done. The [integration pass](batocera-integration.md) wired the
-game menu opened from the game list (long A), the named collection
-toggle, dynamic collections edited through the manager's filter, the view
-style per system, VIEW CUSTOMIZATION and the options menus of
-`gui_system_options` in place of `open_configuration`. FIND SIMILAR GAMES
-lists its results in a menu (`gui_game_options::find_similar_games`),
-scraping imports through `MetaDataList::import_scraped_metadata`
-(`meta_data.rs`), and the game menu has GAME MEDIA, SAVESTATES, the
-achievements and ZAPAROO entries. Netplay is not ported (Batocera
-inventory, section 15), so its entry never appears.
-
-## Verification
-
-Characterization tests drive each GUI through `window::input` /
-`window::update` on ROM tree fixtures with a keyboard config: the options
-rows for every case (sorted by name or not, placeholders, kiosk, filters
-disabled, collections bundle on a folder or a game, collection being
-edited, random collection, retropie, screensaver behaviors), the jump-to
-letters, the sort applied on close, filter and
-metadata refreshes, launching the screensaver; the filter rows per UI
-mode, popup selection, reset and apply; the metadata editor's rows,
-editors, text popups, switch, save (index, collections, gamelist
-written), close prompts (B, START, NO / YES), delete and scrape; the
-scraper flows
-against local servers (search, info pane, thumbnail, image download and
-accept, failed search shown with RETRY / CANCEL, failed download with
-SKIP, input screen
-and name override, the start screen's filters, systems and
-platform warning). Batocera's additions: the game
-menu's rows per game, folder and UI mode, launching and closing, the
-favorites and custom collection toggles (quiet edit mode, list of
-collections), deleting a game, FIND SIMILAR GAMES (relevance order, the
-list, showing a game), the scraped metadata merge, the option editors
-(inherited values, submenus, switches stored on close); the list
-options' rows, Batocera's sorts with icons remembered per system, the
-jump under another sort, Unicode and Hangul initials, the random game,
-the text filter, the filter summary and RESET FILTERS, the dynamic
-collection entries (editing, deleting, creating from the filters); the
-filter menu's Batocera dimensions (indexed on open, labels, UI modes by
-type) and the dynamic collection editor (text, systems, saved file,
-finalize); the metadata editor's Batocera rows, tags and genres (ids
-computed in memory, genre text rewritten), media paths (relative display,
-copy of an outside file), the unset release date and the scrape keeping
-the user's flags and media.
-`cargo fmt
---check`, `cargo build`, `cargo build --no-default-features`, `cargo
-test`, `cargo clippy --all-targets -- -D warnings`, the ARMv7 `cargo
-zigbuild` and `scripts/test-arm.sh` pass.
+| Game menu | about ten rows, one membership test per custom collection |
+| FIND SIMILAR GAMES | one pass over the games: an estimated 50 to 100 ms at 20,000 games on the DE10-Nano |
+| List options | one pass over the names shown, 28 sort names |
+| Filter menu | one pass over the system's games, once; over every system's for a dynamic collection |
+| Metadata editor | the table of genres, 38 KB, read once |
 
 [^menus]: Settings-menu framework and file browser
+[^sort-filter]: Batocera sorting, filters, search and dynamic collections
+[^options]: Batocera options engine
 [^b-gameoptions]: Batocera GuiGameOptions.cpp
 [^b-options]: Batocera GuiGamelistOptions.cpp
 [^b-filter]: Batocera GuiGamelistFilter.cpp
 [^b-mded]: Batocera GuiMetaDataEd.cpp
 [^b-menu]: Batocera GuiMenu.cpp (popSpecificConfigurationGui, addFeatures, addFeatureItem)
-[^options]: Batocera options engine
-[^sort-filter]: Batocera sorting, filters, search and dynamic collections
 [^data]: Batocera reference data
 [^es-options]: GuiGamelistOptions.cpp
 [^es-filter]: GuiGamelistFilter.cpp
