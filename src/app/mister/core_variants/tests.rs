@@ -249,3 +249,67 @@ fn a_folder_is_listed_again_only_when_its_time_changes() {
     assert_eq!(rbf_names(&dir).len(), 4);
     assert!(rbf_names(&t.path().join("missing")).is_empty());
 }
+
+/// The Power Macintosh core's 100 MHz build, renamed by the distribution:
+/// found under both names, from an `es_systems.cfg` written with either,
+/// and never taken for the 70 MHz one.
+#[test]
+fn a_renamed_core_is_found_under_both_names() {
+    let mac = |rbf: &str| {
+        spec(&format!(
+            r#"<system><name>macppc</name><mister rbf="_Computer/{rbf}" folder="MacPPC7300">
+                 <slot ext=".vhd" type="s" index="0" delay="1"/>
+                 <core rbf="_Computer/MacPPC7300" label="70 MHz"/>
+               </mister></system>"#
+        ))
+    };
+    for written in ["MacPPC7300OC", "MacPPC7300_OC"] {
+        let spec = mac(written);
+        let auto = |files: &[&str]| {
+            let t = tempfile::tempdir().unwrap();
+            touch(t.path(), files);
+            choose(t.path(), &spec, "", false).unwrap().map(|v| v.rbf)
+        };
+        let auto = |files: &[&str]| auto(files).unwrap_or_default();
+        assert_eq!(
+            auto(&["_Computer/MacPPC7300OC_20261220.rbf"]),
+            "_Computer/MacPPC7300OC"
+        );
+        assert_eq!(
+            auto(&["_Computer/MacPPC7300_OC_20261120.rbf"]),
+            "_Computer/MacPPC7300_OC"
+        );
+        // both: the name the distribution keeps up to date
+        assert_eq!(
+            auto(&[
+                "_Computer/MacPPC7300_OC_20261120.rbf",
+                "_Computer/MacPPC7300OC_20261220.rbf",
+                "_Computer/MacPPC7300_20261220.rbf"
+            ]),
+            "_Computer/MacPPC7300OC"
+        );
+        // the 70 MHz build alone
+        assert_eq!(
+            auto(&["_Computer/MacPPC7300_20261220.rbf"]),
+            "_Computer/MacPPC7300"
+        );
+        // chosen beside an old 100 MHz file, whose name starts with its own
+        let t = tempfile::tempdir().unwrap();
+        touch(
+            t.path(),
+            &[
+                "_Computer/MacPPC7300_OC_20261120.rbf",
+                "_Computer/MacPPC7300_20261220.rbf",
+            ],
+        );
+        let v = choose(t.path(), &spec, "_Computer/MacPPC7300", false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(v.rbf, "_Computer/MacPPC7300_20261220");
+        assert_eq!(
+            ids(&installed(t.path(), &spec)),
+            [STANDARD, "_Computer/MacPPC7300"]
+        );
+    }
+    assert_eq!(spellings("_Console/NES"), ["_Console/NES"]);
+}

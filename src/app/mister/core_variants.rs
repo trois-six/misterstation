@@ -238,6 +238,25 @@ pub fn installed_build(fat: &Path, reference: &str) -> Option<u32> {
         .and_then(|n| build_date(n))
 }
 
+/// The cores the distribution renamed: the name now, the name before. A
+/// card not updated since has the old one, and so may an `es_systems.cfg`
+/// (the user's file, kept by the updates).
+const RENAMED_CORES: &[(&str, &str)] = &[("MacPPC7300OC", "MacPPC7300_OC")];
+
+/// The references of the core `rbf`: `rbf` itself, or for a renamed core
+/// its current name then its former one, whichever `rbf` is.
+#[must_use]
+pub fn spellings(rbf: &str) -> Vec<String> {
+    let (dir, base) = split(rbf);
+    RENAMED_CORES
+        .iter()
+        .find(|(new, old)| base == *new || base == *old)
+        .map_or_else(
+            || vec![rbf.to_owned()],
+            |(new, old)| vec![format!("{dir}/{new}"), format!("{dir}/{old}")],
+        )
+}
+
 /// The candidates of variant `id` of the system's core `rbf`, in order.
 fn candidates(id: &str, rbf: &str) -> Vec<String> {
     let (dir, base) = split(rbf);
@@ -285,15 +304,18 @@ pub fn find(fat: &Path, spec: &MisterSpec, id: &str) -> Option<Variant> {
     }
     let rbf = spec.rbf.as_deref()?;
     if let Some(&(_, kind)) = IDS.iter().find(|(i, _)| *i == id) {
-        return candidates(id, rbf).iter().find_map(|c| {
-            pin(fat, c).map(|(rbf, file)| Variant {
-                id: id.to_owned(),
-                kind,
-                rbf,
-                build: build_date(&file),
-                core: None,
-            })
-        });
+        return spellings(rbf)
+            .iter()
+            .flat_map(|rbf| candidates(id, rbf))
+            .find_map(|c| {
+                pin(fat, &c).map(|(rbf, file)| Variant {
+                    id: id.to_owned(),
+                    kind,
+                    rbf,
+                    build: build_date(&file),
+                    core: None,
+                })
+            });
     }
     let index = spec.cores.iter().position(|c| c.rbf == id)?;
     let core = &spec.cores[index];

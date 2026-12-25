@@ -186,8 +186,9 @@ fn core_of(spec: Option<&MisterSpec>, storage: &cores::Storage) -> Option<Result
     let spec = spec.filter(|s| s.mode != LaunchMode::Direct)?;
     let rbf = spec.rbf.as_deref()?;
     Some(
-        storage
-            .resolve_rbf(rbf)
+        crate::app::mister::core_variants::spellings(rbf)
+            .iter()
+            .find_map(|rbf| storage.resolve_rbf(rbf))
             .map(|p| {
                 p.strip_prefix(&storage.fat)
                     .unwrap_or(&p)
