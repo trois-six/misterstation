@@ -7,6 +7,7 @@
 * **Update**: [MiSTer system libraries](research/mister-system-libraries.md), [MiSTer porting notes](porting/mister.md), [game drives](porting/mister-game-drives.md) and [MiSTerStation on MiSTer FPGA](MISTER.md): Degauss 1.3.5 and 1.3.6 compared; catalogue revision 3 (PC/AT 286, Lisa and IIGS disks mounted by their content, `games/LISA`).
 * **Update**: [MiSTer core builds and RetroAchievements](porting/mister-core-variants.md) and [native MiSTer updater](porting/mister-system-update.md): the renamed Power Macintosh 7300 core and its 70 MHz build, odelot's Main_MiSTer v1.19.0 and the upgrade of an earlier install.
 * **Update**: [Scrapers](porting/app-scrapers.md): `id:<number>` in a manual ScreenScraper search.
+* **Update**: [RomM](porting/batocera-romm.md), "Which media" and "Games of several discs" (new; upstream 3370b74c and 9e8b4269): RomM's list of the media it has, the source it shows, older servers, the requests; their rows in the [upstream review](research/batocera/upstream-2026-12.md).
 * **Update**: [RomM](porting/batocera-romm.md) and [music sources](porting/batocera-music-sources.md): the time, CPU and memory measured on the DE10-Nano (a library of 10,000 games, five streams), and what was checked there.
 
 ## 2026-12-24

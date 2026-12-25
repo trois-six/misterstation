@@ -4,11 +4,12 @@ title: "Porting notes: RomM (Batocera's integration of the RomM game server)"
 description: How MiSTerStation re-implements Batocera's RomM integration (pairing, the server's games in the lists, downloads, media cache, collections, play time, BIOS files, save sync on Batocera only), for Batocera and for the MiSTer, with what is asked of the server, the files, the costs, the deviations, the gaps and the tests.
 tags: [porting, batocera, romm, network, downloads, collections, saves, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:15:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T09:29:21Z }
 sources:
-  - { id: batocera-romm, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/romm", title: "batocera-emulationstation, es-app/src/romm (7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52)" }
+  - { id: batocera-romm, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/romm", title: "batocera-emulationstation, es-app/src/romm (7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52, 9e8b4269, 3370b74c)" }
   - { id: batocera-guis, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/guis", title: "batocera-emulationstation, GuiRommSettings, GuiRommPairing, GuiRommDownload, GuiRommSaves" }
   - { id: romm-api, resource: "https://docs.romm.app/", title: "RomM documentation (REST API)" }
+  - { id: romm-media, resource: "https://github.com/rommapp/romm/blob/master/backend/endpoints/roms/media.py", title: "RomM, GET /api/roms/media (14933e3c, 02310e09): its parameters and answer only" }
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
@@ -116,6 +117,50 @@ files or the library index, and SCRAPE and EDIT THIS GAME'S METADATA are
 not offered for them. Once downloaded, a game's texts and media go into
 the gamelist through the usual save.
 
+# Which media
+
+RomM after 5.5.2 lists the files it has on its disk for a set of games,
+`GET /api/roms/media`[^romm-media]: up to 500 `rom_ids`, `limit` and
+`offset`, `include_shadowed`; the same `roms.read` scope as the games. For
+each game, a file has its slot (`box3d`, `logo`...), source, path, size,
+format, disc and whether it is *shadowed*, that is, RomM shows another
+source's in its place. RomM 5.5.2 and older take `media` for the number of
+a game and answer 422.
+
+It is asked for with each page of games, shadowed files included. For each
+kind of media, in order:
+
+1. the file RomM shows: the one an editor put in the platform's media
+   folders (served by `/api/roms/<id>/media/<slot>`), else its first
+   source's;
+2. a file the game records, ScreenScraper's then the gamelist's, when RomM
+   has it;
+3. a shadowed one.
+
+A file that is recorded but missing from the server's disk is never asked
+for, and the sizes make MEDIA CACHE SIZE exact before anything is
+fetched. The covers, the manual and the screenshots have one source: the
+game's own fields say which. Pictures and videos lying beside the game's
+files (source `library`) are not used.
+
+An older server is asked once per synchronization, then the media are
+taken as recorded, without sizes. A list that fails otherwise, or is not
+what RomM answers, costs that page its sizes only; after three, the
+synchronization stops asking. At most 500 files a game and paths of 2 KB
+are read.
+
+# Games of several discs
+
+Upstream's 9e8b4269 fixes two consequences of adding the server's games
+*before* the gamelist and the playlists are read: a playlist that is not on
+the device was opened, and media saved in the gamelist replaced the
+cache's. Here the server's games are added after both, so neither happens
+in general. With PARSE GAMESLISTS ONLY, though, a gamelist describing a
+game that is no longer on the card gave the same result: its empty list of
+discs (`multidisk`) and its lost media are now forgotten when the game is
+found to be the server's. Discs a playlist of the server lists are hidden
+by the snapshot, whatever the setting.
+
 # Downloads
 
 A file is received on the same card as `<name>.rommpart`, after a check of
@@ -143,6 +188,7 @@ By design:
 | | Cost |
 |---|---|
 | Integration off | one setting read at start and by load of the lists |
+| Requests for the media | one for each page of 100 games (100 for 10,000 games, as before the choice of the sources was added); one in all with an older server |
 | Synchronization | a page of about 1 MB of JSON, 12 bytes per game of the library, 16 bytes per media kept; priority 19 |
 | Loading the lists | the snapshots read once, one record at a time |
 | Media cache | AUTOMATIC: a tenth of the card, 10 GB at most; 5 GB or a tenth of the card stay free |
@@ -165,6 +211,10 @@ MiSTerStation's own.
 | Start, caches dropped | 2.6 s, 2.0 s without RomM |
 | Lists loaded | 78 to 82 MB private: about 2.5 KB a game |
 
+These figures are from before the server's choice of the sources was
+followed; what a complete media list costs (one more JSON answer for each
+page) is still to be measured on the board.
+
 With tens of thousands of games on the server, the lists themselves are
 the cost on a MiSTer: about 75 MB for 30,000 games. SYSTEMS hides the ones
 not wanted, whose games are then not loaded.
@@ -177,6 +227,9 @@ not wanted, whose games are then not loaded.
   the selected game and ranks the cache by the last time a game was seen,
   which writes a file as one browses; here media come with the
   synchronization and by DOWNLOAD MEDIA AGAIN.
+* **The server chooses the source of each media** when it says (see "Which
+  media"); Batocera takes ScreenScraper's, then the gamelist's, and does
+  not use the media folders nor the other sources.
 * **Collections are downloaded by the queue**, one game at a time in the
   background, instead of a popup that holds the screen.
 * **Play sessions with an unset clock are not recorded**: their dates
@@ -191,6 +244,8 @@ not wanted, whose games are then not loaded.
 
 # Gaps
 
+* A media already in the cache is not fetched again when it changes on the
+  server, as on Batocera: DOWNLOAD MEDIA AGAIN does it.
 * Save sync covers RetroArch's saves and states, MAME, melonDS and the
   states of `es_savestates.cfg`. The memory cards and save folders of
   standalone emulators (PCSX2, Dolphin, PPSSPP, RPCS3...), which Batocera
@@ -214,7 +269,8 @@ them. The QR codes were read back with `zbarimg` (12 lengths from 5 to
 420 characters).
 
 What needs a real server: the pairing with RomM 4 and 5, a large library,
-the save channels.
+the save channels, the media list (written from RomM's source; no release
+had it on 2026-12-25).
 
 Checked on the DE10-Nano with the stand-in of "Costs": a game of the
 server launched from the lists is downloaded (same bytes), starts in its
@@ -225,4 +281,5 @@ start, the interface nor the end of the program.
 [^batocera-romm]: batocera-emulationstation, es-app/src/romm
 [^batocera-guis]: batocera-emulationstation, the RomM GUIs
 [^romm-api]: RomM documentation (REST API)
+[^romm-media]: RomM, GET /api/roms/media
 [^upstream]: Batocera upstream review, December 2026
