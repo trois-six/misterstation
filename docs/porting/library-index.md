@@ -198,12 +198,8 @@ reading records `Dep::Uncacheable` gets no index.
   recovery entry) or a ROM removed, which changes an input; the index is
   then stale and the system queued for a build at once, so the next start
   uses an index again.
-* **Free when unused** does not apply in the usual way (it is on by
-  default); with `LibraryIndex` off (a setting without a menu, for
+* **On by default.** With `LibraryIndex` off (a setting without a menu, for
   troubleshooting) nothing is read, written or started.
-* **Tests**: off in test builds unless a test turns it on
-  (`TestEnable`); the builder thread never starts there
-  (`run_queued_now` runs the queue on the test's thread).
 
 ## Deliberate differences
 

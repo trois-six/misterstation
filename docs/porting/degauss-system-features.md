@@ -145,6 +145,7 @@ notes](mister-crt.md)); one with colour would need:
    `MENU_59.9i` applies and is wrong at 100 MHz. That entry needs either
    a 27.03 MHz `CLK_VIDEO`, or a correction in `yc.txt` upstream.
 3. `CLK_VIDEO` well above the subcarrier (100 MHz is).
+
 Fine detail at 640 pixels a line can still show coloured stripes, which no
 clock fixes.
 
