@@ -5,8 +5,6 @@ description: The in-tree D-Bus client and the BlueZ backend of the MiSTer Blueto
 tags: [porting, mister, system, bluetooth, dbus, bluez, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: image, resource: "https://github.com/MiSTer-devel/Linux_Image_creator_MiSTer/tree/f86912bf2b1889489f323874248811864fd45f81", title: "Linux_Image_creator_MiSTer at f86912b (addon.tar: /usr/sbin/btctl, /usr/sbin/btpair, /bin/bluetoothd, /etc/bluetooth/main.conf; rootfs: dbus system.conf, dbus-1/system.d/bluetooth.conf)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/menu.cpp", title: "Main_MiSTer menu.cpp (BT icon, hcireset, MENU_BTPAIR)" }
@@ -18,10 +16,8 @@ sources:
 
 # Scope
 
-Wave 4 of the [system integration study](../research/mister-system.md)[^study]:
-the backend the "CONTROLLER & BLUETOOTH SETTINGS" menus will call (the
-owner's decision: Bluetooth pairing is done in MiSTerStation[^decisions]). The
-menus call it (`src/app/guis/mister/bluetooth.rs`); its size in the binary
+The backend of the "CONTROLLER & BLUETOOTH SETTINGS" menus: Bluetooth
+pairing is done in MiSTerStation. The menus call it (`src/app/guis/mister/bluetooth.rs`); its size in the binary
 is under [Binary size](#binary-size). Built on the
 [foundations](mister-system.md)[^foundations] (`Worker`, `Roots`),
 behind the `mister-system` feature like them.
@@ -76,7 +72,7 @@ From the Linux image[^image] and Main_MiSTer[^main-menu][^main-input]:
 # D-Bus client (`dbus.rs`)
 
 The study rejected `zbus` (+1.12 MB, an async executor) and libdbus-based
-crates (C)[^study].
+crates (C).
 
 * **Connection**: `Connection::system()` (`DBUS_SYSTEM_BUS_ADDRESS`, else
   `/run/dbus/system_bus_socket`) or `Connection::open(address)`
@@ -382,8 +378,6 @@ under `qemu-arm` (`scripts/test-arm.sh`):
 * The System information page can show the paired and connected counts
   by starting a short-lived `Bluetooth` only when that page is open.
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^image]: Linux_Image_creator_MiSTer
 [^main-menu]: Main_MiSTer menu.cpp

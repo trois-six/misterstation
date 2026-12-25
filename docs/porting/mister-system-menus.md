@@ -5,8 +5,6 @@ description: The SYSTEM SETTINGS screens of the MiSTer system integration (netwo
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: network, resource: /porting/mister-system-network.md, title: "Porting notes: MiSTer Wi-Fi and network configuration" }
   - { id: bluetooth, resource: /porting/mister-system-bluetooth.md, title: "Porting notes: MiSTer Bluetooth" }
@@ -19,7 +17,7 @@ sources:
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
   - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output (phase 1)" }
-  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: perf-baseline, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: app-guis-menu, resource: /porting/app-guis-menu.md, title: "Main menu and settings menus porting notes" }
   - { id: b-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openNetworkSettings, openWifiNetworks, getCountryCodes)" }
   - { id: b-wifi, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiWifi.cpp", title: "Batocera GuiWifi.cpp" }
@@ -39,7 +37,7 @@ hides them; feature `mister-system`) built on the backends of
 Batocera's menu structure and texts[^b-menu], keep ES's menu look and are
 built with the `GuiSettings` framework[^menus]. The owner's decisions:
 everything in MiSTerStation's UI, controllers and Bluetooth pairing
-included[^decisions], as the study proposed[^study].
+included, as the study proposed.
 
 | File | Content |
 |---|---|
@@ -261,7 +259,7 @@ Then two more groups, read with the pads:
 
 A pad's menu: MISTERSTATION CONFIGURATION (its `es_input.cfg`
 configuration; ES CONFIGURATION before the owner's decision to name
-MiSTerStation everywhere[^decisions]), MISTER MAPPING (`DEFINED`, `MAIN'S
+MiSTerStation everywhere), MISTER MAPPING (`DEFINED`, `MAIN'S
 DEFAULT`, `UNREADABLE`, `NOT A MISTER INPUT DEVICE` for a device the
 event source cannot describe), CONTROLLER `NOT CONNECTED` for a pad of
 `es_input.cfg`, PER-CORE MAPPINGS (count of the per-core files made in
@@ -678,10 +676,10 @@ VIDEO & AUDIO also holds the INI's lines and the file lists; nothing is
 kept after a screen closes, except the updates' last check result and
 offered Linux release (a few hundred bytes) and a running job's state.
 
-## Performance and the free-when-unused review (wave 6)
+## Performance
 
-Group I of the [performance baseline](../research/performance-baseline.md)[^perf-baseline]
-(scenario `mister-menus`); nothing visible changes.
+Measured with the `mister-menus` scenario of the profiling
+harness[^perf-baseline].
 
 Changed:
 
@@ -1218,8 +1216,6 @@ the waker posting one pump per burst.
   (`bt_auto_disconnect`, `bt_reset_before_pair`, `player_N_controller`)
   are in VIDEO & AUDIO > INPUT; NETWORK SHARES is in STORAGE.
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^network]: Porting notes: MiSTer Wi-Fi and network configuration
 [^bluetooth]: Porting notes: MiSTer Bluetooth
@@ -1235,7 +1231,7 @@ the waker posting one pump per burst.
 [^settings]: Porting notes: MiSTer system settings writers
 [^update]: Porting notes: native MiSTer updater
 [^main-menu]: Main_MiSTer menu.cpp (System Settings storage entries)
-[^perf-baseline]: Performance baseline (wave 6, phase A)
+[^perf-baseline]: Performance: what a DE10-Nano can do
 [^app-guis-menu]: Main menu and settings menus porting notes
 [^main-cfg]: Main_MiSTer cfg.cpp (cfg_parse, ini_parse, cfg_get_name, cfg_error)
 [^main-scripts]: Main_MiSTer menu.cpp at ac2e102 (MENU_SYSTEM_SUB_SCRIPTS, MENU_SCRIPTS_PRE, MENU_SCRIPTS_FB, MENU_SCRIPTS_FB2), file_io.cpp (ScanDirectory, DirentComp, get_display_name, FileSaveConfig), video.cpp (video_chvt, video_fb_enable, video_cmd), input.cpp (pad keys while the framebuffer is shown)

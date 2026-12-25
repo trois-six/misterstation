@@ -5,8 +5,6 @@ description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.cpp", title: "Main_MiSTer cfg.cpp (ini_vars, ini_getline, ini_parse_var, ini_parse_numeric)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/video.cpp", title: "Main_MiSTer video.cpp (vmodes, parse_custom_video_mode, video_gain_offset, filters)" }
@@ -26,8 +24,7 @@ sources:
 
 # Scope
 
-Wave 2 of the [system integration study](../research/mister-system.md)[^study]:
-the settings writers that only write to the exFAT card (`/media/fat`),
+The settings writers that only write to the exFAT card (`/media/fat`),
 never to the read-only root. No GUI yet: these are the backend APIs the
 system menus will call. Everything is in `src/app/mister/system/`, behind
 the `mister-system` feature, like the [foundations](mister-system.md)[^foundations].
@@ -177,7 +174,7 @@ back.
 group, in its order: video output, analog output, picture, audio, menu
 and OSD, boot, input, HDMI-CEC. `menu_options(OptionGroup::Expert)`
 returns every other option of `INI_VARS`, in Main's order, so every
-option is reachable ("everything in MiSTerStation's UI"[^decisions]).
+option is reachable ("everything in MiSTerStation's UI").
 `hdmi_audio_96k` is in both video output and audio, as in the study.
 
 # File options (`output.rs`)
@@ -212,7 +209,7 @@ The video modes it classified are checked by `validate` (see
 # Time zone (`timezone.rs`)
 
 * `/etc/localtime` links to `/media/fat/linux/timezone`, a copy of a
-  `/usr/share/zoneinfo/posix/<Region>/<City>` file[^study].
+  `/usr/share/zoneinfo/posix/<Region>/<City>` file.
 * `regions` (top-level directories) and `zones(region)` (files or links
   to files below it, `Argentina/Buenos_Aires` included) are
   `timezone.sh`'s two menus[^scripts]; top-level files (`UTC`, `GB`) are
@@ -430,8 +427,6 @@ The video modes it classified are checked by `validate` (see
 * `MiSTer.ini` edits on exFAT: atomic rename, `MiSTer.ini.bak`, Main
   reading the result after `load_core menu.rbf`.
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^main-cfg]: Main_MiSTer cfg.cpp
 [^main-video]: Main_MiSTer video.cpp

@@ -5,8 +5,6 @@ description: API, cost and Main_MiSTer behaviors reproduced by the foundations o
 tags: [porting, mister, system, mister-ini, network, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.cpp", title: "Main_MiSTer cfg.cpp (ini_vars, ini_getline, ini_get_section, ini_parse_var, cfg_parse, cfg_get_name)" }
   - { id: main-cfg-h, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.h", title: "Main_MiSTer cfg.h (cfg_t field sizes)" }
   - { id: main-user-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/user_io.cpp", title: "Main_MiSTer user_io.cpp (altcfg, core names)" }
@@ -16,15 +14,18 @@ sources:
   - { id: main-audio, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/audio.cpp", title: "Main_MiSTer audio.cpp (set_volume, Volume.dat)" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (linux.img: /MiSTer.version, /etc/fstab)" }
   - { id: rtnetlink, resource: "https://man7.org/linux/man-pages/man7/rtnetlink.7.html", title: "rtnetlink(7)" }
+  - { id: linux-kernel, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/3726e2ebac45f7856892f418be01d821d1d72345", title: "Linux-Kernel_MiSTer at 3726e2e (init/do_mounts.c, MiSTer_defconfig)" }
+  - { id: linux-image, resource: "https://github.com/MiSTer-devel/Linux_Image_creator_MiSTer/tree/f86912bf2b1889489f323874248811864fd45f81", title: "Linux_Image_creator_MiSTer at f86912b (create_img.sh, rootfs, u-boot)" }
+  - { id: linux-release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (linux.img: /etc/inittab, /etc/fstab, /etc/init.d)" }
+  - { id: linux-downloader, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/src/downloader/constants.py", title: "Downloader_MiSTer constants.py (FILE_Linux_user_files)" }
 ---
 
 # Scope
 
 `src/app/mister/system/` is not an ES file. It holds the foundations of
-the Batocera-style system menus on MiSTer, wave 1 of the
-[system integration study](../research/mister-system.md)[^study]: everything
-read-only, nothing written outside `/tmp`. The menus themselves come
-later; this wave exposes the APIs they call.
+the Batocera-style system menus on MiSTer: everything here is
+read-only, nothing is written outside `/tmp`. The menus
+([notes](mister-system-menus.md)) call these APIs.
 
 | File | Content |
 |---|---|
@@ -249,6 +250,53 @@ From `cfg.cpp`[^main-cfg] and `cfg.h`[^main-cfg-h]:
   use Rust's correctly rounded parser, like glibc.
 * `DEBUG` redirects Main's `stdout`; here it is only a value.
 
+# The MiSTer Linux system
+
+What the code of this directory relies on, from the kernel, the image and
+the updater MiSTer ships[^linux-kernel][^linux-image][^linux-release][^linux-downloader].
+
+**Boot.** u-boot reads `/linux/u-boot.txt` as environment variables (the
+MAC address is one), then starts `/linux/zImage_dtb` with
+`root=/dev/mmcblk0p1 loop=linux/linux.img ro mem=511M`. The root file system
+is therefore a file on the card: MiSTer's kernel mounts the exFAT
+partition, loop-mounts `linux.img` (ext4) from it on `/dev/loop8`, and
+bind-mounts the card at `/media/fat`. Three things follow:
+
+* `/proc/mounts` names the card's source `/dev/root`, not `/dev/mmcblk0p1`;
+* the root is read-only. A change under `/etc` needs a read-write remount
+  (`root_rw.rs`). `/etc/profile` does one at every login, and nothing
+  reverts it before the next boot, so the root may already be writable;
+* `mem=511M` keeps the upper half of the memory out of Linux, for the FPGA.
+
+`/tmp`, `/run` and `/var/lib/samba` are in RAM, and so are the logs and
+`/etc/resolv.conf` (a link to `/tmp/resolv.conf`).
+
+**Init.** BusyBox init starts Main_MiSTer first, before the init scripts:
+the network, Bluetooth and the clock come up while the menu is already on
+screen. It also starts a loop that calls `sync` every 5 seconds, and a
+login prompt on `tty1`, the console MiSTerStation draws over. The init
+scripts then start udev, D-Bus, the network (`S40network`, `S41dhcpcd`),
+Bluetooth, `ntpd`, FTP and SSH, Samba only when
+`/media/fat/linux/samba.sh` exists, and last
+`/media/fat/linux/user-startup.sh`, which starts MiSTerStation at boot.
+
+**Kernel.** It has CIFS, NFS, exFAT, FUSE and the RTC chips' drivers. It has
+no IPv6, no TUN device and no temperature sensor for this board.
+
+**What a Linux update keeps.** An update replaces `linux.img`, so
+everything under `/etc` goes back to the image's content, except what is
+kept on the card:
+
+| Setting | Where it is kept | After a Linux update |
+|---|---|---|
+| Wi-Fi networks, time zone, MAC address, Bluetooth pairings, Samba, boot hooks | files of `/media/fat/linux/`, used from there | kept |
+| `hostname`, `hosts`, `interfaces`, `resolv.conf`, `dhcpcd.conf`, `fstab` | `/etc`; a copy in `/media/fat/linux/`, if there is one | the copy goes into the new image |
+| Root password, SSH and FTP on or off, NTP servers | `/etc` only | lost by MiSTer; MiSTerStation applies its saved ones again ([services notes](mister-system-services.md)) |
+| Main's settings | `/media/fat/config/`, `MiSTer.ini` | kept |
+
+This is why a change of the hostname or of the address is written twice,
+in `/etc` and in `/media/fat/linux/`.
+
 # Tests
 
 46 unit tests, run on the host and under `qemu-arm`
@@ -273,7 +321,6 @@ To check on a DE10-Nano: netlink events at DHCP lease time and Wi-Fi
 association, `read_altcfg` on `/dev/mem`, the remount flags on the real
 loop root (wave 5), the 64 KiB worker stack in release builds.
 
-[^study]: Native MiSTer Linux system integration
 [^main-cfg]: Main_MiSTer cfg.cpp
 [^main-cfg-h]: Main_MiSTer cfg.h
 [^main-menu]: Main_MiSTer menu.cpp
@@ -281,3 +328,7 @@ loop root (wave 5), the 64 KiB worker stack in release builds.
 [^main-audio]: Main_MiSTer audio.cpp
 [^release]: MiSTer Linux release 260912
 [^rtnetlink]: rtnetlink(7)
+[^linux-kernel]: Linux-Kernel_MiSTer at 3726e2e
+[^linux-image]: Linux_Image_creator_MiSTer at f86912b
+[^linux-release]: MiSTer Linux release 260912
+[^linux-downloader]: Downloader_MiSTer constants.py

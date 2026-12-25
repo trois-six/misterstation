@@ -5,8 +5,6 @@ description: How MiSTerStation checks and installs Downloader's databases itself
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
   - { id: dl-readme, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/README.md", title: "Downloader_MiSTer README (options)" }
@@ -42,12 +40,11 @@ sources:
 # Scope
 
 `src/app/mister/system/update/` is not an ES file. It is the native
-updater of the system integration, waves 6 and 7 of the
-[study](../research/mister-system.md)[^study]: MiSTerStation checks and
+updater of the system integration: MiSTerStation checks and
 installs the cores, MRAs, Main_MiSTer, `menu.rbf` and every other file of
 the databases listed in `downloader.ini`, and the Linux image, and keeps
 **Downloader's local store in Downloader's own format**, so Downloader and
-Update_All stay usable afterwards[^decisions]. Downloader is GPL-3.0: the
+Update_All stay usable afterwards. Downloader is GPL-3.0: the
 behavior and the file formats are re-implemented from its documentation
 and from what it does to a card and to its store, checked by differential
 tests against Downloader itself; no code is copied.
@@ -191,7 +188,7 @@ entry point the GUIs need.
 
 Feature Y12, Batocera's `CheckUpdatesComponent`[^bato-network-thread]
 run by its `WatchersManager`[^bato-watchers], decided by the owner on
-2026-11-29[^decisions] (an exception to the air-gap rule's "no network
+2026-11-29 (an exception to the air-gap rule's "no network
 access on its own"). The schedule is `app::update_check` (every
 installation); on MiSTer it runs `auto_check.rs`.
 
@@ -216,7 +213,7 @@ with the running version (`CARGO_PKG_VERSION`); only a later one is
 reported. `MISTERSTATION_RELEASES_URL` replaces the address (a server,
 or a path or `file://` on the SD card or a USB drive, for tests and
 air-gapped checks). It is only reported: installing MiSTerStation from
-the UI is not implemented ([follow-ups](follow-ups.md)).
+the UI over the network is not implemented ([known limits](follow-ups.md)).
 
 The systems catalogue (MiSTer only): the release's description lists its
 assets, so the catalogues it carries (`mister-catalogue-<revision>.cfg`
@@ -1639,8 +1636,6 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
   files added, 151 updated, 67 removed, among them ten Distribution
   files of `games/` it no longer lists, as Downloader removes them).
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^dl-readme]: Downloader_MiSTer README (options)

@@ -16,6 +16,7 @@ sources:
   - { id: arm-mmu, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/MiSTer-v6.18/arch/arm/mm", title: "MiSTer's Linux 6.18: arch/arm/mm/mmu.c (phys_mem_access_prot), cache-l2x0.c (l2c210_sync), asm/barrier.h (wmb with an outer cache)" }
   - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver (mode parameter, mmap of smem_len)" }
   - { id: sdl-evdev-kbd, resource: "https://github.com/libsdl-org/SDL/blob/release-2.26.4/src/core/linux/SDL_evdev_kbd.c", title: "SDL 2.26.4 SDL_evdev_kbd.c (the console keyboard's mute and emergency cleanup; vendored by sdl2-sys 0.38.0)" }
+  - { id: menu-clear, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/blob/fa83dc15b9545b58021f62738f0d69bba71ab187/menu.sv", title: "Menu_MiSTer menu.sv (the memory clear, paused while the framebuffer is shown)" }
 ---
 
 # MiSTer FPGA compositor
@@ -72,6 +73,7 @@ own pixels (see [Free when unused](#free-when-unused)).
   separate file stays, and the official menu remains the fallback. The
   price is one more core load, about a second, each time MiSTerStation
   takes the screen on the official menu.
+* **The SDRAM add-on is not used.** Not every MiSTer has one.
 * **HDMI only.** The analog output for a CRT stays with the official menu
   core (see the [CRT notes](mister-crt.md)).
 
@@ -116,7 +118,7 @@ pixels (see [Visible differences](#visible-differences-from-the-software-path)).
 | `core/video/decoder.rs`, `core/video/ffmpeg.rs`, `core/components/video_component.rs` | The 4:2:0 planes copied into the core's buffers; the player's choice between the layer and a texture |
 
 The renderer's side of the motion frames, the pages and the backgrounds
-is described in the [backend notes](backend-native.md).
+is described in the [motion notes](software-renderer-motion.md).
 
 ## Memory map
 
@@ -141,6 +143,13 @@ clears it with zeros when it is loaded, in about half a second;
 MiSTerStation writes there only once the status block says the clear is
 over (state bit 11), and forgets what it stored when the core is loaded
 again.
+
+The clear is for the games. Some cores misbehave on what another core left
+in memory, and the official menu cleans it in the background: one write
+every 32 clocks, so 21.5 s before the first byte of DDR3 and 172 s for a
+round, and only while Main's framebuffer is hidden[^menu-clear]. Under
+MiSTerStation, which shows that framebuffer all the time, it would never
+finish. Our core clears at full speed instead, once, at its load.
 
 # Talking to the core
 
@@ -440,7 +449,7 @@ of both, and the scanout of the UI falls from 498 to 132 MB/s. Still
 frames, a scrolling list and the first frame of any change stay at 1080p,
 and the frame after the motion is a whole 1080p repaint. An animation that
 never stops stays at 960x540. The rule and the drawing are in the
-[backend notes](backend-native.md).
+[motion notes](software-renderer-motion.md).
 
 **Where the frame goes** (`fbdev/half_pages.rs`): the top-left corner of
 the page the core does not show, with the framebuffer's stride. The table
@@ -747,7 +756,8 @@ The VLC player, not built for MiSTer, never uses it.
 # Pictures under the UI
 
 The renderer finds these in the display list, whatever the theme or the
-view. Its rules are in the [backend notes](backend-native.md). All of them
+view. Its rules are in the
+[motion notes](software-renderer-motion.md#pictures-taken-out-of-the-frame). All of them
 need two UI pages, no video playing, a framebuffer keeping the alpha, no
 rotation and no screen effect. The frame's list then loses the pictures,
 the UI is premultiplied over them, and the table changes the layers with
@@ -967,3 +977,4 @@ None: this has no ES counterpart.
 [^arm-mmu]: MiSTer's Linux 6.18, `arch/arm/mm`
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
 [^sdl-evdev-kbd]: SDL 2.26.4 SDL_evdev_kbd.c
+[^menu-clear]: Menu_MiSTer menu.sv

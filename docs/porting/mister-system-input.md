@@ -5,8 +5,6 @@ description: Main_MiSTer's controller mapping files (binary layout, names, devic
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/input.cpp", title: "Main_MiSTer input.cpp (devInput, load_map, save_map, get_unique_mapping, get_map_name, def_mmap, input_cb, mergedevs, device opening)" }
   - { id: main-input-h, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/input.h", title: "Main_MiSTer input.h (SYS_BTN_*, SYS_AXIS*, KEY_EMU)" }
   - { id: main-joymapping, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/joymapping.cpp", title: "Main_MiSTer joymapping.cpp (read_buttons, map_joystick)" }
@@ -29,7 +27,7 @@ sources:
 
 `src/app/mister/system/input_map/` is not an ES file. It implements the
 owner's decision that controllers are configured in MiSTerStation, which
-also writes Main_MiSTer's mapping files[^decisions], so the user never
+also writes Main_MiSTer's mapping files, so the user never
 defines a pad in Main's OSD; and the reverse, so a pad already defined in
 Main's OSD works in MiSTerStation without going through ES's input
 configuration screen.
@@ -284,7 +282,7 @@ written for console cores in general. It does not need to: writing the
 system mapping changes every core that has no per-core file. Per-core
 files the user made in Main's OSD override it; `MapFiles::device_files`
 lists them and `delete_map` removes them (a "reset" with confirmation, as
-the study proposed[^study]): CONTROLLERS > a pad > PER-CORE MAPPINGS
+the study proposed): CONTROLLERS > a pad > PER-CORE MAPPINGS
 deletes one core's (`delete_map(core_map_name(core, id, modded))`, both
 names and locations, as Main's `delete_map(get_map_name(dev, 0))`) or
 every core's. For arcade games, the `.mra` gives the names, so
@@ -610,8 +608,6 @@ the skip list); nothing is kept between calls.
 * The `gamecontrollerdb` files of the real MiSTer Linux release (path,
   size, read time).
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^main-input]: Main_MiSTer input.cpp (devInput, load_map, save_map, get_unique_mapping, get_map_name, def_mmap, input_cb, mergedevs, device opening)
 [^main-input-h]: Main_MiSTer input.h (SYS_BTN_*, SYS_AXIS*, KEY_EMU)
 [^main-joymapping]: Main_MiSTer joymapping.cpp (read_buttons, map_joystick)

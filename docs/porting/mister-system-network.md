@@ -5,8 +5,6 @@ description: Native wpa_supplicant control client, first-time Wi-Fi configuratio
 tags: [porting, mister, system, network, wifi, wpa_supplicant, dhcpcd, hostname]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (linux.img: /etc/dhcpcd.conf, /etc/hostname, /etc/hosts, /etc/network/interfaces, /etc/init.d/S41dhcpcd, /sbin/dhcpcd; linux/_wpa_supplicant.conf)" }
   - { id: image, resource: "https://github.com/MiSTer-devel/Linux_Image_creator_MiSTer/tree/f86912bf2b1889489f323874248811864fd45f81", title: "Linux_Image_creator_MiSTer at f86912b (create_img.sh, addon.tar: etc/network/interfaces)" }
@@ -18,9 +16,7 @@ sources:
 
 # Scope
 
-Waves 3 (Wi-Fi) and the network part of wave 5 (root file system
-writers) of the [system integration study](../research/mister-system.md)[^study],
-on top of the [foundations](mister-system.md)[^foundations]. No
+Wi-Fi, and the network files of the root file system, on top of the [foundations](mister-system.md)[^foundations]. No
 GUI: these are the backend APIs the network menus will call. Not ES files.
 
 | File | Content |
@@ -303,7 +299,6 @@ To validate on a DE10-Nano:
 * dhcpcd `SIGHUP` re-applying a static address and DNS on `eth0` and
   `wlan0`, the new hostname announced, the copies surviving a Linux update.
 
-[^study]: Native MiSTer Linux system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^release]: MiSTer Linux release 260912
 [^image]: Linux_Image_creator_MiSTer

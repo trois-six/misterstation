@@ -5,7 +5,6 @@ description: How MiSTerStation's SYSTEM SETTINGS > DISPLAY turns and moves its s
 tags: [porting, mister, display, rotation, crt, analog, 15khz, 240p, mister-ini, menu-core]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-scripts-discs-crt.md, title: "MiSTer scripts, physical discs and analog CRT output without a Main fork" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/video.cpp", title: "Main_MiSTer video.cpp at ac2e102 (video_fb_config: con_crt, fb_write_module_params, video_cmd)" }
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/cfg.cpp", title: "Main_MiSTer cfg.cpp at ac2e102 (ini_get_section, fb_terminal 0-2)" }
   - { id: menu, resource: "https://github.com/MiSTer-devel/Menu_MiSTer/tree/fa0127c77c2ddb80e3aaf77fb73fb2c725f2e879", title: "Menu_MiSTer (rtl/console_out.sv, menu_20261010.rbf and later)" }
@@ -15,12 +14,12 @@ sources:
   - { id: main-osd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/osd.cpp", title: "Main_MiSTer osd.cpp at ac2e102 (OsdGetRotation, osd_enable)" }
   - { id: main-ini, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/MiSTer.ini", title: "Main_MiSTer MiSTer.ini at ac2e102 (osd_rotate)" }
   - { id: degauss, resource: /porting/degauss-small-features.md, title: "Porting notes: Degauss's small features" }
+  - { id: main-nag, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/menu.cpp", title: "Main_MiSTer menu.cpp at ac2e102 (vga_nag)" }
 ---
 
 # Scope
 
-The CRT part of the [scripts, discs and CRT study](../research/mister-scripts-discs-crt.md)[^study]:
-the display rows (S) and the CRT output's phase 1 (M), with stock
+The display rows (S) and the CRT output's phase 1 (M), with stock
 Main_MiSTer and the official menu core. Phase 2 (an analog reader in
 MiSTerStation's own menu core: 480i, tear-free pages, FPGA layers with
 a CRT) is a later task. The owner's decisions: 240p (15 kHz) by default,
@@ -205,6 +204,22 @@ needs for it, are in
 * No FPGA layers (videos and backgrounds drawn by the CPU, at 640x480:
   59 % of the official core's default 960x540).
 
+## The other analog routes
+
+Main has two more ways to get a picture on the analog port. CRT OUTPUT
+uses neither:
+
+* `vga_scaler=1` sends the scaler's output to both ports. They then share
+  one timing: a 15 kHz `video_mode` suits the CRT and leaves the TV without
+  a picture. It is the right choice for a VGA monitor;
+* `direct_video=1` is for an HDMI to VGA adapter: the HDMI port then
+  carries the picture of the analog screen, not one for a TV.
+
+`fb_terminal=2` changes only the menu core, and both screens work. Main
+also skips the "If you see this, then you need to modify MiSTer.ini"
+box in that case (`vga_nag`)[^main-nag], which would otherwise cover the
+analog picture.
+
 # Costs
 
 * CRT output OFF, HDMI only: per acquisition, one more read of the
@@ -309,7 +324,6 @@ MiSTerStation stopped, `MiSTer.ini` byte-identical, no `MiSTer.ini.bak`
 or record left. The analog picture itself (geometry, colours through Y/C
 adapters, tearing) is still to check with a CRT on the analog output.
 
-[^study]: MiSTer scripts, physical discs and analog CRT output without a Main fork
 [^main-video]: Main_MiSTer video.cpp at ac2e102 (video_fb_config: con_crt, fb_write_module_params, video_cmd)
 [^main-cfg]: Main_MiSTer cfg.cpp at ac2e102 (ini_get_section, fb_terminal 0-2)
 [^menu]: Menu_MiSTer (rtl/console_out.sv, menu_20261010.rbf and later)
@@ -319,3 +333,4 @@ adapters, tearing) is still to check with a CRT on the analog output.
 [^main-osd]: Main_MiSTer osd.cpp at ac2e102 (OsdGetRotation, osd_enable)
 [^main-ini]: Main_MiSTer MiSTer.ini at ac2e102 (osd_rotate)
 [^degauss]: Porting notes: Degauss's small features
+[^main-nag]: Main_MiSTer menu.cpp at ac2e102

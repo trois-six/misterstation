@@ -5,7 +5,6 @@ description: How MiSTerStation plays and copies a game disc from a USB optical d
 tags: [porting, mister, physical-disc, cdrom, optical-drive, fuse, cue, redump, rip, degauss, uevent]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-scripts-discs-crt.md, title: "MiSTer scripts, physical discs and analog CRT output without a Main fork (2. Physical discs)" }
   - { id: main-psx, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/support/psx/psx.cpp", title: "Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_cd, psx_mount_save, sbi.zip)" }
   - { id: main-saturn, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/support/saturn/saturncdd.cpp", title: "Main_MiSTer support/saturn/saturncdd.cpp (LoadCUE, sgets)" }
   - { id: main-megacd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/support/megacd/megacdd.cpp", title: "Main_MiSTer support/megacd/megacdd.cpp (the cue reader the Mega CD and Neo Geo CD share)" }
@@ -17,12 +16,12 @@ sources:
   - { id: ra, resource: /porting/batocera-retroachievements.md, title: "Porting notes: Batocera RetroAchievements (the hash rules)" }
   - { id: game-drives, resource: /porting/mister-game-drives.md, title: "Porting notes: game drives on MiSTer (the block uevents)" }
   - { id: unpack, resource: /porting/mister-unpack.md, title: "Porting notes: archived games on MiSTer (discs launched from /tmp, the safe writes)" }
+
 ---
 
 # Scope
 
-Section 2 of the [scripts, discs and CRT study](../research/mister-scripts-discs-crt.md)[^study]:
-a game disc in a USB optical drive played by its system's MiSTer core,
+A game disc in a USB optical drive played by its system's MiSTer core,
 or copied to the library, with **stock Main_MiSTer** (no Main fork, no
 third-party "physical disc" provider). The owner's answers (2026-12-14
 to 2026-12-17): like Degauss[^degauss], an option off by default; a
@@ -180,6 +179,17 @@ choices are copied).
 else its label and a short id (the hash's first 8 digits, else the
 table of contents'), else the console and the short id: the same at
 every insertion, so Main's saves follow the disc.
+
+## Why a file system
+
+Stock Main has no access to a physical drive: nothing in it opens
+`/dev/sr*`. Its CD cores ask Main for sectors, and Main reads them from a
+`.cue` or `.chd` file with ordinary `open` and `read` calls while the game
+runs. The core cannot tell an image from a disc, and an MGL may name a
+file anywhere. So a file system that shows the disc as a `.cue` and its
+tracks is enough, with Main and the cores unchanged. The kernel has FUSE
+but the image has no `fusermount`: MiSTerStation, which runs as root,
+mounts it itself.
 
 ## Serving
 
@@ -401,7 +411,6 @@ LIBRARY of a whole disc (time, and the MD5s against Redump's).
 4. A disc game does not count in a game list's play count (it has no
    entry): wanted, or should LAUNCH add the disc to a list?
 
-[^study]: MiSTer scripts, physical discs and analog CRT output without a Main fork (2. Physical discs)
 [^main-psx]: Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_cd, psx_mount_save, sbi.zip)
 [^main-saturn]: Main_MiSTer support/saturn/saturncdd.cpp (LoadCUE, sgets)
 [^main-file-io]: Main_MiSTer file_io.cpp (FileOpenEx, FileGenerateSavePath)
@@ -411,3 +420,4 @@ LIBRARY of a whole disc (time, and the MD5s against Redump's).
 [^ra]: Porting notes: Batocera RetroAchievements (the hash rules)
 [^game-drives]: Porting notes: game drives on MiSTer
 [^unpack]: Porting notes: archived games on MiSTer
+

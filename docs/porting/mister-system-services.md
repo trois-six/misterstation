@@ -5,8 +5,6 @@ description: Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the
 tags: [porting, mister, system, services, ssh, ftp, samba, security, cifs, batocera]
 status: draft
 sources:
-  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
-  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
   - { id: scripts, resource: "https://github.com/MiSTer-devel/Scripts_MiSTer/tree/5005d03c43758b1a2cce61ae1a8c1d38b1fe34fa", title: "Scripts_MiSTer at 5005d03 (ssh_on/off.sh, ftp_on/off.sh, samba_on/off.sh, firewall_on.sh, security_fixes.sh, cifs_mount.sh 2.2.5, cifs_umount.sh 2.2.2)" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (linux.img: /etc/init.d, /etc/shadow, /etc/proftpd.conf, /etc/ntp.conf, /etc/ssh; linux/_samba.sh)" }
@@ -14,15 +12,14 @@ sources:
   - { id: cifs, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/smb/client/fs_context.c", title: "Linux 6.18 SMB client mount options (password comma escaping)" }
   - { id: shacrypt, resource: "https://www.akkadia.org/drepper/SHA-crypt.txt", title: "Unix crypt using SHA-256 and SHA-512 (Ulrich Drepper)" }
   - { id: keygen, resource: "https://man.openbsd.org/ssh-keygen.1", title: "ssh-keygen(1) (-A, -f prefix)" }
-  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: perf-baseline, resource: /performance.md, title: "Performance: what a DE10-Nano can do" }
   - { id: proc-array, resource: "https://github.com/torvalds/linux/blob/v6.18/fs/proc/array.c", title: "Linux 6.18 fs/proc/array.c (proc_task_name, do_task_stat)" }
 ---
 
 # Scope
 
-Wave 5 of the [system integration study](../research/mister-system.md)[^study],
-without the network configuration (hostname, static IP, DNS, MAC), which
-has its own notes. The owner's decisions apply[^decisions]: services are
+The MiSTer's services, security and network shares, without the network configuration (hostname, static IP, DNS, MAC), which
+has its own notes. The owner's decisions apply: services are
 started and stopped by running their own binaries, never a script;
 settings lost by Linux updates are copied under `/media/fat/linux/` and
 re-applied at boot; CIFS shares are mounted by MiSTerStation from the
@@ -62,10 +59,9 @@ study). Nothing calls these modules yet, so the ARM build does not contain
 them (LTO); once the menus call everything, the estimate is +40 to 70 KB
 of armv7 code.
 
-# Performance (wave 6)
+# Performance
 
-Group I of the [performance baseline](../research/performance-baseline.md)[^perf-baseline];
-the results are the same as before (tests compare both ways).
+Measured with the profiling harness[^perf-baseline].
 
 * **Process scans read `comm`, not `stat`** (`services::processes_named`,
   `for_each_process`). Finding the daemons read and parsed every
@@ -425,8 +421,6 @@ To check on a DE10-Nano:
   Ethernet together;
 * a real Linux update followed by MiSTerStation's first start.
 
-[^study]: Native MiSTer Linux system integration
-[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^foundations]: Porting notes: MiSTer system integration foundations
 [^scripts]: Scripts_MiSTer at 5005d03
 [^release]: MiSTer Linux release 260912
@@ -434,5 +428,5 @@ To check on a DE10-Nano:
 [^cifs]: Linux 6.18 SMB client mount options
 [^shacrypt]: Unix crypt using SHA-256 and SHA-512
 [^keygen]: ssh-keygen(1)
-[^perf-baseline]: Performance baseline (wave 6, phase A)
+[^perf-baseline]: Performance: what a DE10-Nano can do
 [^proc-array]: Linux 6.18 fs/proc/array.c
