@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: Degauss's artwork sources (MiSTer Game Artwork Databases, Libretro) and the scraper's checked gamelist writes"
-description: How MiSTerStation adds Degauss's three artwork items to its scraper framework, the MiSTer Game Artwork Databases as a local scraper (MiSTer Artwork), libretro's databases and thumbnails as a scraper (Libretro), and one checked, backed-up gamelist write per scraping run, with their sources and licences, settings, menus, offline paths, costs, deviations and tests.
+title: "Artwork scrapers: MiSTer Game Artwork Databases and Libretro"
+description: "How games get their pictures and texts from the MiSTer Game Artwork Databases on the card or from libretro's databases, and how a scraping run writes its gamelists safely."
 tags: [porting, degauss, scrapers, artwork, libretro, mister, gamelist, offline]
 status: draft
 sources:
@@ -20,15 +20,14 @@ sources:
 
 # Scope
 
-The owner's decision of 2026-12-14 (Degauss parity, "artwork x3"): the
-three artwork items of Degauss[^degauss], re-implemented from its README
-(its code is not used), inside MiSTerStation's scraper framework
-([scrapers](app-scrapers.md)[^scrapers]): the SCRAPE FROM list, the
+Three artwork features of the Degauss frontend[^degauss], re-implemented
+from its README (its code is not used) inside MiSTerStation's scraper
+framework ([scrapers](app-scrapers.md)[^scrapers]): the SCRAPE FROM list, the
 manual search, the background scraper (SCRAPE NOW), the media
 downloads, the merge rules and the SCRAPER menu all work with them as
 with Batocera's engines.
 
-| Item | Engine / function | Code |
+| Feature | Where | Code |
 |---|---|---|
 | MiSTer Game Artwork Databases as a local scraper | SCRAPE FROM **MiSTer Artwork** | `src/app/scrapers/mister_artwork_scraper.rs` |
 | The databases installed or updated | OPTIONAL DATABASES > **GAME ARTWORK DATABASES** (MiSTer) | `src/app/guis/mister/artwork_databases.rs` |
@@ -54,7 +53,7 @@ them "installed by MiSTer's Update All and Downloader tools"[^degauss].
   of its picture), `gameinfo.tsv` (`key name year genre developer
   players`), `synopsis_<lang>.tsv` (`key synopsis`, up to six languages)
   and `manifest.tsv` (provenance)[^pack-format]. 39 systems, about
-  23,000 pictures per pack (snapshot of 7 October 2026).
+  23,000 pictures per pack.
 * **Keys**: No-Intro names (cartridges), Redump names (CDs), MAME parent
   set names (arcade, Neo Geo).
 * **Licence**: the repositories carry no licence file. The README
@@ -77,9 +76,7 @@ them "installed by MiSTer's Update All and Downloader tools"[^degauss].
   the name the database's with `&*/:`<>?\|"` as `_`[^lr-docs]. The
   pictures' rights are their creators' (the project's credits).
 * Downloaded on request to the user's card, never shipped. The tests
-  build their databases with a small MessagePack writer
-  (`libretro_rdb::build`); one real database (Virtual Boy, 16 KB) was
-  read during development to check the reader, and is not committed.
+  build their own databases (`libretro_rdb::build`).
 * The RDB reader is MiSTerStation's own (no RetroArch code, no new
   dependency).
 
@@ -167,10 +164,9 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
   when on, which would add it back. A pack enabled in Update_All shows
   INSTALLED here and can be removed, one added here shows enabled in
   Update_All, and neither tool duplicates the other's (see
-  [Update_All's own files](mister-system-update.md#update_alls-own-files);
-  before 2026-12-18 they were written to `downloader.ini`, which
-  Update_All moves to its file at its next save, and which a removal here
-  still clears).
+  [Update_All's own files](mister-system-update.md#update_alls-own-files)).
+  A section found in `downloader.ini` itself works too: Update_All moves it
+  to its file at its next save, and a removal here clears it from both.
   START UPDATE then installs the pictures with the updater's progress, and
   later updates keep them current; without a network the update fails at
   once, as every update ([updater](mister-system-update.md)[^update]).
@@ -187,17 +183,14 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 
 # Libretro
 
-* **Manual searches** (the owner's decision of 2026-12-18): Libretro is
-  asked only when it is the selected engine (SCRAPE FROM) or ticked in
+* **Manual searches**: Libretro is asked only when it is the selected engine (SCRAPE FROM) or ticked in
   SCRAPER > INCLUDED SCRAPERS, as its first search of a system downloads
   that system's database; MiSTer Artwork, which reads the card, is
   included by default like Batocera's engines
   (`scraper::in_manual_search`, `MANUAL_OPT_IN`). The tick shown is that
   rule's result; Batocera's `DisabledManualScrapers` keeps its meaning
-  (the engines unticked: an engine named there is never asked) and is
-  read as before, so a value saved before (Libretro not named: ticked,
-  the former default) now leaves Libretro out unless it is selected. A
-  tick changed on Libretro is saved: ticked, in `EnabledManualScrapers`
+  (the engines unticked: an engine named there is never asked); a value
+  that does not name Libretro leaves it out unless it is selected. A tick changed on Libretro is saved: ticked, in `EnabledManualScrapers`
   (a MiSTerStation setting, empty by default); unticked, in
   `DisabledManualScrapers` (then left out even when selected). Left as
   shown, nothing is saved for it, so it keeps following SCRAPE FROM.
@@ -248,8 +241,8 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 * **ES**: GuiScraperMulti calls `updateGamelist` after every game it
   accepts[^es-multi]. **Batocera**: the background scraper journals each
   game in the recovery files and leaves the gamelists to the next save
-  (exit, UPDATE GAMELISTS)[^bat-threaded]; MiSTerStation ported that.
-* **Here** (Degauss: "at most one replacement per scrape run, after
+  (exit, UPDATE GAMELISTS)[^bat-threaded].
+* **MiSTerStation** (as Degauss: "at most one replacement per scrape run, after
   validating the complete proposed XML ... one timestamped ... `.bak`
   copy"[^degauss]): when a background run ends (finished, stopped or
   failed), each system it scraped has its gamelist written once
@@ -275,8 +268,8 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
   there plus one), not by their date, so a clock at 1970 (no battery, no
   network) or set back never makes two backups collide nor removes the
   newest; the date is for the reader only.
-* ES's other saves (exit, the metadata editor, `SaveGamelistsMode`
-  "always") are unchanged: no check, no backup.
+* The other saves (exit, the metadata editor, `SaveGamelistsMode`
+  "always") are ES's: no check, no backup.
 
 # Costs
 
@@ -293,7 +286,7 @@ these engines; the databases are dropped when the run ends
 (`scraper::release_local_databases`, also when the manual search screen
 closes).
 
-# Deviations and decisions
+# Deliberate differences from Degauss
 
 * Degauss uses the databases as a **data source** of its own (a system
   "on Artwork Pack" shows the pack's pictures in place, never written to
@@ -307,33 +300,13 @@ closes).
   name first and uses the CRC only when the name fails (see above).
 * Degauss keeps every backup; MiSTerStation keeps three.
 * Libretro is left out of manual searches unless it is the selected
-  engine or ticked (the owner's decision of 2026-12-18), so that a manual
+  engine or ticked, so that a manual
   search never downloads a database on its own; Degauss has no
   multi-engine manual search.
-* Not taken from Degauss: its per-system "Artwork Pack Match" overrides
-  (the manual search does that here), its pack health warnings, its
+* Degauss's per-system "Artwork Pack Match" overrides do not exist (the
+  manual search does that), nor do its pack health warnings and its
   "prepared" caches (nothing is prepared: the tables are read when a
   scrape needs them).
-
-# Verification
-
-Unit tests (`cargo test`): `local_db` (ROM identity with and without
-copier headers, zips, names, `file://` URLs, dates, the database cache
-and its kept failures, the threaded search), `mister_artwork_scraper`
-(every resolution step, MRA set names, siblings, manual searches, the UI
-language's description, a system without database, the pictures copied
-by the media downloads and a server's `file://` URL refused, the roots,
-Update_All's sections and styles, short rows), `libretro_rdb` (every
-MessagePack form, records, counts, malformed and deeply nested files),
-`scraper` (Libretro in manual searches only when selected or ticked,
-Batocera's exclusions read as before, what INCLUDED SCRAPERS saves),
-`libretro_scraper` (one download then the saved copy, names then CRCs,
-the offline failure kept, an invalid answer not kept, a local mirror,
-UPDATE THE DATABASES online and offline, platforms and thumbnail names),
-`http_req` (`file://` only when allowed, 404 for a missing file, paths),
-`gamelist` (a run's checked write and its backup, numbering, the bound,
-a clock at 1970 or set back, an invalid content refused),
-`artwork_databases` (row values). No test reaches the network.
 
 [^degauss]: Degauss README at 761a69f: Using MiSTer Game Artwork Databases, Scraping with ScreenScraper (gamelist backups), Scraping with Libretro (PolyForm Noncommercial: behaviour only)
 [^pack-format]: MiSTer Artwork Pack: format specification (layout, TSV files, resolution steps, shared catalogues, distribution)

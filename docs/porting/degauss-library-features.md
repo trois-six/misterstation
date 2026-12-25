@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
-title: "Porting notes: Degauss's library features (multi-game zips as folders, arcade games without ROMs hidden)"
-description: How MiSTerStation re-implements two library features of the Degauss MiSTer frontend from its documented behaviour, a zip holding several games shown as a folder of them and a zip holding one listed as that game, launched through Main_MiSTer's zip paths, and the arcade MRAs whose ROM zips are missing hidden from the game lists, with Degauss's rules, the deviations, the library index, the costs and the tests.
+title: "Multi-game zips as folders and arcade games without ROMs"
+description: "How the game lists can show a zip as the games it holds and hide the arcade games whose ROM files are missing, two optional features taken from the Degauss frontend."
 tags: [porting, degauss, mister, zip, arcade, mra, gamelist, library-index]
 status: draft
 sources:
@@ -14,8 +14,7 @@ sources:
 
 # Scope
 
-The owner's decision of 2026-12-14 ("every Degauss feature we lack"):
-two features of Degauss's library[^degauss], re-implemented from its
+Two features of the Degauss frontend's library[^degauss], re-implemented from its
 README and its ZIP notes[^degauss-zip] (its code is not used), on top of
 the 1:1 ES scan (`populateFolder`[^es-system]) and the MiSTer launcher.
 Neither changes what ES or Batocera does by default.
@@ -69,8 +68,8 @@ of the menu; a change reloads the game lists when the menu closes (the
   nor at a launch).
 * A zip holding one game lists that game in the zip's folder, by its
   path in the zip (`Game.zip/inner.sms`, `Game.zip/In/inner.sms`: the
-  same launch target as the zip had), its name the member's
-  (`inner`)[^degauss-zip]; the owner's decision of 2026-12-22.
+  same launch target as the zip's), its name the member's
+  (`inner`)[^degauss-zip].
 * Gamelist entries of the games bind to their full path
   (`./Pack.zip/Hand/Sonic.gg`, `./Game.zip/inner.sms`), a `<folder>` entry
   to the archive (`./Pack.zip`); an entry for a member that is not listed
@@ -111,10 +110,10 @@ limit lets the scan enter the zip as a folder:
 
 | Games in the zip | System listing `.zip` | Neo Geo (zip not named by the catalogue) |
 |---|---|---|
-| none | a game, as before (ES's rule) | not listed, as before |
+| none | a game (ES's rule) | not listed |
 | one | the game by its path in the zip (`Game.zip/inner.sms`), in the zip's folder | the game by its path in the zip (`Lone.zip/Only.neo`) |
 | several | a folder (`Pack.zip`) holding the games and their folders | the same |
-| unreadable | a game, as before | not listed |
+| unreadable | a game (ES's rule) | not listed |
 
 The folder and its games are "listed" (the gamelist reading finds them
 without a `stat`), named as ES names files (the stem: `Pack`, `Sonic`).
@@ -134,8 +133,8 @@ other file is keyed by its name, as in ES; the check costs a search for a
 ## Existing entries
 
 What binds to a zip's path when the switch is turned on, for a zip that
-holds one game (the owner accepted that links may be lost; the cheap,
-safe parts are kept):
+holds one game. What is cheap and safe to follow does; the rest comes back
+when the switch is turned off:
 
 | What | Switch on | Switch off again |
 |---|---|---|
@@ -155,9 +154,7 @@ turned on in between.
 Nothing rewrites `gamelist.xml` to move an entry: the user's file changes
 only through ES's and Batocera's normal saves. The gamelist tools keep
 both kinds of entries: UPDATE GAMELISTS' packing keeps an entry whose
-path goes through a zip that exists (no `stat` finds a member: before,
-it removed the entries of every game inside a zip, a bug of the first
-version fixed here), and CLEAN GAMELISTS keeps the entry of a zip listed
+path goes through a zip that exists (no `stat` finds a member), and CLEAN GAMELISTS keeps the entry of a zip listed
 as its game and those of a zip's games while the zip is listed whole.
 The launch target, so Main's saves and save states (named after the
 member), are the same either way.
@@ -172,9 +169,8 @@ a string search per path), and dropped after it.
 ## Deviations from Degauss
 
 * **Off by default** (Degauss always reads its zips): reading every zip's
-  central directory at a scan is I/O ES does not do, and the project's
-  rule is that an addition costs nothing until the user turns it on; the
-  small Degauss features are opt-in for the same reason.
+  central directory at a scan is I/O ES does not do, and an addition
+  costs nothing until the user turns it on.
 * **A damaged zip of a system listing zips stays listed** (Degauss skips
   it): ES lists files by their extension; the launch then reports the
   error. The Neo Geo's (not listed by ES) is left out, as Degauss.
@@ -192,17 +188,6 @@ a string search per path), and dropped after it.
   archive as one file).
 * **DELETE GAME** is not offered for a game of a zip (it is not a file of
   its own).
-
-## Owner decisions
-
-* 2026-12-14: both features, off by default.
-* 2026-12-22: a zip holding one game lists its game, as Degauss (the
-  first version kept the zip as one game); zip folders stay **off by
-  default**; the Neo Geo zips its catalogue does not name are listed by
-  their games (as folders, or the one game) as they are; a zip or MRA
-  edited in place (same name) is seen at the next scan (a folder change,
-  the setting changed, UPDATE GAMELISTS), as described in "The library
-  index".
 
 # Arcade games without ROMs
 
@@ -277,7 +262,7 @@ Free when unused: with both settings off, a scan reads the setting once
 per system holding a zip (or a top-level MRA), nothing else; no thread,
 no timer, nothing kept.
 
-On, estimated for the DE10-Nano (not measured on the board yet):
+On, estimated for the DE10-Nano:
 
 * **Zips**: per zip, one `open`, one `fstat`, a 22-byte read of the end
   record and one read of the central directory (about 100 bytes for a
@@ -297,30 +282,6 @@ On, estimated for the DE10-Nano (not measured on the board yet):
   and `hbmame` again (tens of milliseconds for 12,000 zips), and up to 16
   failed `stat`s find the MAME root.
 * **Launch** of a game of a zip: its central directory read once more.
-
-# Tests
-
-* `mister::zip_library::tests`: which systems, Main's split, the games
-  in order and the depth limit, every member rule, ambiguous groups, the
-  archive-level refusals, the limits, the check before a launch.
-* `mister::arcade_roms::tests`: the zips of an MRA (comments, CDATA,
-  entities, quoted `>`, parts outside a `<rom>`, data parts), the
-  systems, Main's MAME root order, presence from the listings (case,
-  `/hbmame/`, `../hbmame/`, alternatives, folders, embedded and unreadable
-  MRAs), the arcade folder as the root without a `mame` folder.
-* `system_data::tests::degauss`: the scan with the setting off and on
-  (folders, a one-game zip listed as its game, an unreadable zip, the
-  gamelist binding), the zip's entry given to its game, the game's own
-  entry first, a change saved to its own entry, the switch turned off
-  again, two zips holding members of the same name, the gamelist tools
-  keeping both kinds of entries,
-  ES's depth limit inside a zip, the Neo Geo's zips, the hidden MRAs and
-  the visible ones, the library index of a system without a gamelist (a
-  zip added and the setting make it stale; a content change waits for
-  the next scan).
-* `collection_system_manager::tests::custom_collections_find_zips_as_they_are_listed`.
-* `hasher::tests::games_inside_a_multi_game_zip`,
-  `mister::unpack::tests` (the launch path of a game of a zip).
 
 [^degauss]: Degauss README v1.3.4: ZIP libraries, Neo Geo ROM sets, Options → Library (PolyForm Noncommercial: behaviour only)
 [^degauss-zip]: Degauss docs/zip-libraries.md v1.3.4 (behaviour only)
