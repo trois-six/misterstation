@@ -1535,7 +1535,9 @@ pub(super) mod ui_side {
         let path = path.trim_end_matches(['\r', '\n']);
         let path = file_system_util::get_absolute_path(path, &file_system_util::get_cwd_path());
         for system in system_data::system_vector() {
-            if system.is_collection() || system.is_group_system() || !system.is_game_system() {
+            // (a group made of systems only is no game system; one that is a
+            // system too has its own games, upstream d1483762)
+            if system.is_collection() || !system.is_game_system() {
                 continue;
             }
             let files = system

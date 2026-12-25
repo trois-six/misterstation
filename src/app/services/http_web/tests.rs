@@ -166,6 +166,32 @@ fn lists_and_folders() {
     }
 }
 
+/// A system that is also the group of another (`megadrive` and
+/// `sega32x`): its own games are found and launched, the other's once.
+#[test]
+fn a_system_that_is_a_group_keeps_its_games() {
+    let web = Web::new(ApiConfig::default());
+    unload_systems();
+    load_systems(
+        &web.env,
+        &[
+            ("nes", "<group>nes</group>"),
+            ("snes", "<group>nes</group>"),
+        ],
+    );
+    let nes = ui_side::find_system("nes").unwrap();
+    assert!(nes.is_group_system() && nes.is_game_system());
+
+    assert_eq!(web.names(""), ["9d", "Alpha", "Beta <b>", "Élan"]);
+    crate::app::guis::test_util::ext::take_log();
+    for (file, name) in [("nes/a.nes", "Alpha"), ("snes/9d.nes", "9d")] {
+        let path = format!("{}/{file}", web.env.roms);
+        assert_eq!(web.post("/launch", &path).status, 200, "{file}");
+        let log = crate::app::guis::test_util::ext::take_log();
+        assert_eq!(log, [format!("launch {name}")]);
+    }
+}
+
 #[test]
 fn searches_filters_and_orders() {
     let web = Web::new(ApiConfig::default());

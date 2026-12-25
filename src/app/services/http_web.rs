@@ -493,11 +493,18 @@ fn find_folder(root: &FileDataRef, id: &str) -> Option<FileDataRef> {
 }
 
 /// Whether the games of `system` are searched when no system is named.
+///
+/// A group that is a system of its own holds its games and the folders of
+/// the systems it shows: these are not searched a second time.
 fn is_library(system: &SystemDataRef) -> bool {
-    system.is_game_system()
-        && !system.is_collection()
-        && !system.is_group_system()
-        && (system.is_visible() || system.is_group_child_system())
+    if system.is_collection() || !system.is_game_system() {
+        return false;
+    }
+    if system.is_group_child_system() {
+        let group = system.get_parent_group_system();
+        return std::rc::Rc::ptr_eq(&group, system) || !group.is_game_system();
+    }
+    system.is_visible()
 }
 
 /// Starts finding the list of `query`: its id and whether it is by name.
