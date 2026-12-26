@@ -374,7 +374,10 @@ def guard_clippy_pedantic(args):
 def guard_dead_code(args):
     need("cargo")
     need("rsync", "scripts/dead-code-probe.sh copies the crate with it")
-    out, _ = run(["sh", "-c", "scripts/dead-code-probe.sh 2>/dev/null"], env=pinned())
+    # (the compiler's messages, on stderr, only when it fails)
+    probe = ("e=$(mktemp); scripts/dead-code-probe.sh 2>\"$e\"; r=$?; "
+             "[ $r = 0 ] || tail -n 40 \"$e\"; rm -f \"$e\"; exit $r")
+    out, _ = run(["sh", "-c", probe], env=pinned())
     items = Counter()
     for line in out.splitlines():
         m = re.match(r"^(\S+):\d+ (.*)$", line)

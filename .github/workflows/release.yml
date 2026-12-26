@@ -20,9 +20,8 @@
 # that cannot be read is an error: a release always holds it. A run by hand
 # goes on without it, and without the fixture check, with a warning.
 #
-# Budget (GitHub Free, 2-vCPU runners): about 325 runner minutes per
-# release, about 110 of them the regression guards (the `guard_skip` input
-# leaves some out of a run by hand), estimated; see docs/development.md
+# The runner minutes are free on a public repository. The `guard_skip`
+# input leaves guards out of a run by hand; see docs/development.md
 # ("Continuous integration").
 name: release
 
@@ -298,13 +297,27 @@ jobs:
   # "Regression guards"): clippy pedantic counts, dead code, per-frame
   # allocations, the idle process, qemu-arm instruction counts, the
   # coverage floor with flaky reruns, a short run of every fuzz target.
-  # No tool may be missing (GUARD_REQUIRE=all).
+  # No tool may be missing (GUARD_REQUIRE=all). One runner per group: each
+  # leaves out the guards of the other groups, so that a guard no group
+  # names runs in all of them rather than in none.
   guard:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: light
+            others: insn,coverage,fuzz
+          - group: insn
+            others: clippy-pedantic,dead-code,alloc,idle,coverage,fuzz
+          - group: coverage
+            others: clippy-pedantic,dead-code,alloc,idle,insn,fuzz
+          - group: fuzz
+            others: clippy-pedantic,dead-code,alloc,idle,insn,coverage
     env:
       GUARD_REQUIRE: all
-      GUARD_SKIP: ${{ inputs.guard_skip }}
+      GUARD_SKIP: ${{ matrix.others }},${{ inputs.guard_skip }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -323,7 +336,8 @@ jobs:
         run: |
           sudo apt-get update
           # shellcheck disable=SC2086 # a list of package names
-          sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES qemu-user rsync
+          sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES qemu-user rsync \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
           pipx install "ziglang==$ZIG_VERSION"
           # the measures' pinned toolchain (tools/guard/toolchain)
           rustup toolchain install "$(cat tools/guard/toolchain)" --profile minimal --no-self-update \
@@ -333,7 +347,7 @@ jobs:
           cargo install --locked "cargo-fuzz@$CARGO_FUZZ_VERSION"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          shared-key: release-guard
+          shared-key: release-guard-${{ matrix.group }}
           workspaces: |
             .
             fuzz -> ../target/fuzz/build
