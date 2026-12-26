@@ -117,7 +117,7 @@ them). The GitHub workflows run the same recipes.
 | `just verify` | the verification list, below |
 | `just verify-host`, `verify-armv7`, `verify-aarch64` | one group of the list |
 | `just es-reference` | builds the reference ES, once |
-| `just test-tools` | the tests of the Python tools: video conversion, offline update, third-party notices |
+| `just test-tools` | the tests of the Python tools: video conversion, offline update, third-party notices, Downloader database |
 | `just abi-fixture` | the descriptor format against the menu core's model |
 | `just verify-features` | every optional feature: clippy and the library tests |
 | `just msrv` | the build with the oldest supported Rust |
@@ -125,7 +125,7 @@ them). The GitHub workflows run the same recipes.
 | `just guard`, `just guard-one NAME` | the [regression guards](#regression-guards) |
 | `just fuzz TARGET [SECONDS]` | one [fuzz target](#fuzzing) |
 | `just build-mister`, `just build-pi` | the release binaries |
-| `just package-mister [RBF]`, `just package-pi`, `just ffmpeg-source`, `just mister-catalogue` | the [release files](#release-packaging), in `dist/` |
+| `just package-mister [RBF]`, `just package-pi`, `just ffmpeg-source`, `just mister-catalogue`, `just downloader-db` | the [release files](#release-packaging), in `dist/` |
 | `just release [RBF]` | the whole release, as the release workflow does |
 
 Every change passes `just verify`. It runs three groups in parallel:
@@ -298,6 +298,16 @@ rather than ship an incomplete notice:
 * **`install_misterstation.sh`** is published as a file of its own: users
   run it from the MiSTer's Scripts menu
   ([installation guide](install-mister.md)).
+* **The Downloader database**, for Update All and Downloader:
+  `just downloader-db` (`tools/downloader-db`) writes
+  `misterstation.json.zip`, the `downloader_misterstation.ini` that users
+  copy to their card, and the `downloader-*` files the repository does not
+  hold. All are release assets; the other files are fetched from the
+  repository at the release's tag. Each file has its own entry: Downloader
+  replaces it by a rename, which works while MiSTerStation runs, where a
+  file of an archive is written over. Downloader runs nothing, so the
+  launcher runs `mister/setup.sh`, which puts a new release's systems in
+  place as `install.sh` does.
 
 **The systems catalogue** of the MiSTer can be updated without a new
 MiSTerStation ([how users get it](MISTER.md#systems-catalogue-updates)):
