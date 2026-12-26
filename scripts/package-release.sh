@@ -7,7 +7,7 @@
 #     The DE10-Nano release, laid out as resources/mister/install.sh
 #     expects: misterstation (the armv7-unknown-linux-musleabihf binary),
 #     resources/ (without resources/mister/), mister/es_systems.cfg,
-#     mister/misterstation.sh, install.sh, tools/convert_videos.py (the
+#     mister/misterstation.sh, mister/setup.sh, install.sh, tools/convert_videos.py (the
 #     video conversion tool users run on their computer, see
 #     docs/video-conversion.md), tools/prepare_offline_update.py (the
 #     offline update folder's tool, docs/MISTER.md "Offline updates") and,
@@ -119,6 +119,7 @@ if [ "$kind" = mister ]; then
   mkdir -p "$dir/mister"
   install -m 0644 resources/mister/es_systems.cfg "$dir/mister/es_systems.cfg"
   install -m 0755 resources/mister/misterstation.sh "$dir/mister/misterstation.sh"
+  install -m 0755 resources/mister/setup.sh "$dir/mister/setup.sh"
   install -m 0755 resources/mister/install.sh "$dir/install.sh"
   mkdir -p "$dir/tools"
   install -m 0755 tools/convert-videos/convert_videos.py "$dir/tools/convert_videos.py"

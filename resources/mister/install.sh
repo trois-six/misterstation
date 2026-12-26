@@ -6,6 +6,7 @@
 #   resources/                 MiSTerStation resources
 #   mister/es_systems.cfg      systems for MiSTer cores
 #   mister/misterstation.sh    launcher
+#   mister/setup.sh            puts the systems in place (the launcher too)
 #   misterstation-menu.rbf     MiSTerStation's menu core (optional; built
 #                              from the misterstation-menu repository)
 #   tools/convert_videos.py    the video conversion tool, run on a computer
@@ -27,7 +28,6 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 MS_DIR=/media/fat/misterstation
 ES_HOME="$MS_DIR/.emulationstation"
 SCRIPT=/media/fat/Scripts/misterstation.sh
-STARTUP=/media/fat/linux/user-startup.sh
 INI=/media/fat/MiSTer.ini
 
 autostart=0
@@ -69,56 +69,18 @@ if [ -f "$SRC/misterstation-menu.rbf" ]; then
 	echo "Installed the menu core ($MS_DIR/misterstation-menu.rbf)."
 fi
 
-# Keep an es_systems.cfg the user edited. One still as a release installed
-# it (its SHA-256 recorded in es_systems.cfg.installed.sha256) is replaced;
-# without a record it counts as edited.
-sha256_of() {
-	sha256sum "$1" | cut -d' ' -f1
-}
-ES_CFG="$ES_HOME/es_systems.cfg"
-ES_SUM="$ES_HOME/es_systems.cfg.installed.sha256"
-if [ -f "$ES_CFG" ] && ! { [ -f "$ES_SUM" ] &&
-	[ "$(sha256_of "$ES_CFG")" = "$(cut -d' ' -f1 "$ES_SUM")" ]; }; then
-	cp "$SRC/mister/es_systems.cfg" "$ES_CFG.new"
-	echo "Kept $ES_CFG; the new one is es_systems.cfg.new."
-else
-	cp "$SRC/mister/es_systems.cfg" "$ES_CFG"
-	rm -f "$ES_CFG.new"
-	echo "$(sha256_of "$ES_CFG")  es_systems.cfg" >"$ES_SUM"
-fi
-
-# A systems catalogue installed from UPDATES > SYSTEMS CATALOGUE is loaded
-# instead of es_systems.cfg while it is newer: the release's replaces it
-# when the release's catalogue-revision is newer (the installed one kept as
-# the previous one); one as new or newer stays.
-catalogue_revision() {
-	head -c 65536 "$1" 2>/dev/null | grep -m1 -o '<systemList [^>]*>' |
-		sed -n 's/.* catalogue-revision="\([0-9]*\)".*/\1/p'
-}
-CATALOGUE="$ES_HOME/mister-catalogue/es_systems.cfg"
-if [ -f "$CATALOGUE" ]; then
-	shipped=$(catalogue_revision "$SRC/mister/es_systems.cfg")
-	installed=$(catalogue_revision "$CATALOGUE")
-	if [ -n "$shipped" ] && [ "$shipped" -gt "${installed:-0}" ]; then
-		cp "$SRC/mister/es_systems.cfg" "$CATALOGUE.new"
-		mv -f "$CATALOGUE" "$ES_HOME/mister-catalogue/es_systems.cfg.previous"
-		mv -f "$CATALOGUE.new" "$CATALOGUE"
-		echo "Installed the release's systems catalogue (revision $shipped) in place of revision ${installed:-unknown}."
-	fi
-fi
+# The systems: the copy in mister/ is what misterstation.sh compares with
+# (an install by Downloader or Update_All only copies files), setup.sh
+# keeps an es_systems.cfg the user edited.
+mkdir -p "$MS_DIR/mister"
+install -m 0644 "$SRC/mister/es_systems.cfg" "$MS_DIR/mister/es_systems.cfg"
+install -m 0755 "$SRC/mister/setup.sh" "$MS_DIR/mister/setup.sh"
+bash "$MS_DIR/mister/setup.sh" "$MS_DIR"
 
 install -m 0755 "$SRC/mister/misterstation.sh" "$SCRIPT"
 echo "Installed. Start it from the Scripts menu (misterstation)."
 
-if [ "$autostart" = 1 ]; then
-	line="[ -x $SCRIPT ] && $SCRIPT --boot &"
-	if [ ! -f "$STARTUP" ]; then
-		printf '#!/bin/sh\n' >"$STARTUP"
-		chmod +x "$STARTUP"
-	fi
-	grep -qF "$SCRIPT --boot" "$STARTUP" || echo "$line" >>"$STARTUP"
-	echo "MiSTerStation will start at boot ($STARTUP)."
-fi
+[ "$autostart" = 0 ] || "$SCRIPT" --autostart
 
 # MiSTer.ini checks (Main reads the [MiSTer] section; later sections may
 # override it for some cores, which does not matter for the menu core).

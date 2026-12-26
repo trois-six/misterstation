@@ -22,7 +22,9 @@
 //!    `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg` or, when
 //!    the user edited the one there, `es_systems.cfg.new` beside it
 //!    (`install.sh` keeps the user's file the same way), and
-//!    `misterstation` last. The file counts as edited unless its SHA-256
+//!    `misterstation` last. `mister/es_systems.cfg` and `mister/setup.sh`
+//!    also go to `mister/` next to MiSTerStation, for the launcher. The
+//!    file counts as edited unless its SHA-256
 //!    is the one recorded in [`ES_SYSTEMS_SUM`] when a release installed
 //!    it; a release's `es_systems.cfg` put in place is recorded there and
 //!    a stale `es_systems.cfg.new` removed. A `sync()`
@@ -585,7 +587,10 @@ fn destination(rel: &str, setup: &ReleaseSetup, es_systems_new: &mut bool) -> Op
                 Some(cfg)
             }
         }
-        _ if rel.starts_with("resources/") || rel.starts_with("tools/") => {
+        _ if rel == "mister/setup.sh"
+            || rel.starts_with("resources/")
+            || rel.starts_with("tools/") =>
+        {
             Some(setup.dir.join(rel))
         }
         // the licences, as install.sh puts them
@@ -634,6 +639,14 @@ fn put_in_place(
         if let Some(dest) = destination(rel, setup, &mut es_systems_new) {
             moves.push((staging.join(rel), dest));
         }
+    }
+    // the copy misterstation.sh compares with before a start: an older one,
+    // from Downloader, would be put back over the release's
+    let systems = staging.join("mister/es_systems.cfg");
+    if systems.is_file() {
+        let copy = staging.join("mister/es_systems.cfg.copy");
+        std::fs::copy(&systems, &copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+        moves.insert(0, (copy, setup.dir.join("mister/es_systems.cfg")));
     }
     rustix::fs::sync();
     for (from, to) in &moves {
@@ -781,7 +794,7 @@ pub(crate) mod tests {
         let installed = install(&tarball, &s, &no()).unwrap();
         assert_eq!(installed.name, "misterstation-v9-mister");
         assert!(!installed.es_systems_new);
-        assert_eq!(installed.files, 10);
+        assert_eq!(installed.files, 11);
         assert_eq!(
             std::fs::read(s.dir.join("misterstation")).unwrap(),
             ARM_PROGRAM
@@ -789,6 +802,11 @@ pub(crate) mod tests {
         assert_eq!(std::fs::read(s.dir.join(LONG)).unwrap(), b"png");
         assert_eq!(
             std::fs::read(s.dir.join(".emulationstation/es_systems.cfg")).unwrap(),
+            b"<systemList/>"
+        );
+        // the launcher's copy
+        assert_eq!(
+            std::fs::read(s.dir.join("mister/es_systems.cfg")).unwrap(),
             b"<systemList/>"
         );
         assert!(s.scripts.join("misterstation.sh").is_file());

@@ -395,6 +395,8 @@ jobs:
           rbf=$(ls artifacts/menu-core/misterstation-menu.rbf 2>/dev/null || true)
           just package-mister "$rbf" "$version" artifacts/binary-armv7/misterstation
           just package-pi "$version" artifacts/binary-aarch64/misterstation
+          # what Downloader and Update_All install from
+          just downloader-db "$version"
           # the FFmpeg source of both binaries (LGPL 2.1), a release asset
           just ffmpeg-source
           # the MiSTer systems catalogue (UPDATES > SYSTEMS CATALOGUE), a

@@ -171,6 +171,7 @@ test-tools:
     MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
     python3 -m unittest discover -s tools/offline-update -t tools/offline-update
     python3 -m unittest discover -s tools/third-party-notices -t tools/third-party-notices
+    python3 -m unittest discover -s tools/downloader-db -t tools/downloader-db
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.
@@ -241,6 +242,12 @@ mister-catalogue out="dist":
     cargo test --lib -- mister::catalogue::tests
     scripts/mister-catalogue.sh {{out}}
 
+# What Downloader and Update_All install from: the database of the MiSTer
+# tarball already in dist/, its assets and the .ini users copy to the card.
+[doc("The Downloader database of the packaged MiSTer release, in dist/")]
+downloader-db version=`git describe --tags --always --dirty`:
+    tools/downloader-db/downloader_db.py dist/misterstation-mister-{{version}}.tar.gz {{version}} dist
+
 # What the release workflow runs, in one go (no draft release), the
 # binaries embedding the real commit.
 [doc("Locally, the whole release: verify, optional features, MSRV, binaries, tarballs")]
@@ -255,6 +262,7 @@ release rbf="":
     version=$(git describe --tags --always --dirty)
     just package-mister "{{rbf}}" "$version" target/verify-armv7/{{armv7}}/release/misterstation
     just package-pi "$version" target/verify-aarch64/{{aarch64}}/release/misterstation
+    just downloader-db "$version"
     just ffmpeg-source
     # the catalogue's tests ran in `just verify`
     scripts/mister-catalogue.sh dist
