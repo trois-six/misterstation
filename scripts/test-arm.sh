@@ -49,6 +49,6 @@ if [ ! -s "$list" ]; then
 fi
 status=0
 while read -r test; do
-  "$test" || status=1
+  scripts/run-emulated-tests.py "$test" </dev/null || status=1
 done <"$list"
 exit $status

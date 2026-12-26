@@ -139,6 +139,13 @@ Every change passes `just verify`. It runs three groups in parallel:
 * **aarch64**: the same for the Raspberry Pi (`scripts/test-aarch64.sh`,
   without `gles`, because qemu cannot load libSDL2).
 
+Under qemu, a test that starts many processes can wait forever: qemu may
+fork while another thread holds one of its own locks. Both ARM scripts run
+the tests through `scripts/run-emulated-tests.py`, which kills a test
+binary that prints nothing for five minutes and runs only its unfinished
+tests again, at most four times. A test that fails is not run again, and a
+deadlock of MiSTerStation's own comes back at each run and fails.
+
 Every clippy run denies warnings. Each group has its own target directory,
 because cargo locks it during a build; the logs are
 `target/verify/<group>.log`. The first run builds FFmpeg for both ARM
@@ -154,12 +161,11 @@ The justfile sets it to `verify`, and `just release` to the real commit.
 
 ## Continuous integration
 
-The workflows run on GitHub's hosted runners, within the 2,000 free minutes
-a month that private repositories share. This limit explains the layout:
-pushes are checked locally with `just verify`, and **nothing runs on a push
+The workflows run on GitHub's hosted runners, free for a public repository.
+Pushes are checked locally with `just verify`, and **nothing runs on a push
 to main**.
 
-| Workflow | Trigger | Jobs | Billed minutes |
+| Workflow | Trigger | Jobs | Runner minutes |
 |---|---|---|---|
 | `ci.yml` | pull request, or by hand | `just ci`; `just docs` alone when only documentation changed | 6, or 2 |
 | `release.yml` | `v*` tag, or by hand | the verification list, optional features, oldest Rust, menu core, regression guards, packaging | about 325 |
@@ -168,7 +174,8 @@ to main**.
 * The dependency cache is only saved by runs on main. Run `ci.yml` by hand
   on main after a change of `Cargo.lock` or of the toolchain; GitHub also
   drops a cache unused for 7 days.
-* A release takes about two hours. Its files go to a draft release, which
+* The guards run on four machines at once, one group each (the matrix of
+  the `guard` job): the longest group decides how long a release takes. Its files go to a draft release, which
   is published by hand after a test on a board.
 * The menu core comes from the latest release of misterstation-menu, or
   from the `menu_tag` input. If that repository is private, the secret
@@ -176,9 +183,6 @@ to main**.
   the menu core.
 * The `guard_skip` input leaves guards out of a run by hand (for example
   `insn,coverage`).
-
-On a public repository the minutes are free: the tests can then run on each
-push to main, and the release checks every night.
 
 ## Regression guards
 
