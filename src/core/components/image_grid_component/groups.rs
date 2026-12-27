@@ -1,6 +1,6 @@
 //! The groups of an image grid (Batocera's `groupBy`, `groupBands` and
 //! `sortBy`, upstream 03b7455a, dcb152c7, df9d7ea1, 3f364cd4 and c61a936c):
-//! the entries ordered by group ([`order`]), a header above each group, or
+//! the entries ordered by group ([`list_grouping`]), a header above each group, or
 //! one row per group that scrolls sideways (bands).
 //!
 //! A grid whose theme sets neither `groupBy` nor `sortBy` has no
@@ -14,17 +14,15 @@
 
 use std::ops::Range;
 
-use super::order::{self, OrderRules};
 use super::{
     CAMERA_ANIMATION_SLOT, Cell, ComponentRef, CursorState, EXTRAITEMS, GuiComponent,
     IListComponent, ImageGridComponent, ImageGridObject, LambdaAnimation, MAX_GRID_DIMENSION, Rc,
     ThemeData, ThemeElement, Transform, Vec2, Vec3, Vec4, math, theme_ext, theme_flags,
 };
+use crate::core::components::list_grouping::{self, GroupBinding, ListGrouping};
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::resources::font::Alignment;
-use crate::core::theme_data::{BindingSource, BoundValue};
-use crate::core::utils::string_util;
 
 /// The animation slot of a band's scroll.
 pub(super) const BAND_ANIMATION_SLOT: usize = 3;
@@ -149,13 +147,7 @@ enum Drag {
 
 /// The grouped or sorted entries of a grid.
 pub(super) struct Arrangement {
-    group_by: String,
-    sort_by: String,
-    rules: OrderRules,
-    /// Pixels: the headers' height and the space above every group but
-    /// the first.
-    header_height: f32,
-    spacing: f32,
+    asked: ListGrouping,
     /// `hasGroups()` (only sorted otherwise) and `hasBands()`.
     grouped: bool,
     bands: bool,
@@ -207,47 +199,15 @@ impl Arrangement {
         groups: bool,
         screen_height: f32,
     ) -> Option<Box<Self>> {
-        let text = |name: &str| {
-            if elem.has(name) {
-                elem.get_string(name)
-            } else {
-                ""
-            }
-        };
-        let flag = |name: &str| elem.has(name) && elem.get_bool(name);
-        // same convention as the margin: a part of the screen below 1
-        let height = |name: &str| {
-            let v = if elem.has(name) {
-                elem.get_float(name)
-            } else {
-                0.0
-            };
-            if v.abs() < 1.0 { v * screen_height } else { v }
-        };
-        let labels = |name: &str| {
-            string_util::split_entries(text(name), ';', true)
-                .map(str::to_owned)
-                .collect()
-        };
-
-        let group_by = text("groupBy").to_owned();
-        let sort_by = text("sortBy").to_owned();
-        let grouped = groups && !group_by.is_empty();
-        if !grouped && sort_by.is_empty() {
+        let asked = ListGrouping::from_element(elem, screen_height);
+        let grouped = groups && asked.group_by.is_some();
+        if !grouped && asked.sort_by.is_empty() {
             return None;
         }
         Some(Box::new(Self {
-            group_by,
-            sort_by,
-            rules: OrderRules {
-                at_start: labels("groupsAtStart"),
-                at_end: labels("groupsAtEnd"),
-                descending: flag("sortDescending"),
-            },
-            header_height: height("groupHeight"),
-            spacing: height("groupSpacing"),
+            asked,
             grouped,
-            bands: grouped && flag("groupBands"),
+            bands: grouped && elem.has("groupBands") && elem.get_bool("groupBands"),
             theme: theme.clone(),
             view: view.to_owned(),
             template: elem.group_template().cloned(),
@@ -314,7 +274,7 @@ impl Arrangement {
     /// [`Group::y`]) counting their headers only.
     fn headers_between(&self, top: f32, bottom: f32) -> Range<usize> {
         let groups = &self.layout.groups;
-        let start = groups.partition_point(|g| g.y + self.header_height < top);
+        let start = groups.partition_point(|g| g.y + self.asked.header_height < top);
         let end = groups.partition_point(|g| g.y <= bottom);
         start..end.max(start)
     }
@@ -367,19 +327,6 @@ impl Arrangement {
                 let g = &self.layout.groups[row];
                 Some((from + step).clamp(g.first, g.first + g.count - 1))
             }
-        }
-    }
-}
-
-/// `class GroupBinding`: what a `<groupTemplate>` binds.
-struct GroupBinding<'a>(&'a Group);
-
-impl BindingSource for GroupBinding<'_> {
-    fn get(&self, namespace: &str, path: &str) -> Option<BoundValue> {
-        match (namespace, path) {
-            ("group", "name") => Some(BoundValue::Str(self.0.label.clone())),
-            ("group", "count") => Some(BoundValue::Int(self.0.count.into())),
-            _ => None,
         }
     }
 }
@@ -472,24 +419,18 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         }
         a.dirty = false;
 
-        let values = |property: &str| -> Vec<String> {
-            entries
-                .iter()
-                .map(|e| e.object.property(property))
-                .collect()
+        let mut keys: Vec<String> = match &a.asked.group_by {
+            Some(by) if a.grouped => entries.iter().map(|e| e.object.value(by)).collect(),
+            _ => Vec::new(),
         };
-        let mut keys = if a.grouped {
-            values(&a.group_by)
-        } else {
-            Vec::new()
-        };
-        let sort_values = if a.sort_by.is_empty() {
+        let sort_values: Vec<String> = if a.asked.sort_by.is_empty() {
             Vec::new()
         } else {
-            values(&a.sort_by)
+            let sort_by = &a.asked.sort_by;
+            entries.iter().map(|e| e.object.property(sort_by)).collect()
         };
         let source: Vec<u32> = entries.iter().map(|e| e.data.source_index).collect();
-        let order = order::arrange(&keys, &sort_values, &source, &a.rules);
+        let order = list_grouping::arrange(&keys, &sort_values, &source, &a.asked.rules);
         let moved = !order.is_sorted();
         if moved {
             if a.grouped {
@@ -516,7 +457,13 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             return;
         };
         let cols = (!a.bands).then_some(visible_cols);
-        let mut layout = Layout::new(keys, cols, row_height, a.header_height, a.spacing);
+        let mut layout = Layout::new(
+            keys,
+            cols,
+            row_height,
+            a.asked.header_height,
+            a.asked.spacing,
+        );
         if a.bands {
             // a band keeps its scroll
             let old: std::collections::HashMap<&str, i32> = a
@@ -553,8 +500,10 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         let width = size.x - self.padding.x - self.padding.z;
         let height = size.y - self.padding.y - self.padding.w;
 
-        let y =
-            (height - rows * a.header_height - (rows - 1.0) * (self.margin.y + a.spacing)) / rows;
+        let y = (height
+            - rows * a.asked.header_height
+            - (rows - 1.0) * (self.margin.y + a.asked.spacing))
+            / rows;
         let x = ((height - (rows - 1.0) * self.margin.y) / rows * ratio).min(width);
         let cols = math::trunc_i32(math::floor((width + self.margin.x) / (x + self.margin.x)));
         Some((Vec2::new(x, y.max(1.0)), cols.clamp(1, MAX_GRID_DIMENSION)))
@@ -1076,13 +1025,19 @@ impl Arrangement {
     /// `<groupTemplate>` or a text themed by `gridgroup`.
     fn new_header(&self, i: usize, grid: Vec2, padding: Vec4) -> ComponentRef {
         let group = &self.layout.groups[i];
-        let size = Vec2::new(grid.x - padding.x - padding.z, self.header_height);
+        let size = Vec2::new(grid.x - padding.x - padding.z, self.asked.header_height);
         let template = self
             .template
             .as_ref()
             .and_then(|t| theme_ext::instantiate_template(&self.theme, t, size));
         let header = if let Some(header) = template {
-            theme_ext::update_bindings(&header, &GroupBinding(group));
+            theme_ext::update_bindings(
+                &header,
+                &GroupBinding {
+                    label: &group.label,
+                    count: group.count,
+                },
+            );
             header
         } else {
             let mut text = TextComponent::new();

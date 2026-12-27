@@ -23,6 +23,7 @@ use std::rc::Rc;
 use super::component_list::CursorChangedCallback;
 use super::grid_tile_component::GridTileComponent;
 use super::i_list::{CursorState, Entry, IList, IListComponent};
+use super::list_grouping::EntryValue;
 use super::theme_ext;
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::core::animations::LambdaAnimation;
@@ -33,11 +34,10 @@ use crate::core::renderer;
 use crate::core::resources::resource_manager;
 use crate::core::resources::texture_resource::TextureResource;
 use crate::core::sound::Sound;
-use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
+use crate::core::theme_data::{Binding, ThemeData, ThemeElement, theme_flags};
 
 mod groups;
 mod mouse;
-mod order;
 
 /// `EXTRAITEMS`: tiles added before and after the visible ones (in rows or
 /// columns) to buffer texture loading.
@@ -110,6 +110,20 @@ pub trait ImageGridObject {
     fn property(&self, _name: &str) -> String {
         String::new()
     }
+
+    /// `evaluateBindableExpression`: a `groupBy` that is a binding or an
+    /// expression.
+    fn bound(&self, _binding: &Binding) -> String {
+        String::new()
+    }
+
+    /// The group of the entry.
+    fn value(&self, of: &EntryValue) -> String {
+        match of {
+            EntryValue::Property(name) => self.property(name),
+            EntryValue::Bound(binding) => self.bound(binding),
+        }
+    }
 }
 
 impl ImageGridObject for FileDataRef {
@@ -142,6 +156,12 @@ impl ImageGridObject for FileDataRef {
     fn property(&self, name: &str) -> String {
         crate::app::views::gamelist::game_binding::game_property(self, name)
             .map_or(String::new(), |v| v.as_text())
+    }
+
+    fn bound(&self, binding: &Binding) -> String {
+        let source =
+            crate::app::views::gamelist::game_binding::GameBindingSource::new(Some(self.clone()));
+        binding.resolve_string(&source, false)
     }
 }
 

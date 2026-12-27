@@ -37,6 +37,8 @@
 //! component's opacity fades the selector, the texts and the glow. That
 //! state lives in a box allocated only for a theme using one of them
 //! ([`TextListBatocera`]): other lists pay one `None` test.
+//! So does a list with groups or an order of its own (`groupBy`, `sortBy`,
+//! see `groups`).
 
 use std::rc::Rc;
 
@@ -58,6 +60,10 @@ use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::string_util;
 use crate::core::window;
 
+pub use groups::EntryReader;
+use groups::ListGroups;
+
+mod groups;
 mod mouse;
 
 /// `struct TextListData`.
@@ -199,6 +205,8 @@ struct TextListBatocera {
     /// scrolled to; a drag scrolls the rows), until the cursor moves
     /// otherwise.
     camera_override: Option<f32>,
+    /// `groupBy`, `sortBy`.
+    groups: Option<Box<ListGroups>>,
 }
 
 impl Default for TextListBatocera {
@@ -217,6 +225,7 @@ impl Default for TextListBatocera {
             colored_opacity: 255,
             mouse: mouse::ListMouse::default(),
             camera_override: None,
+            groups: None,
         }
     }
 }
@@ -332,6 +341,8 @@ pub struct TextListComponent<T> {
     /// Binds the `<itemTemplate>` instances (set by the view; only used
     /// when the theme has a template).
     template_binder: Option<TemplateBinder<T>>,
+    /// Reads what `groupBy` and `sortBy` ask for (set by the view).
+    entry_reader: Option<EntryReader<T>>,
     /// `isShowing()`.
     showing: bool,
 }
@@ -395,6 +406,7 @@ impl<T: 'static> TextListComponent<T> {
             bato: None,
             long_mouse_click: None,
             template_binder: None,
+            entry_reader: None,
             showing: false,
         }
     }
@@ -585,6 +597,7 @@ impl<T: 'static> TextListComponent<T> {
     }
 
     /// The entries (`mEntries`).
+    #[cfg(test)]
     pub fn entries(&self) -> &[Entry<TextListData, T>] {
         &self.list.entries
     }
@@ -708,6 +721,7 @@ impl<T: 'static> TextListComponent<T> {
     fn apply_batocera_theme(
         &mut self,
         theme: &Rc<ThemeData>,
+        view: &str,
         elem: &ThemeElement,
         properties: u32,
     ) {
@@ -717,7 +731,9 @@ impl<T: 'static> TextListComponent<T> {
 
         let template = elem.item_template();
         let color = properties & theme_flags::COLOR != 0;
+        let grouping = ListGroups::from_theme(theme, view, elem);
         let uses = template.is_some()
+            || grouping.is_some()
             || elem.has("scrollbarColor")
             || (color
                 && (elem.has("glowColor")
@@ -726,6 +742,7 @@ impl<T: 'static> TextListComponent<T> {
         if !uses && self.bato.is_none() {
             return;
         }
+        self.set_groups(grouping);
         let b = self.bato.get_or_insert_with(Default::default);
 
         if elem.has("scrollbarColor") || b.scrollbar.is_some() {
@@ -839,12 +856,12 @@ impl<T: 'static> TextListComponent<T> {
             return camera;
         }
         let height = self.base.size().y;
-        let total_height = row_height * self.size() as f32;
+        let total_height = self.total_height(row_height);
         let cursor = self.list.cursor;
 
         // move the camera to scroll
         if total_height > height && cursor < self.size() {
-            let offset = (row_height * cursor as f32) + ((row_height - height) / 2.0);
+            let offset = self.row_top(cursor, row_height) + ((row_height - height) / 2.0);
             if offset < 0.0 {
                 0.0
             } else if offset + height > total_height {
@@ -872,12 +889,13 @@ impl<T: 'static> TextListComponent<T> {
     /// Batocera; the component's opacity fades the selector, the hover row,
     /// the texts and the glow.
     fn render_batocera(&mut self, parent_trans: &Transform, trans: &Transform, font: &Rc<Font>) {
+        self.arrange();
         let size = self.base.size();
         let opacity = self.base.opacity;
 
         let entry_size = self.batocera_row_height();
         let camera_offset = self.camera_offset(entry_size);
-        let mut start_entry = (camera_offset / entry_size) as i32;
+        let mut start_entry = self.first_row_at(camera_offset, entry_size);
         let screen_count = if self.line_count > 0 {
             self.line_count
         } else {
@@ -909,12 +927,24 @@ impl<T: 'static> TextListComponent<T> {
             Vec2i::new(math::round(b.x - a.x) as i32, math::round(b.y - a.y) as i32),
         );
 
+        self.render_group_headers(trans, camera_offset, entry_size);
+        let grouped = self.grouped();
         let mut y = start_entry as f32 * entry_size - camera_offset;
         if template {
-            self.render_templates(trans, start_entry, last_entry, screen_count, y, entry_size);
+            self.render_templates(
+                trans,
+                start_entry,
+                last_entry,
+                screen_count,
+                camera_offset,
+                entry_size,
+            );
         } else {
             let hot_row = self.hot_row();
             for i in start_entry..last_entry {
+                if grouped {
+                    y = self.row_top(i, entry_size) - camera_offset;
+                }
                 if i == self.list.cursor {
                     self.render_selector(trans, y + self.selector_offset_y, opacity);
                 } else if i == hot_row {
@@ -943,15 +973,19 @@ impl<T: 'static> TextListComponent<T> {
         self.base.render_children(trans);
 
         let position = self.base.position;
-        let count = self.size() as f32;
+        let total_height = self.total_height(entry_size);
         if let Some(bar) = self.bato.as_mut().and_then(|b| b.scrollbar.as_mut())
             && bar.is_enabled()
         {
             bar.set_container_bounds(position, size, true);
-            bar.set_range(0.0, entry_size * count, size.y);
+            bar.set_range(0.0, total_height, size.y);
             // Batocera quirk: with a template, the position of the first
             // row made, two above the visible ones
-            bar.set_scroll_position(start_entry as f32 * entry_size);
+            bar.set_scroll_position(if grouped {
+                camera_offset
+            } else {
+                start_entry as f32 * entry_size
+            });
             bar.render(parent_trans);
         }
     }
@@ -966,7 +1000,7 @@ impl<T: 'static> TextListComponent<T> {
         start: i32,
         end: i32,
         screen_count: i32,
-        mut y: f32,
+        camera_offset: f32,
         entry_size: f32,
     ) {
         let size = Vec2::new(self.base.size().x, entry_size);
@@ -976,7 +1010,11 @@ impl<T: 'static> TextListComponent<T> {
         let Some(binder) = self.template_binder.clone() else {
             return;
         };
-        let Some(t) = self.bato.as_mut().and_then(|b| b.template.as_mut()) else {
+        let Some(b) = &mut self.bato else {
+            return;
+        };
+        let groups = b.groups.as_ref().filter(|g| g.grouped());
+        let Some(t) = &mut b.template else {
             return;
         };
         if t.size != size {
@@ -1002,7 +1040,11 @@ impl<T: 'static> TextListComponent<T> {
             }
         }
 
+        let mut y = start as f32 * entry_size - camera_offset;
         for i in drawn {
+            if let Some(groups) = groups {
+                y = groups.row_top(i) - camera_offset;
+            }
             let position = match t.instances.iter().position(|inst| inst.index == i) {
                 Some(position) => position,
                 None => {
@@ -1451,6 +1493,9 @@ impl<T: 'static> IListComponent for TextListComponent<T> {
     fn clear(&mut self) {
         if let Some(b) = &mut self.bato {
             b.forget_entries();
+            if let Some(g) = &mut b.groups {
+                g.clear();
+            }
         }
         let l = self.ilist_mut();
         l.entries.clear();
@@ -1474,6 +1519,9 @@ impl<T: 'static> IListComponent for TextListComponent<T> {
         self.ilist_mut().entries.remove(index);
 
         if let Some(b) = &mut self.bato {
+            if let Some(g) = &mut b.groups {
+                g.remove(index);
+            }
             b.glows.retain(|g| g.index != index);
             for g in &mut b.glows {
                 if g.index > index {
@@ -1602,6 +1650,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         let is_page_step = config.is_mapped_like("rightshoulder", input)
             || config.is_mapped_like("leftshoulder", input);
 
+        self.arrange();
         if self.size() > 0 && (is_single_step || is_page_step) {
             if input.value != 0 {
                 self.cursor_prev = self.list.cursor;
@@ -1657,6 +1706,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                 inst.showing = false;
             }
         }
+        self.show_group_headers(false);
     }
 
     /// Batocera: the `<itemTemplate>` instances are shown, the marquee
@@ -1680,12 +1730,14 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                 bar.on_cursor_changed();
             }
         }
+        self.show_group_headers(true);
         self.marquee_offset = 0;
         self.marquee_offset2 = 0;
         self.marquee_time = 0;
     }
 
-    /// Batocera: the `<itemTemplate>` instances take the list's opacity.
+    /// Batocera: the `<itemTemplate>` instances and the group headers take
+    /// the list's opacity.
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
         self.base.set_children_opacity(opacity);
@@ -1693,6 +1745,9 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             for inst in &t.instances {
                 inst.comp.borrow_mut().set_opacity(opacity);
             }
+        }
+        for header in self.group_headers() {
+            header.borrow_mut().set_opacity(opacity);
         }
     }
 
@@ -1713,6 +1768,11 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                     }
                 }
             }
+        }
+
+        self.arrange();
+        for header in self.group_headers() {
+            header.borrow_mut().update(delta_time);
         }
 
         self.list_update(delta_time);
@@ -1788,7 +1848,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         };
 
         if theme.is_batocera() {
-            self.apply_batocera_theme(theme, elem, properties);
+            self.apply_batocera_theme(theme, view, elem, properties);
         }
 
         use theme_flags::*;

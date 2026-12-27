@@ -19,9 +19,11 @@ use super::{
     SystemDataRef, SystemView, ThemeData, Vec2, gui_component, theme_ext, theme_flags,
 };
 use crate::app::components::text_list_component::TextListComponent;
-use crate::app::views::gamelist::game_binding::TemplateBindingSource;
+use crate::app::views::gamelist::game_binding::{SystemBindingSource, TemplateBindingSource};
 use crate::core::components::image_grid_component::{ImageGridComponent, ImageGridObject};
+use crate::core::components::list_grouping::ListGrouping;
 use crate::core::settings;
+use crate::core::theme_data::Binding;
 
 /// The transition of the extras, and its duration, without a carousel to
 /// tell them (`getViewElements`).
@@ -37,6 +39,10 @@ impl ImageGridObject for SystemDataRef {
     fn property(&self, name: &str) -> String {
         self.get_property(name)
             .map_or(String::new(), |v| v.as_text())
+    }
+
+    fn bound(&self, binding: &Binding) -> String {
+        binding.resolve_string(&SystemBindingSource::new(self.clone()), false)
     }
 }
 
@@ -90,6 +96,7 @@ impl SystemControl {
             let mut list = TextListComponent::<SystemDataRef>::new();
             list.set_cursor_changed_callback(on_change);
             list.set_item_template_binder(Some(Rc::new(bind_template)));
+            list.set_entry_reader(Some(ImageGridObject::value));
             place(&mut list, theme, "textlist", size);
             return Some(Self {
                 kind: Kind::TextList(gui_component::make(list)),
@@ -112,7 +119,7 @@ impl SystemControl {
         Some(Self {
             kind: Kind::Grid(gui_component::make(grid)),
             changed,
-            grouped: elem.has("groupBy") && !elem.get_string("groupBy").is_empty(),
+            grouped: ListGrouping::group_by(elem).is_some(),
         })
     }
 
@@ -215,15 +222,14 @@ impl SystemView {
             return;
         };
         let state = control.changed.take();
-        let cursor = with_component!(&control.kind, c => {
+        with_component!(&control.kind, c => {
             let list = c.ilist();
             self.list.scroll_velocity = list.scroll_velocity.signum();
             self.list.scroll_tier = list.scroll_tier;
-            list.cursor
         });
         let cursor = match &control.kind {
             Kind::Grid(grid) => grid.borrow().source_cursor(),
-            Kind::TextList(_) => cursor,
+            Kind::TextList(list) => list.borrow().source_cursor(),
         };
         if let Some(state) = state
             && (0..self.list.size()).contains(&cursor)
@@ -296,8 +302,12 @@ impl SystemView {
                 let forward = is("rightshoulder") || (quick && is("right"));
                 let backward = is("leftshoulder") || (quick && is("left"));
                 if pressed && (forward || backward) {
-                    let count = self.move_cursor_fast(forward) - self.list.cursor;
-                    self.move_selection_by(count);
+                    // (the systems' order: a theme may group the rows)
+                    let target = self.move_cursor_fast(forward);
+                    if target != self.list.cursor {
+                        self.halt();
+                        self.move_to(usize::try_from(target).unwrap_or(0));
+                    }
                     return true;
                 }
                 let mut list = list.borrow_mut();

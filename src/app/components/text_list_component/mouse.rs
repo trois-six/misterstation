@@ -61,10 +61,11 @@ impl<T: 'static> TextListComponent<T> {
     /// `trans`, -1 for none.
     fn row_under(&self, trans: &Transform, x: i32, y: i32) -> i32 {
         let size = self.base.size();
+        let point_y = y;
         let (start, row_height, top, count) = if self.batocera {
             let row_height = self.batocera_row_height();
             let camera = self.camera_offset(row_height);
-            let start = (camera / row_height) as i32;
+            let start = self.first_row_at(camera, row_height);
             (
                 start,
                 row_height,
@@ -81,6 +82,18 @@ impl<T: 'static> TextListComponent<T> {
         };
         if row_height <= 0.0 {
             return -1;
+        }
+        if self.batocera && self.grouped() {
+            let camera = self.camera_offset(row_height);
+            return (start..start + count)
+                .map(|i| (i, self.row_top(i, row_height) - camera))
+                .take_while(|(_, y)| *y <= size.y)
+                .find(|(_, y)| {
+                    let mut row_trans = *trans;
+                    row_trans.translate(Vec3::new(0.0, *y, 0.0));
+                    screen_rect(&row_trans, Vec2::new(size.x, row_height)).contains(x, point_y)
+                })
+                .map_or(-1, |(i, _)| i);
         }
         let mut row_trans = *trans;
         row_trans.translate(Vec3::new(0.0, top, 0.0));
@@ -108,6 +121,7 @@ impl<T: 'static> TextListComponent<T> {
         parent_trans: &Transform,
         hits: &mut HitTest,
     ) -> bool {
+        self.arrange();
         let trans = *parent_trans * self.get_transform();
         let mut hot = -1;
         let mut hit = false;
@@ -191,7 +205,7 @@ impl<T: 'static> TextListComponent<T> {
             return;
         }
         let row_height = self.batocera_row_height();
-        let max_offset = row_height * self.size() as f32 - self.base.size().y;
+        let max_offset = self.total_height(row_height) - self.base.size().y;
         if max_offset <= 0.0 {
             return;
         }

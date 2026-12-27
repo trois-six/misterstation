@@ -1,7 +1,9 @@
-//! The order of a grouped or sorted image grid's entries (Batocera's
-//! `ImageGridComponent::arrangeEntries`, upstream 03b7455a and dcb152c7):
-//! the groups in alphabetical order between the pinned ones, `sortBy`
-//! within each group, then the order the entries were added in.
+//! The groups and the order of a list's entries, shared by the image grids
+//! and the text lists (Batocera's `ListGrouping.h`, upstream 03b7455a,
+//! dcb152c7 and 01b525d3): what a theme's `groupBy`, `sortBy` and their kin
+//! ask for ([`ListGrouping`]), and the order it gives ([`arrange`]): the
+//! groups in alphabetical order between the pinned ones, `sortBy` within
+//! each group, then the order the entries were added in.
 //!
 //! Batocera bug fixed: numbers were compared as numbers and anything else
 //! as text, pair by pair, which is no order when a property mixes both
@@ -11,10 +13,103 @@
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::sync::Arc;
+
+use crate::core::theme_data::{Binding, BindingSource, BoundValue, ThemeElement};
+use crate::core::utils::string_util;
+
+/// What an entry is grouped by.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EntryValue {
+    /// A property of the entry (`genre`).
+    Property(String),
+    /// A binding or an expression (`{game:releasedate}`...).
+    Bound(Arc<Binding>),
+}
+
+/// The groups and the order a `textlist` or an `imagegrid` asks for.
+#[derive(Debug, Clone, Default)]
+pub struct ListGrouping {
+    /// `mGroupBy`.
+    pub group_by: Option<EntryValue>,
+    /// `mSortBy`: a property, empty without a sort.
+    pub sort_by: String,
+    pub rules: OrderRules,
+    /// Pixels: the headers' height and the space above every group but
+    /// the first.
+    pub header_height: f32,
+    pub spacing: f32,
+}
+
+impl ListGrouping {
+    #[must_use]
+    pub fn from_element(elem: &ThemeElement, screen_height: f32) -> Self {
+        // same convention as the margin: a part of the screen below 1
+        let height = |name: &str| {
+            let v = if elem.has(name) {
+                elem.get_float(name)
+            } else {
+                0.0
+            };
+            if v.abs() < 1.0 { v * screen_height } else { v }
+        };
+        let labels = |name: &str| {
+            string_util::split_entries(text(elem, name), ';', true)
+                .map(str::to_owned)
+                .collect()
+        };
+        Self {
+            group_by: Self::group_by(elem),
+            sort_by: text(elem, "sortBy").to_owned(),
+            rules: OrderRules {
+                at_start: labels("groupsAtStart"),
+                at_end: labels("groupsAtEnd"),
+                descending: elem.has("sortDescending") && elem.get_bool("sortDescending"),
+            },
+            header_height: height("groupHeight"),
+            spacing: height("groupSpacing"),
+        }
+    }
+
+    /// The `groupBy` of `elem`.
+    #[must_use]
+    pub fn group_by(elem: &ThemeElement) -> Option<EntryValue> {
+        // (a plain value written later drops the binding)
+        if let Some(binding) = elem.binding("groupBy") {
+            return Some(EntryValue::Bound(binding.clone()));
+        }
+        let property = text(elem, "groupBy");
+        (!property.is_empty()).then(|| EntryValue::Property(property.to_owned()))
+    }
+}
+
+fn text<'a>(elem: &'a ThemeElement, name: &str) -> &'a str {
+    if elem.has(name) {
+        elem.get_string(name)
+    } else {
+        ""
+    }
+}
+
+/// `class GroupBinding`: what a `<groupTemplate>` binds.
+pub struct GroupBinding<'a> {
+    pub label: &'a str,
+    pub count: i32,
+}
+
+impl BindingSource for GroupBinding<'_> {
+    fn get(&self, namespace: &str, path: &str) -> Option<BoundValue> {
+        match (namespace, path) {
+            ("group", "name") => Some(BoundValue::Str(self.label.to_owned())),
+            ("group", "count") => Some(BoundValue::Int(self.count.into())),
+            _ => None,
+        }
+    }
+}
 
 /// `mGroupsAtStart`, `mGroupsAtEnd` and `mSortDescending`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct OrderRules {
+pub struct OrderRules {
     pub at_start: Vec<String>,
     pub at_end: Vec<String>,
     pub descending: bool,
@@ -23,7 +118,8 @@ pub(super) struct OrderRules {
 /// The entries in their new order (their current indexes). `groups`: the
 /// group of each entry, empty without groups; `values`: its `sortBy`
 /// value, empty without a sort; `source`: its rank among the added ones.
-pub(super) fn arrange(
+#[must_use]
+pub fn arrange(
     groups: &[String],
     values: &[String],
     source: &[u32],

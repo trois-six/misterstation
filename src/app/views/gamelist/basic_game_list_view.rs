@@ -21,6 +21,7 @@ use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::system_data;
 use crate::app::views::view_controller;
 use crate::core::components::i_list::IListComponent;
+use crate::core::components::image_grid_component::ImageGridObject;
 use crate::core::components::theme_ext;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
@@ -85,6 +86,10 @@ impl BasicGameListView {
                 },
             )));
         }
+        // Batocera themes' groupBy and sortBy
+        v.list
+            .borrow_mut()
+            .set_entry_reader(Some(ImageGridObject::value));
         add_child(&mut v.simple.base, v.list.clone());
 
         v.populate_list(&root.get_children_list_to_display());
@@ -366,12 +371,11 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
 
     /// Batocera's `getFileDataEntries()`: the list's entries.
     fn basic_get_file_data_entries(&self) -> Vec<FileDataRef> {
-        self.basic()
-            .list
-            .borrow()
-            .entries()
-            .iter()
-            .map(|e| e.object.clone())
+        // (a theme may group or sort the rows)
+        let list = self.basic().list.borrow();
+        list.objects_in_source_order()
+            .into_iter()
+            .cloned()
             .collect()
     }
 

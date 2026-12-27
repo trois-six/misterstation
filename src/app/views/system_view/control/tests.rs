@@ -399,3 +399,22 @@ fn the_grid_keeps_its_system_in_the_view_controller() {
     window::flush_deferred();
     unload_systems();
 }
+
+#[test]
+fn a_grouped_text_list_shows_another_order_than_the_systems() {
+    let env = setup();
+    let groups = "<groupBy>{system:name} == 's05' ? 'first' : 'others'</groupBy>";
+    let list = TEXT_LIST.replace("</textlist>", &format!("{groups}</textlist>"));
+    let mut v = view(&env, &theme(&list));
+    assert_eq!(cursor(&v), 0);
+    // s05, then the others: one above the first of them
+    assert_eq!(press(&mut v, "up"), 5);
+    assert_eq!(art(&v), "s05");
+    assert_eq!(press(&mut v, "down"), 0);
+    // ten systems further, in the systems' order
+    assert_eq!(press(&mut v, "right"), 10);
+    v.go_to_system(&system_data::system_vector()[5], false);
+    v.render(&Transform::IDENTITY);
+    assert_eq!(cursor(&v), 5);
+    assert_eq!(press(&mut v, "down"), 0);
+}
