@@ -259,6 +259,7 @@ fn view_customization_menu() {
             "SHOW REGION FLAG",
             "SHOW SAVESTATE ICON",
             "SHOW MANUAL ICON",
+            "SHOW MULTIPLE VERSIONS ICON",
             "SHOW RETROACHIEVEMENTS ICON",
             "SHOW GUN ICON",
             "SHOW WHEEL ICON",

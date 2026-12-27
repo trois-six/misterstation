@@ -1106,6 +1106,16 @@ pub(crate) mod test_util {
             .map(|t| t.text().to_owned())
     }
 
+    /// The label of a row element, one with a description included.
+    fn label_of(c: &ComponentRef) -> Option<String> {
+        text_of(c).or_else(|| {
+            c.borrow()
+                .as_any()
+                .downcast_ref::<MultiLineMenuEntry>()
+                .map(|e| e.get_text().to_owned())
+        })
+    }
+
     /// The label (first element's text) of each row of `list`.
     pub fn list_labels(list: &Rc<RefCell<ComponentList>>) -> Vec<String> {
         let list = list.borrow();
@@ -1114,6 +1124,15 @@ pub(crate) mod test_util {
                 let row = &list.ilist().entries[i as usize].data;
                 text_of(&row.elements[0].component).unwrap_or_default()
             })
+            .collect()
+    }
+
+    /// The labels of `menu`'s rows, those with a description included.
+    pub fn labels_with_descriptions(menu: &Rc<RefCell<MenuComponent>>) -> Vec<String> {
+        let menu = menu.borrow();
+        let list = menu.list().borrow();
+        let rows = list.ilist().entries.iter();
+        rows.map(|e| label_of(&e.data.elements[0].component).unwrap_or_default())
             .collect()
     }
 
@@ -1166,21 +1185,7 @@ pub(crate) mod test_util {
     /// The label of each row of the top [`super::GuiSettings`], the rows
     /// with a description included.
     pub fn shown_labels() -> Vec<String> {
-        with_top::<super::GuiSettings, _>(|s| {
-            let menu = s.menu().borrow();
-            let list = menu.list().borrow();
-            let label = |c: &ComponentRef| {
-                text_of(c).or_else(|| {
-                    c.borrow()
-                        .as_any()
-                        .downcast_ref::<MultiLineMenuEntry>()
-                        .map(|e| e.get_text().to_owned())
-                })
-            };
-            let rows = list.ilist().entries.iter();
-            rows.map(|e| label(&e.data.elements[0].component).unwrap_or_default())
-                .collect()
-        })
+        with_top::<super::GuiSettings, _>(|s| labels_with_descriptions(s.menu()))
     }
 
     /// Presses and releases `button` (`ok` for the confirm button) on the

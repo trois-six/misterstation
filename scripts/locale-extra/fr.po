@@ -6268,3 +6268,47 @@ msgstr "LA PAGE DEMANDE LE JETON DE L'API WEB"
 # machine translation, to review
 msgid "THE WEB PAGE IS NOT OPEN TO THE NETWORK.\nTURN ON ENABLE WEB API AND ENABLE PUBLIC WEB API ACCESS, THEN CLOSE THIS MENU TO APPLY."
 msgstr "LA PAGE WEB N'EST PAS OUVERTE AU RÉSEAU.\nACTIVEZ L'API WEB ET SON ACCÈS PUBLIC, PUIS FERMEZ CE MENU POUR APPLIQUER."
+
+# machine translation, to review
+msgid "parent game"
+msgstr "jeu parent"
+
+# machine translation, to review
+msgid "enter path to parent game"
+msgstr "saisir le chemin du jeu parent"
+
+# machine translation, to review
+msgid "default version"
+msgstr "version par défaut"
+
+# machine translation, to review
+msgid "version launched for this game"
+msgstr "version lancée pour ce jeu"
+
+# machine translation, to review
+msgid "SHOW MULTIPLE VERSIONS ICON"
+msgstr "AFFICHER L'ICÔNE DES VERSIONS MULTIPLES"
+
+# machine translation, to review
+msgid "GROUP GAME CLONES/VERSIONS"
+msgstr "GROUPER LES CLONES/VERSIONS D'UN JEU"
+
+# machine translation, to review
+msgid "Show single entry for games with clones / multiple versions"
+msgstr "Afficher une seule entrée pour les jeux ayant des clones ou plusieurs versions"
+
+# machine translation, to review
+msgid "ASK WHICH VERSION TO LAUNCH"
+msgstr "DEMANDER QUELLE VERSION LANCER"
+
+# machine translation, to review
+msgid "Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
+msgstr "Afficher la liste des versions au lancement d'un jeu groupé. Sinon, la version par défaut choisie dans les options du jeu est lancée."
+
+# machine translation, to review
+msgid "SELECT VERSION"
+msgstr "CHOISIR LA VERSION"
+
+# machine translation, to review
+msgid "DEFAULT VERSION"
+msgstr "VERSION PAR DÉFAUT"

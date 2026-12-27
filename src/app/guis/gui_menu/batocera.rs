@@ -1182,6 +1182,7 @@ fn add_icon_group(s: &mut GuiSettings, flags: &MenuFlagsRef, es_menu: bool) {
     for (label, key) in [
         (n_("SHOW SAVESTATE ICON"), "ShowSaveStates"),
         (n_("SHOW MANUAL ICON"), "ShowManualIcon"),
+        (n_("SHOW MULTIPLE VERSIONS ICON"), "ShowVersionsIcon"),
         (n_("SHOW RETROACHIEVEMENTS ICON"), "ShowCheevosIcon"),
         (n_("SHOW GUN ICON"), "ShowGunIconOnGames"),
         (n_("SHOW WHEEL ICON"), "ShowWheelIconOnGames"),

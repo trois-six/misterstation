@@ -56,7 +56,7 @@ the system view and of each transition.
 | `RightStickVolume` | (none) | `true` |
 | `DefaultGridSize`, `<system>.defaultView`, `<system>.gridSize` | (none) | `""` |
 | `ShowFlags`, `ShowTags` | (none) | `""` (no flag; tags before the name) |
-| `ShowGunIconOnGames`, `ShowWheelIconOnGames`, `ShowTrackballIconOnGames`, `ShowSpinnerIconOnGames`, `ShowCheevosIcon` | (none) | `true` |
+| `ShowGunIconOnGames`, `ShowWheelIconOnGames`, `ShowTrackballIconOnGames`, `ShowSpinnerIconOnGames`, `ShowCheevosIcon`, `ShowVersionsIcon` | (none) | `true` |
 | `ShowSaveStates`, `ShowManualIcon` | (none) | `false` |
 
 The two ES settings whose default changes are in

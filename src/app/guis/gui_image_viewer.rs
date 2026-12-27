@@ -197,13 +197,13 @@ pub fn get_file_medias(game: &FileData) -> Vec<String> {
     let mut keys: Vec<&'static str> = md
         .get_mdd()
         .iter()
-        .filter(|d| d.r#type == crate::app::meta_data::MetaDataType::MdPath)
+        .filter(|d| d.is_media())
         .map(|d| d.key)
         .collect();
     keys.extend(
         md.get_sparse_mdd()
             .iter()
-            .filter(|d| d.r#type == crate::app::meta_data::MetaDataType::MdPath)
+            .filter(|d| d.is_media())
             .map(|d| d.key),
     );
 

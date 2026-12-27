@@ -454,6 +454,7 @@ impl IGameListView for CarouselGameListView {
     }
     /// `setCursor(file)`: a game of another folder shows that folder.
     fn set_cursor(&mut self, cursor: &FileDataRef, _refresh_list_cursor_pos: bool) {
+        let cursor = &self.listed_entry(cursor);
         let found = self.list.borrow_mut().set_cursor(cursor);
         self.cursor_changed_hook();
         if found || cursor.is_place_holder() {
@@ -531,6 +532,9 @@ impl IGameListView for CarouselGameListView {
     }
     /// `launch(game)`: the launch effect starts from the shown media
     /// (`getLaunchTarget`).
+    fn on_default_version_changed(&mut self, version: &FileDataRef) {
+        self.simple_on_default_version_changed(version);
+    }
     fn launch(&mut self, game: &FileDataRef) {
         let mut target = Vec3::new(
             renderer::get_screen_width() as f32 / 2.0,

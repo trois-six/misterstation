@@ -48,6 +48,7 @@ use super::i_game_list_view::{self, IGameListView, add_child};
 use crate::app::collection_system_manager;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType, ShowFilenamesMemo};
 use crate::app::file_filter_index::FilterIndexType;
+use crate::app::guis::gui_game_versions;
 use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
 use crate::app::personal_home;
 use crate::app::system_data::{self, SystemDataRef};
@@ -551,6 +552,52 @@ pub trait SimpleGameListView: IGameListView {
         self.populate_list(&folder.get_children_list_to_display());
     }
 
+    /// The entry the cursor goes to for `file`: itself, or the entry of its
+    /// game when `file` is a version the list leaves out
+    /// (`file_data::versions`), so that FIND SIMILAR GAMES or a deleted
+    /// version does not open a folder listing nothing.
+    fn listed_entry(&self, file: &FileDataRef) -> FileDataRef {
+        let versions = file.get_versions();
+        if versions.is_empty() {
+            return file.clone();
+        }
+        let entries = self.get_file_data_entries();
+        if entries.contains(file) {
+            return file.clone();
+        }
+        if let Some(entry) = entries.into_iter().find(|e| e.is_version_of(file)) {
+            return entry;
+        }
+        if self.simple().root.get_system().is_collection() {
+            return file.clone();
+        }
+        // another folder: the one listing the game
+        versions
+            .into_iter()
+            .find(|v| {
+                v.get_parent()
+                    .is_some_and(|folder| folder.get_children_list_to_display().contains(v))
+            })
+            .unwrap_or_else(|| file.clone())
+    }
+
+    /// [`ViewController::on_default_version_changed`] for this list.
+    ///
+    /// [`ViewController::on_default_version_changed`]: crate::app::views::view_controller::ViewController::on_default_version_changed
+    fn simple_on_default_version_changed(&mut self, version: &FileDataRef) {
+        let cursor = self.get_cursor();
+        self.repopulate();
+        let entries = self.get_file_data_entries();
+        let target = if entries.contains(&cursor) {
+            Some(cursor)
+        } else {
+            entries.into_iter().find(|e| e.is_version_of(version))
+        };
+        if let Some(target) = target {
+            self.set_cursor(&target, false);
+        }
+    }
+
     /// Batocera's `moveToFolder(folder)`: enters a folder with children.
     fn move_to_folder(&mut self, folder: &FileDataRef) {
         if folder.get_children().is_empty() {
@@ -591,11 +638,20 @@ pub trait SimpleGameListView: IGameListView {
         if !self.simple().cursor_stack.is_empty() && game_binding::is_parent_folder_entry(&cursor) {
             self.go_back_folder();
         } else if cursor.get_type() == FileType::Game {
-            if hooks::save_states().is_some_and(|s| s.is_enabled(&cursor) && s.launch(&cursor)) {
+            // Batocera: a game with several versions launches its default
+            // one, or the controller lists them, the save states after
+            let asks = cursor.has_versions() && cursor.asks_version_at_launch();
+            let game = if asks {
+                cursor
+            } else {
+                cursor.get_default_version()
+            };
+            if !asks && hooks::save_states().is_some_and(|s| s.is_enabled(&game) && s.launch(&game))
+            {
                 return;
             }
             Sound::get_from_theme(&self.get_theme(), self.get_name(), "launch").play();
-            self.launch(&cursor);
+            self.launch(&game);
         } else if cursor.get_type() == FileType::Folder {
             // it's a folder, or a personal folder's shortcut to a list
             if !personal_home::open_target(&cursor) {
@@ -623,7 +679,8 @@ pub trait SimpleGameListView: IGameListView {
         let Some(show) = hooks::game_options() else {
             return;
         };
-        let cursor = self.get_cursor();
+        // (Batocera: a game with several versions has its default one's)
+        let cursor = self.get_cursor().get_default_version();
         Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
         window::defer(move || show(&cursor));
     }
@@ -631,7 +688,8 @@ pub trait SimpleGameListView: IGameListView {
     /// Batocera's `cursorHasSaveStatesEnabled()`.
     fn cursor_has_save_states_enabled(&mut self) -> bool {
         let cursor = self.get_cursor();
-        cursor.get_type() == FileType::Game && hooks::save_states_enabled(&cursor)
+        cursor.get_type() == FileType::Game
+            && hooks::save_states_enabled(&cursor.get_default_version())
     }
 
     /// Batocera's `showSelectedGameSaveSnapshots()`.
@@ -640,9 +698,23 @@ pub trait SimpleGameListView: IGameListView {
         if cursor.get_type() != FileType::Game {
             return;
         }
-        if let Some(states) = hooks::save_states().filter(|s| s.is_enabled(&cursor)) {
+        // Batocera: the states of the default version, or of the one chosen
+        // in the list of a game with several
+        if cursor.has_versions() && cursor.asks_version_at_launch() {
             Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
-            window::defer(move || states.show(&cursor));
+            window::defer(move || {
+                gui_game_versions::select_version(&cursor, |version| {
+                    if let Some(states) = hooks::save_states().filter(|s| s.is_enabled(version)) {
+                        states.show(version);
+                    }
+                });
+            });
+            return;
+        }
+        let game = cursor.get_default_version();
+        if let Some(states) = hooks::save_states().filter(|s| s.is_enabled(&game)) {
+            Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
+            window::defer(move || states.show(&game));
         }
     }
 

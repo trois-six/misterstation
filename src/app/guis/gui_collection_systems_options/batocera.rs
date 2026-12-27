@@ -11,7 +11,8 @@
 //! * OPTIONS: SORT SYSTEMS, START ON SYSTEM, START ON GAMELIST, GROUP
 //!   CUSTOM COLLECTIONS, SHOW SYSTEM NAME IN COLLECTIONS, SHOW GAMES OF
 //!   HIDDEN SYSTEMS IN COLLECTIONS, SHOW EMPTY SYSTEMS, DON'T SHOW GROUPS
-//!   WITH ONLY ONE SYSTEM.
+//!   WITH ONLY ONE SYSTEM, GROUP GAME CLONES/VERSIONS, ASK WHICH VERSION
+//!   TO LAUNCH (the last two newer than 43.1).
 //!
 //! Closing it (B, BACK) saves the rows; what the system list is made of
 //! reloads the systems, the collection settings reload the collections and
@@ -32,6 +33,7 @@ use super::{
     group_custom_collections_value, single_list, switch_with, ungroup,
 };
 use crate::app::collection_system_manager::{self, CollectionSystemType};
+use crate::app::file_data::versions;
 use crate::app::guis::gui_edit_home;
 use crate::app::guis::gui_settings::{GuiSettings, delete_guis_above_view_controller};
 use crate::app::system_data;
@@ -356,6 +358,27 @@ pub(super) fn new(data: ManagerData, startup_systems: Vec<(String, String)>) -> 
             }
         });
     }
+
+    // the versions of a game (`file_data::versions`)
+    {
+        let reload = reload.clone();
+        s.add_switch(
+            tr("GROUP GAME CLONES/VERSIONS"),
+            tr("Show single entry for games with clones / multiple versions"),
+            versions::GROUP,
+            true,
+            Some(Rc::new(move || reload.all.set(true))),
+        );
+    }
+    s.add_switch(
+        tr("ASK WHICH VERSION TO LAUNCH"),
+        tr(
+            "Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched.",
+        ),
+        versions::ASK,
+        true,
+        None,
+    );
 
     // (UPDATE GAMELISTS: Windows only)
 

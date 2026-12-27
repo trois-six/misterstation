@@ -500,7 +500,8 @@ fn launch(game: &FileDataRef) {
             crate::core::renderer::get_screen_height() as f32 / 2.0,
             0.0,
         );
-        crate::app::views::view_controller::get().launch(&game, center);
+        // (the version of the game is chosen by now)
+        crate::app::views::view_controller::get().launch_version(&game, center);
     });
 }
 

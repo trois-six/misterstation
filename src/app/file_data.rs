@@ -182,6 +182,8 @@ struct FolderData {
     /// be made again.
     display_stamp: Cell<Option<DisplayStamp>>,
     sort_desc: ChangeCell<String>,
+    /// The groups of versions of a system's root folder (`versions`).
+    versions: versions::IndexCell,
 }
 
 /// Not in ES (performance): the `ShowFilenames` of the last system asked
@@ -668,6 +670,7 @@ impl FileData {
                 *child.parent.borrow_mut() = Weak::new();
             }
             folder.children_by_filename.borrow_mut().0.clear();
+            versions::changed();
         }
     }
 
@@ -688,6 +691,7 @@ impl FileData {
 
         if let Some(folder) = &self.folder {
             folder.children.borrow_mut().clear();
+            versions::changed();
         }
     }
 
@@ -712,7 +716,22 @@ impl FileData {
     /// Batocera, with `LocalArt`: `images/<name>-thumb.png|.jpg`
     /// first (cached in the metadata), then the image,
     /// `images/<name>-image` and `images/<name>`.
+    ///
+    /// Batocera: a version of a game (`versions`) without one shows its
+    /// parent's.
     pub fn get_thumbnail_path(&self) -> String {
+        let own = self.own_thumbnail_path();
+        if own.is_empty()
+            && let Some(parent) = self.get_parent_game()
+        {
+            return parent.own_thumbnail_path();
+        }
+        own
+    }
+
+    /// [`Self::get_thumbnail_path`] without the parent's: what DELETE GAME may
+    /// delete.
+    pub fn own_thumbnail_path(&self) -> String {
         let mut thumbnail = self.metadata.borrow().get("thumbnail").to_owned();
 
         // no thumbnail, try image
@@ -962,7 +981,22 @@ impl FileData {
     ///
     /// Batocera, with `LocalArt`: also `videos/<name>-video.mp4` and
     /// `videos/<name>.mp4`; a found path is cached in the metadata.
+    ///
+    /// Batocera: a version of a game (`versions`) without one shows its
+    /// parent's.
     pub fn get_video_path(&self) -> String {
+        let own = self.own_video_path();
+        if own.is_empty()
+            && let Some(parent) = self.get_parent_game()
+        {
+            return parent.own_video_path();
+        }
+        own
+    }
+
+    /// [`Self::get_video_path`] without the parent's: what DELETE GAME may
+    /// delete.
+    pub fn own_video_path(&self) -> String {
         let mut video = self.metadata.borrow().get("video").to_owned();
 
         // no video, try to use local video
@@ -977,7 +1011,22 @@ impl FileData {
     /// `getMarqueePath()`.
     ///
     /// Batocera: a local marquee is cached in the metadata.
+    ///
+    /// Batocera: a version of a game (`versions`) without one shows its
+    /// parent's.
     pub fn get_marquee_path(&self) -> String {
+        let own = self.own_marquee_path();
+        if own.is_empty()
+            && let Some(parent) = self.get_parent_game()
+        {
+            return parent.own_marquee_path();
+        }
+        own
+    }
+
+    /// [`Self::get_marquee_path`] without the parent's: what DELETE GAME may
+    /// delete.
+    pub fn own_marquee_path(&self) -> String {
         let mut marquee = self.metadata.borrow().get("marquee").to_owned();
 
         // no marquee, try to use local marquee
@@ -997,7 +1046,22 @@ impl FileData {
     /// Batocera: a `.png` game (or a PNG `.p8` cart of `pico8`) is
     /// its own image; with `LocalArt`, `images/<name>.png|.jpg` is tried
     /// too and a found local image is cached in the metadata.
+    ///
+    /// Batocera: a version of a game (`versions`) without one shows its
+    /// parent's.
     pub fn get_image_path(&self) -> String {
+        let own = self.own_image_path();
+        if own.is_empty()
+            && let Some(parent) = self.get_parent_game()
+        {
+            return parent.own_image_path();
+        }
+        own
+    }
+
+    /// [`Self::get_image_path`] without the parent's: what DELETE GAME may
+    /// delete.
+    pub fn own_image_path(&self) -> String {
         let mut image = self.metadata.borrow().get("image").to_owned();
 
         // no image, try to use local image
@@ -1173,7 +1237,8 @@ impl FileData {
         let options = DisplayOptions::of(&own_system);
         // Degauss: the folder's own FOLDER POSITION, else SHOW FOLDERS FIRST
         let folders = folder_options::folder_place(self);
-        if !filtered && options.is_plain() && folders == FolderPlace::Sorted {
+        let grouped = versions::enabled();
+        if !filtered && options.is_plain() && folders == FolderPlace::Sorted && !grouped {
             return false;
         }
 
@@ -1194,14 +1259,7 @@ impl FileData {
 
         out.clear();
         for it in items {
-            if !options.show_hidden && it.is_hidden() {
-                continue;
-            }
-
-            if !options.hidden_extensions.is_empty()
-                && it.get_type() == FileType::Game
-                && has_hidden_extension(it, &options.hidden_extensions)
-            {
+            if !options.shows(it) {
                 continue;
             }
 
@@ -1235,6 +1293,13 @@ impl FileData {
             }
         }
         drop(children);
+
+        if grouped {
+            // (Batocera leaves out the versions before the filters)
+            let shown =
+                |game: &FileDataRef| options.shows(game) && (!filtered || idx.show_file(game));
+            versions::group_list(&own_system, out, &mut scores, &shown);
+        }
 
         if relevancy {
             // by score, then the system's sort (no favorites / folders
@@ -1356,6 +1421,7 @@ impl FileData {
         if let std::collections::hash_map::Entry::Vacant(e) = by_filename.0.entry(key) {
             e.insert(file.clone());
             folder.children.borrow_mut().push(file.clone());
+            versions::changed();
             *file.parent.borrow_mut() = Rc::downgrade(self);
         }
     }
@@ -1378,6 +1444,7 @@ impl FileData {
         if let Some(i) = children.iter().rposition(|c| Rc::ptr_eq(c, file)) {
             *file.parent.borrow_mut() = Weak::new();
             children.remove(i);
+            versions::changed();
             return;
         }
 
@@ -3226,6 +3293,14 @@ impl DisplayOptions {
         }
     }
 
+    /// Whether `file` is neither hidden nor a game with a hidden extension.
+    fn shows(&self, file: &FileData) -> bool {
+        (self.show_hidden || !file.is_hidden())
+            && (self.hidden_extensions.is_empty()
+                || file.get_type() != FileType::Game
+                || !has_hidden_extension(file, &self.hidden_extensions))
+    }
+
     /// Whether the list is the children as they are (ES's behavior).
     fn is_plain(&self) -> bool {
         self.folder_view_mode == FolderViewMode::Always
@@ -3421,6 +3496,7 @@ mod memory_tests {
 mod command_text;
 pub mod netplay;
 mod shell_lexer;
+pub mod versions;
 
 #[cfg(test)]
 mod batocera_tests;

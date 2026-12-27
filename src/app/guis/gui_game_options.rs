@@ -3,6 +3,8 @@
 //! grouped as Batocera groups it (GAME, COLLECTIONS, OPTIONS), in ES's
 //! menu look.
 //!
+//! * DEFAULT VERSION, for a game with several versions
+//!   (`file_data::versions`).
 //! * GAME MEDIA: VIEW GAME MANUAL, VIEW GAME MAGAZINE, VIEW GAME
 //!   MAP, VIEW FULLSCREEN VIDEO, VIEW GAME MEDIA, those the game has
 //!   (`gui_image_viewer::game_media_entries`).
@@ -43,6 +45,7 @@ use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::guis::gui_game_scraper::GuiGameScraper;
+use crate::app::guis::gui_game_versions;
 use crate::app::guis::gui_gamelist_options::is_dynamic_collection;
 use crate::app::guis::gui_image_viewer;
 use crate::app::guis::gui_key_mapping_editor;
@@ -54,7 +57,7 @@ use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::hooks;
 use crate::app::views::ui_mode_controller;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuComponent, MenuTitleImage};
+use crate::core::components::menu_component::{MenuComponent, MenuTitleImage, make_arrow};
 use crate::core::components::menu_theme::{animate_menus, full_screen_menus, menu_theme};
 use crate::core::gui_component::{
     self, ComponentId, GuiComponent, GuiComponentBase, animate_flags,
@@ -90,6 +93,11 @@ mod ext {
     /// `ViewController::get()->onFileChanged(file, change)`.
     pub fn on_file_changed(file: &FileDataRef, change: FileChangeType) {
         view_controller::get().on_file_changed(file, change);
+    }
+
+    /// `ViewController::get()->onDefaultVersionChanged(version)`.
+    pub fn on_default_version_changed(version: &FileDataRef) {
+        view_controller::get().on_default_version_changed(version);
     }
 
     /// `ViewController::get()->launch(game)`.
@@ -669,6 +677,31 @@ impl GuiGameOptions {
                 .add_entry(label, false, Some(func), false, false, "", true);
         };
 
+        // Batocera: DEFAULT VERSION of a game with several. The version
+        // picked stands for the game, and this menu becomes its own
+        if game.get_versions().len() > 1 {
+            let (s, g) = (state.clone(), game.clone());
+            menu.borrow_mut().add_with_description(
+                tr("DEFAULT VERSION"),
+                &gui_game_versions::version_label(game),
+                Some(make_arrow()),
+                Some(Rc::new(move || {
+                    let (s, shown) = (s.clone(), g.get_source_file_data());
+                    gui_game_versions::choose_default_version(&g, move |version| {
+                        ext::on_default_version_changed(version);
+                        if *version != shown {
+                            s.close();
+                            window::push_gui(gui_component::make(GuiGameOptions::new(version)));
+                        }
+                    });
+                })),
+                false,
+                false,
+                "",
+                true,
+            );
+        }
+
         // Batocera's GAME MEDIA: each viewer, then the menu closes
         let media = gui_image_viewer::game_media_entries(game);
         let cheevos = game.get_type() == FileType::Game && game.has_cheevos();
@@ -1175,6 +1208,10 @@ pub(crate) mod tests {
             log(format!("changed {} {change:?}", file.get_name()));
         }
 
+        pub fn on_default_version_changed(version: &FileDataRef) {
+            log(format!("default version {}", version.get_name()));
+        }
+
         pub fn launch(game: &FileDataRef) {
             log(format!("launch {}", game.get_name()));
         }
@@ -1402,6 +1439,53 @@ pub(crate) mod tests {
         hooks::set_save_states(None);
 
         assert_eq!(labels(&open(&zelda))[0], "LAUNCH");
+    }
+
+    /// Batocera's DEFAULT VERSION: the version picked stands for the game,
+    /// and the menu becomes its own.
+    #[test]
+    fn default_version_of_a_game_with_several() {
+        use crate::app::file_data::versions;
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let [zelda, other] = {
+            let games = system
+                .get_root_folder()
+                .get_files_recursive(FileType::Game.mask(), false);
+            let zelda = games.iter().find(|g| g.get_name() == "Zelda").unwrap();
+            let other = games.iter().find(|g| g.get_name() != "Zelda").unwrap();
+            [zelda.clone(), other.clone()]
+        };
+        other
+            .metadata
+            .borrow_mut()
+            .set(versions::PARENT_KEY, zelda.get_path());
+        let cfg = test_util::keyboard();
+        assert_ne!(labels(&open(&zelda))[0], "DEFAULT VERSION");
+
+        settings::set_bool(versions::GROUP, true);
+        window::remove_gui(window::peek_gui().unwrap().borrow().id());
+        let gui = open(&zelda);
+        assert_eq!(labels(&gui)[0], "DEFAULT VERSION");
+        select(&cfg, &gui, "DEFAULT VERSION");
+        assert_eq!(
+            crate::app::guis::gui_settings::test_util::shown_labels(),
+            ["ZELDA", "CONTRA"]
+        );
+        crate::app::guis::gui_settings::test_util::choose_row("CONTRA");
+        window::update(1);
+        assert_eq!(
+            fake::take_log(),
+            [format!("default version {}", other.get_name())]
+        );
+        assert!(zelda.get_default_version() == other);
+        let top = window::peek_gui().unwrap();
+        let top = top.borrow();
+        let menu = top
+            .as_any()
+            .downcast_ref::<GuiGameOptions>()
+            .expect("the version's menu");
+        assert!(menu.state.game == other);
     }
 
     #[test]

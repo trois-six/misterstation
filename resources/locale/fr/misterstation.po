@@ -534,6 +534,18 @@ msgstr "Game ID Screenscraper"
 msgid "multidisk"
 msgstr "MultiDisque"
 
+msgid "parent game"
+msgstr "jeu parent"
+
+msgid "enter path to parent game"
+msgstr "saisir le chemin du jeu parent"
+
+msgid "default version"
+msgstr "version par défaut"
+
+msgid "version launched for this game"
+msgstr "version lancée pour ce jeu"
+
 msgid "NOT AVAILABLE"
 msgstr "NON DISPONIBLE"
 
@@ -1476,6 +1488,9 @@ msgstr "TROUVER LES JEUX SIMILAIRES…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ÊTES-VOUS SÛR(E) DE VOULOIR SUPPRIMER CET ÉLÉMENT ?"
 
+msgid "DEFAULT VERSION"
+msgstr "VERSION PAR DÉFAUT"
+
 msgid "GAME MEDIA"
 msgstr "MÉDIAS DU JEU"
 
@@ -1544,6 +1559,9 @@ msgstr "ÉDITER"
 #. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "RECHERCHER"
+
+msgid "SELECT VERSION"
+msgstr "CHOISIR LA VERSION"
 
 msgid "Unknown"
 msgstr "Inconnu"
@@ -3965,6 +3983,21 @@ msgstr "OUI, FORMATER & FUSIONNER"
 msgid "NO, IGNORE"
 msgstr "NON, IGNORER"
 
+msgid "GROUP GAME CLONES/VERSIONS"
+msgstr "GROUPER LES CLONES/VERSIONS D'UN JEU"
+
+msgid "Show single entry for games with clones / multiple versions"
+msgstr ""
+"Afficher une seule entrée pour les jeux ayant des clones ou plusieurs versions"
+
+msgid "ASK WHICH VERSION TO LAUNCH"
+msgstr "DEMANDER QUELLE VERSION LANCER"
+
+msgid ""
+"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
+msgstr ""
+"Afficher la liste des versions au lancement d'un jeu groupé. Sinon, la version par défaut choisie dans les options du jeu est lancée."
+
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLLECTIONS AUTOMATIQUES"
 
@@ -4212,6 +4245,9 @@ msgstr "MASQUER LES JEUX ARCADE SANS ROMS"
 
 msgid "Hides the arcade games whose ROM zips are missing."
 msgstr "Masque les jeux arcade dont les zips de ROMs sont absents."
+
+msgid "SHOW MULTIPLE VERSIONS ICON"
+msgstr "AFFICHER L'ICÔNE DES VERSIONS MULTIPLES"
 
 msgid "VOLUME"
 msgstr "VOLUME"

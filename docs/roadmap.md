@@ -23,8 +23,6 @@ dates.
 
 # For every machine
 
-* **Arcade versions grouped.** One entry per arcade game, with its regional
-  versions and clones behind it, instead of one line for each.
 * **Theme templates.** Pieces of a theme written once and reused, so that a
   theme is shorter to write and to maintain.
 

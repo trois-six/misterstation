@@ -28,7 +28,7 @@
 //! and the opt-in decorations off, [`GameNameFormatter::for_list`] gives no
 //! formatter: the list takes ES's names as they are.
 
-use crate::app::file_data::{FileData, FileDataRef, FileType, ShowFilenamesMemo};
+use crate::app::file_data::{FileData, FileDataRef, FileType, ShowFilenamesMemo, versions};
 use crate::app::file_sorts::sort_id;
 use crate::app::file_tag;
 use crate::app::lang_parser;
@@ -51,6 +51,8 @@ pub const FAVORITE_ICON: &str = "\u{F006} ";
 const CHEEVOS_ICON: &str = "\u{F091}";
 const SAVESTATE_ICON: &str = "\u{F0C7}";
 const MANUAL_ICON: &str = "\u{F02D}";
+/// The entry of a game with several versions (copies).
+const VERSIONS_ICON: &str = "\u{F0C5}";
 /// A game of the RomM server that is not downloaded.
 const REMOTE_ICON: &str = "\u{F0C2}";
 
@@ -121,6 +123,27 @@ pub fn file_region_flag(file: &FileData) -> Option<u8> {
     file.detect_language_and_region(false);
     let md = file.metadata.borrow();
     region_flag_index(&lang_parser::get_flag(md.get("lang"), md.get("region")))
+}
+
+/// The badges of a version in the list of a game's versions (Batocera's
+/// `getVersionBadges`): favorite, language or region, save states,
+/// achievements. The flag is its code (`US`, `JP`): the menus' text has no
+/// images.
+pub fn version_badges(file: &FileDataRef) -> String {
+    let mut badges = Vec::new();
+    if file.is_favorite() {
+        badges.push(FAVORITE_ICON.trim_end().to_owned());
+    }
+    if let Some(flag) = file_region_flag(file) {
+        badges.push(string_util::to_upper(REGION_FLAG_CODES[usize::from(flag)]));
+    }
+    if hooks::has_save_states(file) {
+        badges.push(SAVESTATE_ICON.to_owned());
+    }
+    if file.has_cheevos() {
+        badges.push(CHEEVOS_ICON.to_owned());
+    }
+    badges.join("  ")
 }
 
 /// Where a name's region flag goes (`ShowFlags`).
@@ -208,6 +231,7 @@ pub struct GameNameFormatter {
     show_game_time: bool,
 
     show_manual_icon: bool,
+    show_versions_icon: bool,
     show_save_states: bool,
 
     show_gun_icon: bool,
@@ -274,6 +298,7 @@ impl GameNameFormatter {
             || matches!(self.show_tags, 0 | 1)
             || self.show_save_states
             || self.show_manual_icon
+            || self.show_versions_icon
             // (the cloud says which games have to be downloaded first)
             || crate::app::romm::library::is_active()
     }
@@ -355,6 +380,8 @@ impl GameNameFormatter {
             show_game_time,
 
             show_manual_icon: system.get_bool_setting("ShowManualIcon"),
+            // (off unless games are grouped: not a RetroPie list as it was)
+            show_versions_icon: versions::enabled() && system.get_bool_setting(versions::ICON),
             show_save_states: system.get_bool_setting("ShowSaveStates"),
 
             show_gun_icon: batocera
@@ -545,6 +572,11 @@ impl GameNameFormatter {
 
         let mut before: Vec<&str> = Vec::new();
         let mut after: Vec<&str> = Vec::new();
+
+        // before the name: a game with versions is known before its launch
+        if self.show_versions_icon && fd.has_versions() {
+            before.push(VERSIONS_ICON);
+        }
 
         if tag_icons && (self.show_tags == 0 || self.show_tags == 1) {
             let tags = source_md().get("tags").to_owned();
@@ -924,5 +956,41 @@ mod tests {
         assert!(GameNameFormatter::for_list(&s, s.get_root_folder()).is_some());
         assert_eq!(texts(&s), ["Alpha", "Beta", "sub"]);
         settings::set_bool("ShowSaveStates", false);
+    }
+
+    /// The icon of a game with several versions, on by default but only
+    /// with the versions grouped: a RetroPie list is ES's otherwise.
+    #[test]
+    fn versions_icon() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let root = s.get_root_folder();
+        let games = root.get_children().clone();
+        games[1]
+            .metadata
+            .borrow_mut()
+            .set(versions::PARENT_KEY, games[0].get_path());
+        let icon = |i: usize| {
+            GameNameFormatter::for_list(&s, root)
+                .map(|f| f.get_display_name(&games[i]).text.contains(VERSIONS_ICON))
+        };
+        assert_eq!(icon(0), None);
+        settings::set_bool(versions::GROUP, true);
+        assert_eq!(
+            [icon(0), icon(1), icon(2)],
+            [Some(true), Some(false), Some(false)]
+        );
+        settings::set_bool(versions::ICON, false);
+        assert_eq!(icon(0), None);
+
+        // the badges of the list of versions
+        games[0].metadata.borrow_mut().set("favorite", "true");
+        games[0].metadata.borrow_mut().set("region", "jp");
+        let badges = version_badges(&games[0]);
+        assert!(badges.contains(FAVORITE_ICON.trim_end()), "{badges}");
+        assert!(badges.ends_with("JP"), "{badges}");
+        // (a file name telling nothing is American, as in the lists)
+        assert_eq!(version_badges(&games[2]), "US");
     }
 }

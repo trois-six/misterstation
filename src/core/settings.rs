@@ -201,6 +201,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("GameTransitionStyle", S("auto")),
         // not Batocera's: the light guns navigate the menus
         // (`gun_manager::MENU_NAVIGATION`)
+        // the versions of a game as one entry (`file_data::versions`)
+        ("GroupCloneGames", B(false)),
         ("GunMenuNavigation", B(true)),
         ("GunMoveTolerence", F(2.5)),
         // Batocera: the button opening the control center with HOTKEY (a
@@ -349,6 +351,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("ShowSpinnerIconOnGames", B(true)),
         ("ShowTags", S("")),
         ("ShowTrackballIconOnGames", B(true)),
+        ("ShowVersionSelectorOnLaunch", B(false)),
+        ("ShowVersionsIcon", B(true)),
         ("ShowWheelIconOnGames", B(true)),
         // MiSTer mode: the Sinden cores database was offered
         // (`guis::mister::sinden_cores`)

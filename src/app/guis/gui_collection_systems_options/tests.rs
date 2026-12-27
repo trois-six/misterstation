@@ -121,7 +121,7 @@ pub(super) fn calls() -> Vec<String> {
 }
 
 /// The rows of the default menu.
-const ROWS: [&str; 18] = [
+const ROWS: [&str; 20] = [
     "SYSTEMS DISPLAYED",
     "AUTOMATIC GAME COLLECTIONS",
     "CUSTOM GAME COLLECTIONS",
@@ -137,6 +137,8 @@ const ROWS: [&str; 18] = [
     "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS",
     "SHOW EMPTY SYSTEMS",
     "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM",
+    "GROUP GAME CLONES/VERSIONS",
+    "ASK WHICH VERSION TO LAUNCH",
     // no GAME SETTINGS menu (no options catalog): Batocera puts it here
     "UPDATE GAMELISTS",
     "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL.",
@@ -158,7 +160,7 @@ fn rows() {
         "GAME COLLECTION SETTINGS"
     );
     // the group headers are hidden with ES's menu theme
-    assert_eq!(labels(&menu), ROWS);
+    assert_eq!(labels_with_descriptions(&menu), ROWS);
     assert_eq!(
         options::<String>(&menu, 0),
         (
@@ -184,7 +186,7 @@ fn rows() {
     );
     // only the enabled custom collections
     assert_eq!(
-        options::<String>(&menu, 17),
+        options::<String>(&menu, 19),
         (strings(&["<DEFAULT>", "My Collection"]), strings(&[""]))
     );
     assert!(!switch_state(&menu, 8));
@@ -388,10 +390,10 @@ fn b_applies_without_refresh() {
     window::flush_deferred();
     // "other" is not enabled: <DEFAULT> is shown, nothing selected
     with_top(|g: &GuiCollectionSystemsOptions| {
-        assert!(options::<String>(g.menu(), 17).1.is_empty());
+        assert!(options::<String>(g.menu(), 19).1.is_empty());
     });
     // double press on, screensaver collection -> My Collection
-    go_to_row(&env, 16);
+    go_to_row(&env, 18);
     env.press(KEY_A);
     env.press(KEY_DOWN);
     env.press(KEY_RIGHT);
@@ -484,6 +486,35 @@ fn system_list_changes_reload_the_systems() {
     assert!(settings::get_bool("LoadEmptySystems"));
     assert_eq!(calls(), ["reload systems"]);
     settings::set_bool("neogeo.ungroup", false);
+    set_defaults();
+}
+
+/// GROUP GAME CLONES/VERSIONS makes the lists again, without scanning the
+/// systems; ASK WHICH VERSION TO LAUNCH is only saved.
+#[test]
+fn versions_of_a_game() {
+    use crate::app::file_data::versions;
+    let env = Env::new();
+    set_defaults();
+    for (label, key, expected) in [
+        ("ASK WHICH VERSION TO LAUNCH", versions::ASK, &[][..]),
+        (
+            "GROUP GAME CLONES/VERSIONS",
+            versions::GROUP,
+            &["refresh"][..],
+        ),
+    ] {
+        window::push_gui(gui_component::make(
+            GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
+        ));
+        window::flush_deferred();
+        go_to_row(&env, ROWS.iter().position(|r| *r == label).unwrap());
+        env.press(KEY_A);
+        env.press(KEY_B);
+        assert!(settings::get_bool(key), "{label}");
+        assert_eq!(calls(), expected, "{label}");
+        settings::set_bool(key, false);
+    }
     set_defaults();
 }
 

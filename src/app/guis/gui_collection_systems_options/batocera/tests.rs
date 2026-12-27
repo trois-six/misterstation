@@ -7,7 +7,7 @@ use super::*;
 
 /// The rows of the menu with the default data (group headers are hidden
 /// with ES's menu theme).
-const ROWS: [&str; 14] = [
+const ROWS: [&str; 16] = [
     "SYSTEMS DISPLAYED",
     "AUTOMATIC GAME COLLECTIONS",
     "CUSTOM GAME COLLECTIONS",
@@ -22,6 +22,8 @@ const ROWS: [&str; 14] = [
     "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS",
     "SHOW EMPTY SYSTEMS",
     "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM",
+    "GROUP GAME CLONES/VERSIONS",
+    "ASK WHICH VERSION TO LAUNCH",
 ];
 
 fn row(label: &str) -> usize {
@@ -57,7 +59,7 @@ fn batocera_43_rows() {
         menu.borrow().title().borrow().text(),
         "GAME COLLECTION SETTINGS"
     );
-    assert_eq!(labels(&menu), ROWS);
+    assert_eq!(labels_with_descriptions(&menu), ROWS);
     assert_eq!(
         options::<String>(&menu, 0),
         (

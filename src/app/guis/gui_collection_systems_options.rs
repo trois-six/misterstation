@@ -32,7 +32,8 @@
 //!   or from a theme folder or a `collections.info` entry;
 //! * OPTIONS: SORT SYSTEMS, GROUP CUSTOM COLLECTIONS, the games of hidden
 //!   systems in collections, SHOW EMPTY SYSTEMS, DON'T SHOW GROUPS WITH
-//!   ONLY ONE SYSTEM.
+//!   ONLY ONE SYSTEM, GROUP GAME CLONES/VERSIONS, ASK WHICH VERSION TO
+//!   LAUNCH.
 //!
 //! Batocera's option lists have group headers inside their popups; ES's
 //! `OptionListComponent` has none, so each Batocera group is a list of
@@ -56,7 +57,7 @@ use super::gui_settings::{GuiSettings, delete_gui, delete_guis_above_view_contro
 use crate::app::collection_system_manager::{
     self, CollectionSystemData, CollectionSystemDecl, CollectionSystemType,
 };
-use crate::app::file_data::FileType;
+use crate::app::file_data::{FileType, versions};
 use crate::app::file_filter_index::CollectionFilter;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{self, SystemData};
@@ -296,6 +297,8 @@ struct State {
     hidden_systems_show_games: SwitchRef,
     load_empty_systems: SwitchRef,
     hide_unique_groups: SwitchRef,
+    group_versions: SwitchRef,
+    ask_version: SwitchRef,
     double_press_to_remove_favs: SwitchRef,
 }
 
@@ -587,6 +590,34 @@ fn initialize_menu(
         true,
     );
 
+    // Batocera: the versions of a game (`file_data::versions`)
+    let version_switch = |label: &str, description: &str, key: &str| {
+        let switch = switch_for(key);
+        menu.borrow_mut().add_with_description(
+            label,
+            description,
+            Some(switch.clone()),
+            None,
+            false,
+            false,
+            "",
+            true,
+        );
+        switch
+    };
+    let group_versions = version_switch(
+        tr("GROUP GAME CLONES/VERSIONS"),
+        tr("Show single entry for games with clones / multiple versions"),
+        versions::GROUP,
+    );
+    let ask_version = version_switch(
+        tr("ASK WHICH VERSION TO LAUNCH"),
+        tr(
+            "Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched.",
+        ),
+        versions::ASK,
+    );
+
     // Batocera: UPDATE GAMELISTS is in GAME SETTINGS, and here too when
     // there is no options catalog (GAME SETTINGS then only holds tools
     // and accounts)
@@ -667,6 +698,8 @@ fn initialize_menu(
         hidden_systems_show_games,
         load_empty_systems,
         hide_unique_groups,
+        group_versions,
+        ask_version,
         double_press_to_remove_favs,
     }
 }
@@ -1008,6 +1041,12 @@ fn apply_settings(state: &State) {
         }
     }
 
+    // the versions of a game: grouping them makes the lists again
+    let group_versions = state.group_versions.borrow().get_state();
+    let versions_changed = settings::get_bool(versions::GROUP) != group_versions;
+    settings::set_bool(versions::GROUP, group_versions);
+    settings::set_bool(versions::ASK, state.ask_version.borrow().get_state());
+
     // Batocera: what the system list is made of reloads the systems
     let reload_systems = save_systems_settings(state);
 
@@ -1017,7 +1056,8 @@ fn apply_settings(state: &State) {
         || prev_show != out_show
         || prev_parenthesis != out_parenthesis
         || sort_systems_changed
-        || group_changed;
+        || group_changed
+        || versions_changed;
 
     if reload_systems {
         write_collection_settings(state, &out_auto, &out_custom);

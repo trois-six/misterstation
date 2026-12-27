@@ -397,6 +397,7 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, b
     }
     new.set_listed();
     *new.metadata.borrow_mut() = merged;
+    crate::app::file_data::versions::changed();
     system.get_index().borrow_mut().add_to_index(&new);
     system
         .get_root_folder()

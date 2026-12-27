@@ -476,6 +476,15 @@ Main needs for that layout. The ways out:
   `games/NEOGEO/MAME`) with a `romsets.xml` that lists each set's files,
   which Main reads first for that folder.
 
+## Versions of an arcade game
+
+`_Arcade/_alternatives` holds the other versions of the arcade games. With
+GAME COLLECTION SETTINGS > GROUP GAME CLONES/VERSIONS (off by default) each
+game has one entry, its versions behind it: DEFAULT VERSION in the game menu
+chooses the one launched, or ASK WHICH VERSION TO LAUNCH lists them each
+time. How versions are recognized, and how to group other games:
+[versions of a game](porting/batocera-versions.md).
+
 ## Multi-game zips and arcade ROMs
 
 Two switches of UI SETTINGS > GAMELIST OPTIONS, shown on a MiSTer and

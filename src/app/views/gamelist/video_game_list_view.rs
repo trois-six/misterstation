@@ -423,6 +423,9 @@ impl IGameListView for VideoGameListView {
         self.basic.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
     }
+    fn on_default_version_changed(&mut self, version: &FileDataRef) {
+        self.simple_on_default_version_changed(version);
+    }
     fn launch(&mut self, game: &FileDataRef) {
         let screen_width = renderer::get_screen_width() as f32;
         let screen_height = renderer::get_screen_height() as f32;

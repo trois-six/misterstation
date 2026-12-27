@@ -23,6 +23,7 @@ use std::rc::Rc;
 use super::gui_menu::ext;
 use super::gui_settings::GuiSettings;
 use super::menu_stubs::{MenuFlags, MenuFlagsRef};
+use crate::app::file_data::versions;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::gui_component::{self, GuiComponent};
@@ -823,6 +824,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
     for (title, key) in [
         (tr("SHOW SAVESTATE ICON"), "ShowSaveStates"),
         (tr("SHOW MANUAL ICON"), "ShowManualIcon"),
+        (tr("SHOW MULTIPLE VERSIONS ICON"), versions::ICON),
         (tr("SHOW RETROACHIEVEMENTS ICON"), "ShowCheevosIcon"),
         (tr("SHOW GUN ICON"), "ShowGunIconOnGames"),
         (tr("SHOW WHEEL ICON"), "ShowWheelIconOnGames"),

@@ -472,6 +472,18 @@ msgstr ""
 msgid "multidisk"
 msgstr ""
 
+msgid "parent game"
+msgstr ""
+
+msgid "enter path to parent game"
+msgstr ""
+
+msgid "default version"
+msgstr ""
+
+msgid "version launched for this game"
+msgstr ""
+
 msgid "NOT AVAILABLE"
 msgstr ""
 
@@ -1368,6 +1380,9 @@ msgstr ""
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr ""
 
+msgid "DEFAULT VERSION"
+msgstr ""
+
 msgid "GAME MEDIA"
 msgstr ""
 
@@ -1431,6 +1446,9 @@ msgid "INPUT"
 msgstr ""
 
 msgid "search"
+msgstr ""
+
+msgid "SELECT VERSION"
 msgstr ""
 
 msgid "Unknown"
@@ -3747,6 +3765,19 @@ msgstr ""
 msgid "NO, IGNORE"
 msgstr ""
 
+msgid "GROUP GAME CLONES/VERSIONS"
+msgstr ""
+
+msgid "Show single entry for games with clones / multiple versions"
+msgstr ""
+
+msgid "ASK WHICH VERSION TO LAUNCH"
+msgstr ""
+
+msgid ""
+"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
+msgstr ""
+
 msgid "AUTOMATIC COLLECTIONS"
 msgstr ""
 
@@ -3986,6 +4017,9 @@ msgid "HIDE ARCADE GAMES WITHOUT ROMS"
 msgstr ""
 
 msgid "Hides the arcade games whose ROM zips are missing."
+msgstr ""
+
+msgid "SHOW MULTIPLE VERSIONS ICON"
 msgstr ""
 
 msgid "VOLUME"

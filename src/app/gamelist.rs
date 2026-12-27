@@ -33,9 +33,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_data::{FileData, FileDataRef, FileType, versions};
 use crate::app::meta_data::{
-    FolderMetadata, GameMetadata, MetaDataList, MetaDataType, get_extended_mdd, get_mdd_by_type,
+    FolderMetadata, GameMetadata, MetaDataList, get_extended_mdd, get_mdd_by_type,
 };
 use crate::app::system_data::{SystemData, SystemDataRef, system_vector};
 use crate::core::settings;
@@ -517,6 +517,7 @@ fn load_gamelist_entries(
                         metadata.reset_changed_flag();
                     }
                     *file.metadata.borrow_mut() = metadata;
+                    versions::changed();
                 }
                 Some(_) => {}
             }
@@ -596,6 +597,7 @@ impl LoneZipEntries {
                 metadata.reset_changed_flag();
             }
             *member.metadata.borrow_mut() = metadata;
+            versions::changed();
         }
     }
 }
@@ -1734,7 +1736,7 @@ fn media_keys() -> impl Iterator<Item = &'static str> {
     get_mdd_by_type(GameMetadata)
         .iter()
         .chain(get_extended_mdd())
-        .filter(|d| d.r#type == MetaDataType::MdPath)
+        .filter(|d| d.is_media())
         .map(|d| d.key)
 }
 

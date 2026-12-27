@@ -185,6 +185,8 @@ struct BrowserState {
     current_path: String,
     selected_file: String,
     types: FileTypes,
+    /// The extensions `FILES` lists; empty: every file.
+    extensions: Vec<String>,
     ok_callback: Option<OkCallback>,
 }
 
@@ -206,6 +208,21 @@ impl GuiFileBrowser {
         ok_callback: Option<OkCallback>,
         title: &str,
     ) -> Self {
+        Self::new_of(start_path, selected_file, types, &[], ok_callback, title)
+    }
+
+    /// [`Self::new`], with `extensionFilter`: `FILES` lists the files with
+    /// one of `extensions` (`.zip`, matched without case), every file when
+    /// empty.
+    #[must_use]
+    pub fn new_of(
+        start_path: &str,
+        selected_file: &str,
+        types: FileTypes,
+        extensions: &[String],
+        ok_callback: Option<OkCallback>,
+        title: &str,
+    ) -> Self {
         let base = GuiComponentBase::new();
         let id = base.id();
         let menu = gui_component::make(MenuComponent::new(if title.is_empty() {
@@ -223,6 +240,7 @@ impl GuiFileBrowser {
                 file_system_util::get_canonical_path(selected_file)
             },
             types,
+            extensions: extensions.to_vec(),
             ok_callback,
         }));
 
@@ -296,9 +314,14 @@ fn deferred(
 /// `navigateTo`: lists `path`.
 fn navigate_to(menu: &Rc<RefCell<MenuComponent>>, state: &Rc<RefCell<BrowserState>>, path: &str) {
     state.borrow_mut().current_path = path.to_owned();
-    let (current_path, selected_file, types) = {
+    let (current_path, selected_file, types, extensions) = {
         let s = state.borrow();
-        (s.current_path.clone(), s.selected_file.clone(), s.types)
+        (
+            s.current_path.clone(),
+            s.selected_file.clone(),
+            s.types,
+            s.extensions.clone(),
+        )
     };
 
     let weak_menu = Rc::downgrade(menu);
@@ -352,6 +375,9 @@ fn navigate_to(menu: &Rc<RefCell<MenuComponent>>, state: &Rc<RefCell<BrowserStat
             let Some(icon) = file_icon(types, &ext) else {
                 continue;
             };
+            if !extensions.is_empty() && !extensions.iter().any(|e| e.eq_ignore_ascii_case(&ext)) {
+                continue;
+            }
 
             let is_selected = selected_file == file.path;
 

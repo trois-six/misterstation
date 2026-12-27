@@ -223,6 +223,7 @@ fn ui_settings_rows_and_reloads() {
             "SHOW REGION FLAG",
             "SHOW SAVESTATE ICON",
             "SHOW MANUAL ICON",
+            "SHOW MULTIPLE VERSIONS ICON",
             "SHOW RETROACHIEVEMENTS ICON",
             "SHOW GUN ICON",
             "SHOW WHEEL ICON",

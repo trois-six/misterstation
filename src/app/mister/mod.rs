@@ -40,6 +40,7 @@
 //! The full launch/return sequence is documented in `docs/MISTER.md`.
 
 pub mod arcade_roms;
+pub mod arcade_versions;
 #[cfg(any(feature = "mister-system", test))]
 pub mod catalogue;
 pub mod command;

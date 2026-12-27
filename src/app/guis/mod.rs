@@ -13,6 +13,7 @@ pub mod gui_file_browser;
 pub mod gui_game_achievements;
 pub mod gui_game_options;
 pub mod gui_game_scraper;
+pub mod gui_game_versions;
 pub mod gui_gamelist_filter;
 pub mod gui_gamelist_options;
 pub mod gui_general_screensaver_options;

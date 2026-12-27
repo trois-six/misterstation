@@ -45,7 +45,7 @@
 //! cost one scan of its system's ids (a few microseconds); callers cache
 //! them per game.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
@@ -1093,7 +1093,7 @@ impl ArcadeRoms {
                 return None;
             }
             i += 4;
-            let ([id, name, device, bios, vert], after) = rom_attributes(text, i)?;
+            let ([id, name, device, bios, vert, _], after) = rom_attributes(text, i)?;
             i = after;
 
             let Some(id) = id else {
@@ -1460,11 +1460,11 @@ impl GamesDb {
 }
 
 /// The attributes [`ArcadeRoms::read_flat`] reads of a `<rom` element
-/// whose attributes start at `i` (`id`, `name`, `device`, `bios`, `vert`:
-/// the first value of each, pugixml's `attribute(name)`), and the
+/// whose attributes start at `i` (`id`, `name`, `device`, `bios`, `vert`,
+/// `cloneof`: the first value of each, pugixml's `attribute(name)`), and the
 /// position after its `/>`; `None` for what that reader leaves to
 /// pugixml.
-fn rom_attributes(text: &str, mut i: usize) -> Option<([Option<&str>; 5], usize)> {
+fn rom_attributes(text: &str, mut i: usize) -> Option<([Option<&str>; 6], usize)> {
     let b = text.as_bytes();
     let skip_space = |mut i: usize| {
         while b
@@ -1475,7 +1475,7 @@ fn rom_attributes(text: &str, mut i: usize) -> Option<([Option<&str>; 5], usize)
         }
         i
     };
-    let mut values = [None; 5];
+    let mut values = [None; 6];
     loop {
         let before = i;
         i = skip_space(i);
@@ -1523,6 +1523,7 @@ fn rom_attributes(text: &str, mut i: usize) -> Option<([Option<&str>; 5], usize)
             b"device" => 2,
             b"bios" => 3,
             b"vert" => 4,
+            b"cloneof" => 5,
             _ => continue,
         };
         if values[slot].is_none() {
@@ -1627,6 +1628,46 @@ fn get_indexed_name(name: &str) -> String {
     result
 }
 
+/// The parents of the arcade sets `names` (Batocera's `getCloneOf`), by
+/// set: only those having one.
+///
+/// `arcaderoms.xml` is read once for the whole list and nothing is kept:
+/// the parents are asked for when the versions of games are grouped
+/// (`file_data::versions`), and once per list. Not read when no name can
+/// be a set's. A file of another shape than the bundled one gives none.
+#[must_use]
+pub fn clones_of(names: &[&str]) -> HashMap<String, String> {
+    if !names.iter().any(|n| may_be_rom_id(n)) {
+        return HashMap::new();
+    }
+    let path = resource_manager::get_resource_path(":/arcaderoms.xml");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return HashMap::new();
+    };
+    clones_in(&text, &names.iter().copied().collect())
+}
+
+/// [`clones_of`] in the text of an `arcaderoms.xml`.
+fn clones_in(text: &str, names: &HashSet<&str>) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut at = 0;
+    while let Some(i) = text[at..].find("<rom ") {
+        let start = at + i + 4;
+        let Some(([Some(id), .., clone_of], after)) = rom_attributes(text, start) else {
+            at = start;
+            continue;
+        };
+        at = after;
+        if let Some(parent) = clone_of
+            && !parent.is_empty()
+            && names.contains(id)
+        {
+            out.insert(id.to_owned(), parent.to_owned());
+        }
+    }
+    out
+}
+
 /// Batocera's `isVertical(name)`: a vertical arcade game.
 pub fn is_vertical(name: &str) -> bool {
     rom_flags(name).contains(ArcadeRomType::VERTICAL)
@@ -1703,6 +1744,26 @@ mod tests {
 
     fn list(names: &[&str]) -> NameList {
         NameList::collect(|| names.iter().copied())
+    }
+
+    #[test]
+    fn parents_of_arcade_sets() {
+        let text = "<roms><rom id=\"1942\" name=\"1942\"/>\
+            <rom id=\"1942a\" name=\"1942 (A)\" cloneof=\"1942\"/>\
+            <rom id=\"1942b\" cloneof='1942' name=\"1942 (B)\" vert=\"true\"/>\
+            <rom id=\"dev\" device=\"true\"/></roms>";
+        let names = HashSet::from(["1942", "1942b", "dev", "other"]);
+        let found = clones_in(text, &names);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found["1942b"], "1942");
+        assert!(clones_in("<rom ", &names).is_empty());
+
+        // the bundled file; names no set can have read nothing
+        let _guard = test_lock::lock();
+        let found = clones_of(&["10yardj", "10yard", "mslug"]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found["10yardj"], "10yard");
+        assert!(clones_of(&["Some Game (USA)"]).is_empty());
     }
 
     #[test]

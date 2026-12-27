@@ -473,6 +473,7 @@ impl IGameListView for GridGameListView {
         self.grid.borrow().get_selected().clone()
     }
     fn set_cursor(&mut self, file: &FileDataRef, _refresh_list_cursor_pos: bool) {
+        let file = &self.listed_entry(file);
         let found = self.grid.borrow_mut().set_cursor(file);
         self.cursor_changed_hook();
         if !found && !file.is_place_holder() {
@@ -545,6 +546,9 @@ impl IGameListView for GridGameListView {
     fn set_theme_name(&mut self, name: &str) {
         self.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
+    }
+    fn on_default_version_changed(&mut self, version: &FileDataRef) {
+        self.simple_on_default_version_changed(version);
     }
     fn launch(&mut self, game: &FileDataRef) {
         let screen_width = renderer::get_screen_width() as f32;

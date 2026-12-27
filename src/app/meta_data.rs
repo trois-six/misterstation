@@ -83,6 +83,15 @@ pub struct MetaDataDecl {
     pub xml: XmlForm,
 }
 
+impl MetaDataDecl {
+    /// Whether the value is the path of a media of the game: every path
+    /// but the ones naming another game (`parent`, `defaultversion`).
+    #[must_use]
+    pub fn is_media(&self) -> bool {
+        self.r#type == MdPath && !matches!(self.key, "parent" | "defaultversion")
+    }
+}
+
 /// `enum MetaDataListType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MetaDataListType {
@@ -237,6 +246,9 @@ fn batocera_default(key: &str) -> Option<&'static str> {
 ///   fill (statistic).
 /// * `genres`: the genre ids, computed in memory; a `<genres>` element
 ///   found in a gamelist is kept as an unknown element.
+/// * `parent` / `defaultversion`: the game this one is a version of, and
+///   the version standing for a game (`file_data::versions`): paths of
+///   games, not of media ([`MetaDataDecl::is_media`]).
 /// * `id`: the scraper's game id, the `id="..."` attribute of the entry.
 #[rustfmt::skip]
 static EXTENDED_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
@@ -269,6 +281,8 @@ static EXTENDED_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
         decl("cheevosId",           MdInt,      "",      true,      n_("cheevos game id"),       n_("cheevos game id")),
         with(decl("id",             MdInt,      "",      true,      n_("screenscraper game id"), n_("screenscraper game id")), XmlForm::Attribute),
         decl("multidisk",           MdString,   "",      true,      n_("multidisk"),             n_("multidisk")),
+        decl("parent",              MdPath,     "",      false,     n_("parent game"),           n_("enter path to parent game")),
+        decl("defaultversion",      MdPath,     "",      true,      n_("default version"),       n_("version launched for this game")),
     ]
 });
 
@@ -907,6 +921,9 @@ impl MetaDataList {
         if decl.xml != XmlForm::InMemory {
             self.was_changed = true;
         }
+        if decl.key == "parent" {
+            crate::app::file_data::versions::changed();
+        }
     }
 
     /// `set(key, value)`.
@@ -1130,7 +1147,7 @@ impl MetaDataList {
             // Not scrapped yet / not scrapped / the user's
             if matches!(
                 key,
-                "kidgame" | "tags" | "region" | "lang" | "favorite" | "hidden"
+                "kidgame" | "tags" | "region" | "lang" | "favorite" | "hidden" | "parent"
             ) {
                 continue;
             }
@@ -1476,7 +1493,9 @@ mod tests {
                 "cheevosHash",
                 "cheevosId",
                 "id",
-                "multidisk"
+                "multidisk",
+                "parent",
+                "defaultversion"
             ]
         );
         // no key of ES's tables is redeclared, and ES's keys are elements

@@ -18,7 +18,7 @@ use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
 /// The rows added to ES's UI SETTINGS under the GAMELIST OPTIONS and
 /// ICONS headers, in Batocera's order and wording (its SHOW HIDDEN FILES
 /// and IGNORE LEADING ARTICLES WHEN SORTING are ES's own rows there).
-const ROWS: [&str; 16] = [
+const ROWS: [&str; 17] = [
     "SHOW FAVORITES ON TOP",
     "SHOW FOLDERS",
     "SHOW FOLDERS FIRST",
@@ -31,6 +31,7 @@ const ROWS: [&str; 16] = [
     "SHOW REGION FLAG",
     "SHOW SAVESTATE ICON",
     "SHOW MANUAL ICON",
+    "SHOW MULTIPLE VERSIONS ICON",
     "SHOW RETROACHIEVEMENTS ICON",
     "SHOW GUN ICON",
     "SHOW WHEEL ICON",
@@ -351,6 +352,7 @@ fn the_rows_save_batocera_s_keys_and_reload_the_views() {
         "SHOW FILENAMES INSTEAD",
         "SHOW SAVESTATE ICON",
         "SHOW MANUAL ICON",
+        "SHOW MULTIPLE VERSIONS ICON",
         "SHOW RETROACHIEVEMENTS ICON",
         "SHOW GUN ICON",
         "SHOW WHEEL ICON",

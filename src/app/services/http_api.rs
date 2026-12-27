@@ -1123,7 +1123,7 @@ fn push_game_json(out: &mut String, game: &FileDataRef, localpaths: bool) {
         } else {
             decl.key
         };
-        if decl.r#type == MetaDataType::MdPath && !localpaths {
+        if decl.is_media() && !localpaths {
             let url = format!("/systems/{source_system}/games/{id}/media/{}", decl.key);
             o.string(key, &url);
         } else {
@@ -1258,7 +1258,7 @@ pub(super) mod ui_side {
             .iter()
             .chain(md.get_sparse_mdd().iter().copied())
             .find(|d| d.key == media)?;
-        if decl.r#type != MetaDataType::MdPath {
+        if !decl.is_media() {
             return None;
         }
         let path = md.get(media);
@@ -1503,7 +1503,7 @@ pub(super) mod ui_side {
                 .iter()
                 .chain(md.get_sparse_mdd().iter().copied())
                 .find(|d| d.key == media)?;
-            if decl.r#type != MetaDataType::MdPath || !media_accepts(media, &ext) {
+            if !decl.is_media() || !media_accepts(media, &ext) {
                 return None;
             }
         }
@@ -1728,6 +1728,7 @@ pub(super) mod ui_side {
             }
             md.set_dirty();
             *file.metadata.borrow_mut() = md;
+            crate::app::file_data::versions::changed();
             count += 1;
         }
         if count > 0 {

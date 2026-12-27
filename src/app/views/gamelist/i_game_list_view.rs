@@ -60,6 +60,9 @@ pub trait IGameListView: GuiComponent {
     fn set_viewport_top(&mut self, index: i32);
     /// `remove(game, deleteFile, refreshView = true)`.
     fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool);
+    /// Batocera's `onDefaultVersionChanged`: the version `version` stands
+    /// for its game now; the list is made again.
+    fn on_default_version_changed(&mut self, _version: &FileDataRef) {}
     /// The theme view the view is drawn with: its type (`basic`...), or
     /// the custom view of the theme it was made for.
     fn get_name(&self) -> &'static str;

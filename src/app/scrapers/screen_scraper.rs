@@ -28,6 +28,7 @@ use crate::app::platform_id::{PlatformId, get_platform_name};
 use crate::app::system_data::multi_disk;
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
 use crate::core::http_req::HttpReq;
+use crate::core::mame_names;
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{PARSE_DEFAULT, XmlDocument, XmlEncoding};
@@ -590,9 +591,8 @@ pub fn screenscraper_generate_scraper_requests(query: &ScraperQuery, handle: &Sc
                 .iter()
                 .find_map(|p| screenscraper_platform_id(*p));
             let path = screen_scraper_extensions::game_id_url(&ss_config, id, system);
-            let request =
-                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
-                    .manual(query.is_manual_scrape);
+            let request = ScreenScraperRequest::new_list_request(requests, results, &path, query)
+                .manual(query.is_manual_scrape);
             requests.borrow_mut().push_back(Box::new(request));
             return;
         }
@@ -625,9 +625,8 @@ fn push_platform_requests(
                 get_platform_name(*platform)
             );
             // Add the scrape request without a platform/system ID
-            let request =
-                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
-                    .manual(query.is_manual_scrape);
+            let request = ScreenScraperRequest::new_list_request(requests, results, &path, query)
+                .manual(query.is_manual_scrape);
             requests.borrow_mut().push_back(Box::new(request));
         }
     }
@@ -641,9 +640,8 @@ fn push_platform_requests(
         // carries the system ids of the first one too
         path += "&systemeid=";
         path += &HttpReq::url_encode(&platform.to_string());
-        let request =
-            ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
-                .manual(query.is_manual_scrape);
+        let request = ScreenScraperRequest::new_list_request(requests, results, &path, query)
+            .manual(query.is_manual_scrape);
         requests.borrow_mut().push_back(Box::new(request));
     }
 }
@@ -783,6 +781,8 @@ pub struct ScreenScraperRequest {
     request_queue: Option<WeakScraperRequestQueue>,
     /// The ROM's file name, for its region (Batocera's `mFileName`).
     file_name: String,
+    /// A game of an arcade or Neo Geo system (Batocera's `mIsArcade`).
+    is_arcade: bool,
 }
 
 /// Batocera's `getRipList(imageSource)`: the media types tried, in order,
@@ -829,14 +829,18 @@ impl ScreenScraperRequest {
         requests_write: &ScraperRequestQueue,
         results_write: &ScraperResults,
         url: &str,
-        file_name: &str,
+        query: &ScraperQuery,
     ) -> ScraperHttpRequest<Self> {
         ScraperHttpRequest::new(
             results_write,
             url,
             Self {
                 request_queue: Some(Rc::downgrade(requests_write)),
-                file_name: file_name.to_owned(),
+                file_name: query.file_name.clone(),
+                is_arcade: query
+                    .platform_ids
+                    .iter()
+                    .any(|p| matches!(p, Arcade | Neogeo)),
             },
         )
     }
@@ -854,6 +858,7 @@ impl ScreenScraperRequest {
             Self {
                 request_queue: None,
                 file_name: file_name.to_owned(),
+                is_arcade: false,
             },
         )
     }
@@ -885,6 +890,20 @@ impl ScreenScraperRequest {
         // Batocera: the region from the ROM's tags and the UI language
         let rl = RegionLanguage::new(&self.file_name, &ss_config.region);
         apply_game_metadata(game, &rl, &mut result.mdl);
+
+        // Batocera: the versions of an arcade game are told apart by what
+        // the set's name has in parentheses
+        if self.is_arcade {
+            let stem = file_system_util::get_stem(&self.file_name);
+            let full_name = mame_names::get_real_name(&stem);
+            let name = result.mdl.get("name").to_owned();
+            if let Some(tags) = full_name.find('(').map(|i| &full_name[i..])
+                && !name.is_empty()
+                && !name.contains('(')
+            {
+                result.mdl.set("name", format!("{name} {tags}"));
+            }
+        }
 
         // Batocera: the game's pad-to-key profile (PADTOKEY SETTINGS)
         if settings::get_bool("ScrapePadToKey")
@@ -1372,6 +1391,7 @@ mod tests {
         ScreenScraperRequest {
             request_queue: None,
             file_name: "Sonic (USA, Europe).md".to_owned(),
+            is_arcade: false,
         }
         .process_game(&doc, &mut results);
         results
@@ -1394,6 +1414,39 @@ mod tests {
         let on_batocera = SCRAPER.is_media_supported(ScraperMediaSource::PadToKey);
         crate::core::installation::set_batocera_for_test(false);
         assert!(on_batocera);
+    }
+
+    /// Batocera: the versions of an arcade game are told apart by what
+    /// MAME's name has in parentheses.
+    #[test]
+    fn arcade_names_keep_the_version() {
+        let _home = home();
+        let name_of = |file: &str, name: &str, is_arcade: bool| {
+            let xml = format!(
+                r#"<Data><jeu id="5"><noms><nom region="wor">{name}</nom></noms></jeu></Data>"#
+            );
+            let doc = load_string(xml.as_bytes()).unwrap();
+            let mut results = Vec::new();
+            ScreenScraperRequest {
+                request_queue: None,
+                file_name: file.to_owned(),
+                is_arcade,
+            }
+            .process_game(&doc, &mut results);
+            results[0].mdl.get("name").to_owned()
+        };
+        let full = mame_names::get_real_name("10yardj");
+        let tags = &full[full.find('(').unwrap()..];
+        assert_eq!(
+            name_of("10yardj.zip", "10-Yard Fight", true),
+            format!("10-Yard Fight {tags}")
+        );
+        assert_eq!(name_of("10yardj.zip", "10-Yard (x)", true), "10-Yard (x)");
+        assert_eq!(
+            name_of("10yardj.zip", "10-Yard Fight", false),
+            "10-Yard Fight"
+        );
+        assert_eq!(name_of("unknown.zip", "Some Game", true), "Some Game");
     }
 
     #[test]
@@ -1705,6 +1758,7 @@ mod tests {
         let list = ScreenScraperRequest {
             request_queue: Some(Rc::downgrade(handle.request_queue())),
             file_name: String::new(),
+            is_arcade: false,
         };
         assert!(!list.is_game_request());
         list.process_list(&doc, handle.results());

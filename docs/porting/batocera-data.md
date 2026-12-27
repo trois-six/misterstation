@@ -45,7 +45,7 @@ credited in `LICENSES/batocera-data.txt`):
 |---|---|---|
 | `resources/genres.xml` | 38 KB | 149 genres (one commented out), ScreenScraper ids, one level of sub-genres, names in English, French, German, Spanish, Portuguese and Japanese, alternative names |
 | `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); upstream commit d9649ec3 |
-| `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical (and `cloneof`, not read); upstream commit e9dc3ceb. It starts with a UTF-8 BOM, which the reader skips |
+| `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical and `cloneof` (read for the [versions of a game](batocera-versions.md)); upstream commit e9dc3ceb. It starts with a UTF-8 BOM, which the reader skips |
 
 Batocera's flag images are not among them: their origin is not recorded in
 Batocera's repository. The region flags in `resources/flags` are SVGs of

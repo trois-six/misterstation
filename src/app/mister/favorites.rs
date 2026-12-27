@@ -618,7 +618,7 @@ fn find_game(system: &SystemData, path: &str) -> Option<FileDataRef> {
 /// state (favorite, hidden, kid game, play count, last played).
 fn shown_key(key: &str, r#type: MetaDataType, sparse: bool) -> bool {
     if sparse {
-        r#type == MetaDataType::MdPath
+        r#type == MetaDataType::MdPath && !matches!(key, "parent" | "defaultversion")
     } else {
         !matches!(
             key,

@@ -796,6 +796,7 @@ impl GuiMetaDataEd {
                     let types = match iter.key {
                         "video" => FileTypes::VIDEO,
                         "manual" | "magazine" | "map" => FileTypes::IMAGES | FileTypes::MANUALS,
+                        "parent" => FileTypes::FILES,
                         _ => FileTypes::IMAGES,
                     };
                     let root = relative_root.clone();
@@ -808,6 +809,13 @@ impl GuiMetaDataEd {
                     let root = relative_root.clone();
                     let browse_ed = ed.clone();
                     let title = tr(iter.display_name).to_owned() + " - " + &md.get_name();
+                    // a game of the system, from the system's folder
+                    let is_parent = iter.key == "parent";
+                    let extensions = if is_parent {
+                        scraper_params.system.get_extensions().to_vec()
+                    } else {
+                        Vec::new()
+                    };
                     row.make_accept_input_handler(move || {
                         let mut file_path = browse_ed.borrow().get_value();
                         if !file_path.is_empty() {
@@ -815,11 +823,16 @@ impl GuiMetaDataEd {
                                 &file_path, &root, true, true,
                             );
                         }
-                        let dir = file_system_util::get_parent(&file_path);
-                        window::push_gui(gui_component::make(GuiFileBrowser::new(
+                        let dir = if is_parent {
+                            root.clone()
+                        } else {
+                            file_system_util::get_parent(&file_path)
+                        };
+                        window::push_gui(gui_component::make(GuiFileBrowser::new_of(
                             &dir,
                             &file_path,
                             types,
+                            &extensions,
                             Some(update_val.clone()),
                             &title,
                         )));
@@ -1255,7 +1268,7 @@ mod tests {
         }
     }
 
-    const GAME_LABELS: [&str; 29] = [
+    const GAME_LABELS: [&str; 30] = [
         "NAME",
         "SORTNAME",
         "DESCRIPTION",
@@ -1286,6 +1299,7 @@ mod tests {
         "ARCADE SYSTEM",
         "LANGUAGES",
         "REGION",
+        "PARENT GAME",
     ];
 
     /// Batocera's mouse: a click outside the editor's frame closes it

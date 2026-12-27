@@ -205,6 +205,7 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
         if refresh_list_cursor_pos {
             self.set_viewport_top(REFRESH_LIST_CURSOR_POS);
         }
+        let cursor = &self.listed_entry(cursor);
 
         let not_in_list = !self.basic().list.borrow_mut().set_cursor(cursor);
         self.cursor_changed_hook();
@@ -271,10 +272,10 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             game.delete_game_files();
 
             // we want to delete related/scraped files, but check first if resources are shared with another game
-            let mut keep_video = game.get_video_path().is_empty();
-            let mut keep_marquee = game.get_marquee_path().is_empty();
-            let mut keep_thumbnail = game.get_thumbnail_path().is_empty();
-            let mut keep_image = game.get_image_path().is_empty();
+            let mut keep_video = game.own_video_path().is_empty();
+            let mut keep_marquee = game.own_marquee_path().is_empty();
+            let mut keep_thumbnail = game.own_thumbnail_path().is_empty();
+            let mut keep_image = game.own_image_path().is_empty();
 
             for system in system_data::system_vector() {
                 // skip checking if we determined we need to keep the resources
@@ -292,25 +293,25 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                         continue;
                     }
 
-                    if !keep_video && (game.get_video_path() == entry.get_video_path()) {
+                    if !keep_video && (game.own_video_path() == entry.own_video_path()) {
                         keep_video = true;
                     }
 
-                    if !keep_marquee && (game.get_marquee_path() == entry.get_marquee_path()) {
+                    if !keep_marquee && (game.own_marquee_path() == entry.own_marquee_path()) {
                         keep_marquee = true;
                     }
 
                     // Thumbnail/Image can be used inter-changeably, so check for both in game's resources
                     if !keep_thumbnail
-                        && (game.get_thumbnail_path() == entry.get_thumbnail_path()
-                            || game.get_thumbnail_path() == entry.get_image_path())
+                        && (game.own_thumbnail_path() == entry.own_thumbnail_path()
+                            || game.own_thumbnail_path() == entry.own_image_path())
                     {
                         keep_thumbnail = true;
                     }
 
                     if !keep_image
-                        && (game.get_image_path() == entry.get_image_path()
-                            || game.get_image_path() == entry.get_thumbnail_path())
+                        && (game.own_image_path() == entry.own_image_path()
+                            || game.own_image_path() == entry.own_thumbnail_path())
                     {
                         keep_image = true;
                     }
@@ -320,16 +321,16 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             // delete the resources that are not shared (ES bug fixed: and
             // that the game owns, see `FileData::delete_owned_file`)
             if !keep_video {
-                game.delete_owned_file(&game.get_video_path());
+                game.delete_owned_file(&game.own_video_path());
             }
             if !keep_image {
-                game.delete_owned_file(&game.get_image_path());
+                game.delete_owned_file(&game.own_image_path());
             }
             if !keep_thumbnail {
-                game.delete_owned_file(&game.get_thumbnail_path());
+                game.delete_owned_file(&game.own_thumbnail_path());
             }
             if !keep_marquee {
-                game.delete_owned_file(&game.get_marquee_path());
+                game.delete_owned_file(&game.own_marquee_path());
             }
         }
         let parent = game.get_parent().expect("a game has a parent");
@@ -462,6 +463,9 @@ impl IGameListView for BasicGameListView {
     fn set_theme_name(&mut self, name: &str) {
         self.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
+    }
+    fn on_default_version_changed(&mut self, version: &FileDataRef) {
+        self.simple_on_default_version_changed(version);
     }
     fn launch(&mut self, game: &FileDataRef) {
         self.basic_launch(game);

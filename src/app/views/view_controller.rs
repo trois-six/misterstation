@@ -59,6 +59,7 @@ use crate::app::animations::move_camera_animation::MoveCameraAnimation;
 use crate::app::file_data::netplay::{self, LaunchGameOptions};
 use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::gamelist::UpdateGamelists;
+use crate::app::guis::gui_game_versions;
 use crate::app::guis::gui_menu::GuiMenu;
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::views::artwork_prefetch::{self, ArtworkPrefetch};
@@ -66,6 +67,7 @@ use crate::app::views::gamelist::basic_game_list_view::BasicGameListView;
 use crate::app::views::gamelist::carousel_game_list_view::CarouselGameListView;
 use crate::app::views::gamelist::detailed_game_list_view::DetailedGameListView;
 use crate::app::views::gamelist::grid_game_list_view::GridGameListView;
+use crate::app::views::gamelist::hooks;
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::gamelist::video_game_list_view::VideoGameListView;
 use crate::app::views::system_view::SystemView;
@@ -1262,13 +1264,56 @@ impl ViewController {
     /// Batocera: a file type the emulator or core cannot read asks first;
     /// the effect follows `GameTransitionStyle`; the game's launch splash
     /// fades in instead of black, and closes once back.
+    ///
+    /// Batocera: the entry of a game with several versions
+    /// (`file_data::versions`) launches its default version, or lists them
+    /// with ASK WHICH VERSION TO LAUNCH.
     pub fn launch(&self, game: &FileDataRef, center_camera_on: Vec3) {
+        if game.has_versions() {
+            if game.asks_version_at_launch() {
+                gui_game_versions::select_version(game, move |version| {
+                    // the version is chosen: its save states are next, as
+                    // for a game launched from its list
+                    let taken = hooks::save_states()
+                        .is_some_and(|s| s.is_enabled(version) && s.launch(version));
+                    if !taken {
+                        get().launch_version(version, center_camera_on);
+                    }
+                });
+                return;
+            }
+            self.launch_version(&game.get_default_version(), center_camera_on);
+            return;
+        }
+        self.launch_version(game, center_camera_on);
+    }
+
+    /// [`Self::launch`] of this very version of a game.
+    pub fn launch_version(&self, game: &FileDataRef, center_camera_on: Vec3) {
         self.launch_ex(game, center_camera_on, true, LaunchGameOptions::default());
+    }
+
+    /// Batocera's `onDefaultVersionChanged(newEntry)`: the entry of a game
+    /// changed, in its system's list and in the collections'. The lists
+    /// are made again; a cursor that was on the game stays on it.
+    pub fn on_default_version_changed(&self, version: &FileDataRef) {
+        let views: Vec<_> = self
+            .game_list_views
+            .borrow()
+            .iter()
+            .map(|(_, v)| v.clone())
+            .collect();
+        for view in views {
+            view.borrow_mut().on_default_version_changed(version);
+        }
+        self.flush_pending_reloads();
     }
 
     /// `launch(game, options, center)` (Batocera): a launch with netplay
     /// options (hosting, joining or watching a game), on a Batocera
-    /// installation.
+    /// installation. The game is launched as it is, whatever its versions
+    /// (Batocera bug fixed: joining a netplay game launched the default
+    /// version instead of the host's).
     pub fn launch_with(
         &self,
         game: &FileDataRef,
@@ -3276,6 +3321,44 @@ mod tests {
             "{p:?}"
         );
         // the launch itself is not run here (it would start the emulator)
+        deinit();
+    }
+
+    /// Batocera: the entry of a game with several versions launches the
+    /// default one, or asks which.
+    #[test]
+    fn launch_of_a_game_with_versions() {
+        use crate::app::file_data::versions;
+        use crate::app::guis::gui_settings::GuiSettings;
+        let env = setup();
+        let systems = three_systems(&env);
+        settings::set_string("TransitionStyle", "slide");
+        settings::set_bool(versions::GROUP, true);
+        init();
+        let vc = get();
+        let games = systems[0].get_root_folder().get_children().clone();
+        games[1]
+            .metadata
+            .borrow_mut()
+            .set(versions::PARENT_KEY, games[0].get_path());
+        let center = Vec3::new(640.0, 360.0, 0.0);
+        let asking =
+            || window::peek_gui().is_some_and(|gui| gui.borrow().as_any().is::<GuiSettings>());
+
+        // asked: nothing starts until a version is chosen
+        settings::set_bool(versions::ASK, true);
+        vc.launch(&games[0], center);
+        assert!(asking() && !vc.is_input_locked());
+        window::remove_gui(window::peek_gui().unwrap().borrow().id());
+        // the version itself, once chosen, and a game without versions
+        vc.launch_version(&games[0], center);
+        assert!(!asking() && vc.is_input_locked());
+        deinit();
+
+        init();
+        settings::set_bool(versions::ASK, false);
+        get().launch(&games[0], center);
+        assert!(!asking() && get().is_input_locked());
         deinit();
     }
 

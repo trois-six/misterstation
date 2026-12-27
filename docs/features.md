@@ -32,6 +32,9 @@ place of EmulationStation on RetroPie or on Batocera, and on a PC.
 * Region flags, favorite stars and other icons beside the names; file
   names instead of titles if you prefer.
 * Multi-disc games shown as one game.
+* The versions of a game (regions, revisions, arcade clones) shown as one
+  entry if you like: choose the one launched by default, or be asked each
+  time.
 * Hidden games, hidden systems, hidden file extensions.
 * Several systems grouped under one, by brand or as you like.
 
