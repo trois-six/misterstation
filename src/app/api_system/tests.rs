@@ -1010,14 +1010,16 @@ fn led_devices_of_the_handhelds() {
     take_commands();
     assert_eq!(get_led(), Some((255, 0, 165)));
     assert_eq!(get_led_brightness(), Some(100));
+    // the board's default, until the user sets one
+    set_output("batocera-settings-get-master led.brightness", &["60 "], 0);
+    assert_eq!(get_led_brightness(), Some(60));
+    take_commands();
     set_led_brightness(40);
     assert_eq!(system_conf::get("led.brightness"), "40");
+    assert_eq!(get_led_brightness(), Some(40));
     assert_eq!(
         take_commands(),
-        [
-            "batocera-led-handheld block_color_changes",
-            "batocera-led-handheld set_color_force_dec 255 0 165"
-        ]
+        ["batocera-led-handheld set_color_force_dec 255 0 165"]
     );
 
     // on or off (Ayn Odin)

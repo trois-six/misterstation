@@ -393,7 +393,17 @@ pub fn get_led_brightness() -> Option<i32> {
     let mut l = leds();
     if matches!(l.kind, LedType::Script | LedType::ScriptWithBrightness) {
         drop(l);
-        return Some(brightness_from_conf());
+        // not set by the user: the board's default, the one the LED daemon
+        // uses (upstream f7e9efa7)
+        let master = || {
+            super::first_line("batocera-settings-get-master led.brightness")
+                .map(|line| line.trim().to_owned())
+        };
+        let default = Some(system_conf::get("led.brightness"))
+            .filter(|value| value.is_empty())
+            .and_then(|_| master())
+            .filter(|value| !value.is_empty());
+        return Some(default.map_or_else(brightness_from_conf, |value| stoi(&value)));
     }
     if l.brightness.is_empty() || l.max_brightness.is_empty() {
         // raw l:r1 channels are busy when they belong to an rgb:l* group
@@ -450,7 +460,13 @@ pub fn get_led_brightness() -> Option<i32> {
 /// addressable channels scaled from `led.colour`).
 pub fn set_led_brightness(value: i32) {
     // If we haven't resolved the path yet, try to do it now
-    if leds().brightness.is_empty() {
+    let unresolved = {
+        let l = leds();
+        // (a script has no path, and its value is not needed here)
+        l.brightness.is_empty()
+            && !matches!(l.kind, LedType::Script | LedType::ScriptWithBrightness)
+    };
+    if unresolved {
         let _ = get_led_brightness();
     }
     let value = value.clamp(0, 100);
