@@ -38,11 +38,13 @@ STARTUP="${MS_STARTUP:-/media/fat/linux/user-startup.sh}"
 # The pid file holds the pid and the binary started (an MS_BIN of another
 # name, e.g. a test build, must still be found by --stop).
 running_pid() {
-	local pid bin
+	local pid bin exe
 	{ read -r pid; read -r bin; } 2>/dev/null <"$PIDFILE" || [ -n "$pid" ] || return 1
 	[ -n "$pid" ] && [ -d "/proc/$pid" ] || return 1
 	if [ -n "$bin" ]; then
-		[ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$bin" ] && echo "$pid"
+		# (an update replaced the file: the kernel adds " (deleted)")
+		exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+		[ "${exe% (deleted)}" = "$bin" ] && echo "$pid"
 	else
 		[ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "misterstation" ] && echo "$pid"
 	fi

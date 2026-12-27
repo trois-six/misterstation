@@ -220,3 +220,42 @@ fn the_first_start_sets_up_a_copied_release() {
     assert!(!said.contains("turned on?"), "{said}");
     assert!(!base.join("user-startup.sh").exists());
 }
+
+/// Downloader and MiSTerStation's own updates replace the program by a
+/// rename while it runs.
+#[test]
+fn the_launcher_finds_a_program_that_an_update_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path();
+    let launcher = |option: &str| {
+        let out = Command::new("bash")
+            .args(["resources/mister/misterstation.sh", option])
+            .env("MS_DIR", base)
+            .env("MS_RUN", base)
+            .env("MS_STARTUP", base.join("user-startup.sh"))
+            .stdin(Stdio::null())
+            .output()
+            .expect("bash");
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    for (option, said) in [("--stop", "stopped"), ("", "is running")] {
+        sh(
+            base,
+            "cp \"$(readlink -f \"$(command -v sleep)\")\" misterstation",
+        );
+        let bin = base.join("misterstation");
+        let mut running = Command::new(&bin).arg("60").spawn().expect("sleep");
+        let bin = bin.canonicalize().unwrap();
+        std::fs::write(
+            base.join("misterstation.pid"),
+            format!("{}\n{}\n", running.id(), bin.display()),
+        )
+        .unwrap();
+        sh(base, "echo new >new; chmod +x new; mv new misterstation");
+        let out = launcher(option);
+        // (both signals end `sleep`)
+        let _ = running.kill();
+        running.wait().unwrap();
+        assert!(out.contains(said), "{option}: {out}");
+    }
+}
