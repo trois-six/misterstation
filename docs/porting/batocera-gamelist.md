@@ -37,8 +37,8 @@ dialect[^theme].
 | Parent folder entry | `ISimpleGameListView::{create_parent_folder_data, shows_parent_folder}`, `basic_populate_list`, `launch_selected_game` |
 | Breadcrumb | `ISimpleGameListView::{folder_path, update_folder_path}`, `game_binding::bread_crumb_path` |
 | Panel during fast scrolling | `detailed_game_list_view::is_scrolling_without_medias` |
-| Folder preview | `batocera_details::{folder_preview, folder_thumbnails, FolderGrid}`, `detailed_game_list_view::show_folder_preview` |
-| Video of the detailed view | `DetailedGameListView::apply_video_theme`, `batocera_details::{detailed_view_has_video, md_video_flags}` |
+| Folder preview | `batocera_details::{folder_preview, folder_images, FolderGrid}`, `detailed_game_list_view::show_folder_preview` |
+| Video of the detailed view | `DetailedGameListView::apply_video_theme`, `batocera_details::{detailed_view_has_video, md_media_flags}` |
 | Extra pictures and texts | `batocera_details::BatoceraDetails` |
 | Themes per game | `BatoceraPanel::per_game_theme`, `BatoceraDetails::per_game_theme_file` |
 | Bindings | `game_binding::GameBindingSource`, `SimpleGameListView::update_theme_extras_bindings` |
@@ -214,15 +214,23 @@ one of its games has an image (`updateDetailsForFolder`[^b43-detailed]):
 
 * an `md_video` that shows snapshots (`showSnapshotNoVideo`, or
   `showSnapshotDelay` with a delay) plays nothing and shows a grid of
-  thumbnails in its box, or the first game's snapshot when no game has a
-  thumbnail; the image next to it is the first game's (the video view keeps
+  its games' images in its box; the image next to it is the first game's (the video view keeps
   the folder's);
 * without such a video, a folder without an image shows the grid in the
   image's place.
 
-The grid (`FolderGrid`) is up to six thumbnails, 3 columns of 2 rows,
+The grid (`FolderGrid`) is up to six images, 3 columns of 2 rows,
 filled column by column, each fitted in its cell less 0.4 % of the screen
-height on each side.
+height on each side, in the middle of the cell.
+
+### Pictures and extras
+
+With a Batocera theme, `md_image`, `md_thumbnail`, `md_marquee` and
+`md_video` take every property of their element but the path (`color`,
+`roundCorners`, `saturation`, alignment...); with a RetroPie theme, ES's
+position, size, rotation and visibility only. The panel and the extras are
+bound to the selected game when the view is shown and after a theme change,
+then at each cursor move.
 
 ### Themes per game
 

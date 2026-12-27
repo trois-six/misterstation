@@ -435,6 +435,11 @@ impl IGameListView for BasicGameListView {
     }
     fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
         self.basic_on_theme_changed(theme);
+        // Batocera: the new extras show the selected game
+        if self.simple.showing {
+            let file = self.basic_selected_file();
+            self.update_theme_extras_bindings(file.as_ref());
+        }
     }
     fn set_theme(&mut self, theme: &Rc<ThemeData>) {
         self.simple.theme = theme.clone();
@@ -524,6 +529,7 @@ impl GuiComponent for BasicGameListView {
         self.simple.base.show_children();
         // Batocera: `BasicGameListView::onShow`, the shown list's game
         let file = self.basic_get_cursor();
+        self.update_theme_extras_bindings(Some(&file));
         super::set_selected_game(&file);
     }
     fn on_hide(&mut self) {
@@ -641,9 +647,16 @@ mod tests {
                 .text()
                 .to_owned()
         };
+        // the first game as soon as the view is shown
+        v.on_show();
+        assert_eq!(label(&v), "a");
         let b = s.get_root_folder().get_children()[1].clone();
         v.set_cursor(&b, false);
         v.update(16);
+        assert_eq!(label(&v), "b");
+        // and after a theme change
+        let theme = v.get_theme();
+        v.set_theme(&theme);
         assert_eq!(label(&v), "b");
 
         // a custom view of the theme draws the view

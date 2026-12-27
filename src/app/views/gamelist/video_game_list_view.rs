@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
-use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
+use super::batocera_details::{BatoceraPanel, FolderGrid, md_media_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
     FolderPreviewHosts, MetaDataPanel, apply_media_themes, fade_components,
     hide_es_marquee_with_batocera_themes, info_panel_game, list_place, panel_artwork,
@@ -293,7 +293,7 @@ impl VideoGameListView {
             theme,
             name,
             "md_video",
-            md_video_flags(
+            md_media_flags(
                 theme,
                 POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
             ),
@@ -373,6 +373,10 @@ impl IGameListView for VideoGameListView {
     }
     fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
         self.apply_theme(theme);
+        // Batocera: the new elements show the selected game
+        if self.basic.simple.showing && theme.is_batocera() {
+            self.update_info_panel();
+        }
     }
     fn set_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic.simple.theme = theme.clone();

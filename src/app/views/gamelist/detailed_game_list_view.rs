@@ -469,7 +469,8 @@ pub fn fade_components(fades: &mut ComponentAnimations, fading_out: bool) {
 }
 
 /// The `applyTheme` of the info panel's `md_thumbnail`, `md_marquee` and
-/// `md_image` (in this order) in the detailed, video and carousel views.
+/// `md_image` (in this order) in the detailed, video and carousel views:
+/// `ALL ^ PATH` with Batocera's themes (the pictures' effects).
 pub(crate) fn apply_media_themes(
     theme: &Rc<ThemeData>,
     view: &str,
@@ -478,7 +479,8 @@ pub(crate) fn apply_media_themes(
     image: &Rc<RefCell<ImageComponent>>,
 ) {
     use theme_flags::*;
-    let panel = POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE;
+    let panel =
+        batocera_details::md_media_flags(theme, POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE);
     thumbnail
         .borrow_mut()
         .apply_theme(theme, view, "md_thumbnail", panel);
@@ -582,7 +584,7 @@ pub struct FolderPreviewHosts<'a> {
 /// Batocera's folder preview in an info panel (`updateDetailsForFolder`),
 /// after the panel showed `file`: a folder without a description shows the
 /// games it contains; when one of its games has an image, a video showing
-/// snapshots shows the thumbnail grid ([`FolderGrid`], none playing), else
+/// snapshots shows the grid of its games' images ([`FolderGrid`], none playing), else
 /// the folder's own image when it has none: the grid, or next to a video
 /// showing snapshots the first game's image. The grid (made the first time,
 /// a child of the view at the host's place and depth, faded with the panel)
@@ -612,14 +614,11 @@ pub fn show_folder_preview(
         return;
     }
 
-    let (first, thumbs) = batocera_details::folder_thumbnails(file);
+    let (first, images) = batocera_details::folder_images(file);
     let Some(first) = first else {
         return;
     };
     let mut show_grid = |host: &dyn GuiComponent, size: Vec2| {
-        if thumbs.is_empty() {
-            return false;
-        }
         let g = grid.get_or_insert_with(|| {
             let g = gui_component::make(FolderGrid::new());
             add_child(base, g.clone());
@@ -632,9 +631,8 @@ pub fn show_folder_preview(
         g.set_position(pos.x - origin.x * size.x, pos.y - origin.y * size.y, 0.0);
         g.set_z_index(host.get_z_index());
         g.set_opacity(host.get_opacity());
-        g.set_thumbs(size, &thumbs);
+        g.set_images(size, &images);
         g.set_visible(true);
-        true
     };
 
     let video = hosts.video.filter(|v| {
@@ -647,13 +645,8 @@ pub fn show_folder_preview(
         v.set_image("");
         v.set_video("");
         let size = v.video().target_size();
-        if show_grid(&*v, size) {
-            placed = true;
-        } else {
-            let snapshot =
-                batocera_details::video_snapshot_path(&first, v.video().config().snapshot_source);
-            v.set_image_async(&snapshot);
-        }
+        show_grid(&*v, size);
+        placed = true;
     }
 
     // (an image a theme hides, or doesn't define in Batocera's own views,
@@ -663,7 +656,8 @@ pub fn show_folder_preview(
         if video.is_none() {
             image.set_image("", false);
             let size = folder_image_size(&image);
-            placed |= show_grid(&*image, size);
+            show_grid(&*image, size);
+            placed = true;
         } else if !hosts.video_view {
             let path = first.get_image_path();
             image.set_image_async(&path, false);
@@ -1093,6 +1087,10 @@ impl IGameListView for DetailedGameListView {
     }
     fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
         self.apply_theme(theme);
+        // Batocera: the new elements show the selected game
+        if self.basic.simple.showing && theme.is_batocera() {
+            self.update_info_panel();
+        }
     }
     fn set_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic.simple.theme = theme.clone();
@@ -1209,11 +1207,15 @@ impl GuiComponent for DetailedGameListView {
     }
     /// `GuiComponent::onShow`, then Batocera's `DetailedGameListView::onShow`
     /// announcement of the selected game from its `updateInfoPanel`. ES's
-    /// detailed view has no `onShow`: the panel itself is not updated again,
-    /// only the game announced.
+    /// detailed view has no `onShow`: with its themes the panel itself is
+    /// not updated again, only the game announced.
     fn on_show(&mut self) {
         self.basic.simple.showing = true;
         self.basic.simple.base.show_children();
+        if self.basic.simple.theme.is_batocera() {
+            self.update_info_panel();
+            return;
+        }
         let file = {
             let list = self.basic.list.borrow();
             (list.size() != 0 && !is_scrolling_without_medias(list.is_scrolling()))
@@ -1243,6 +1245,7 @@ mod tests {
     use super::*;
     use crate::app::system_data::SystemDataRef;
     use crate::app::views::view_controller::test_util::*;
+    use crate::core::components::theme_ext::{PropValue, Themed as _};
 
     const GAMELIST: &str = "<gameList>\
         <game><path>./a.nes</path><name>Alpha</name><desc>The first game</desc>\
@@ -1772,7 +1775,38 @@ mod tests {
     }
 
     #[test]
-    fn folders_show_the_thumbnail_grid() {
+    fn batocera_themes_style_the_image_and_bind_the_extras_on_show() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"detailed\">\
+             <image name=\"md_image\"><maxSize>0.3 0.3</maxSize>\
+             <roundCorners>-0.25</roundCorners><color>FF0000FF</color></image>\
+             <text name=\"label\" extra=\"true\"><text>{game:name}</text></text>\
+             </view></theme>",
+        );
+        env.write("nes/gamelist.xml", GAMELIST);
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        // Batocera: `ALL ^ PATH`
+        let corners = v.image.borrow().get_property("roundCorners");
+        assert_eq!(corners, Some(PropValue::Float(-0.25)));
+        let label = |v: &DetailedGameListView| {
+            let extra = v.basic.simple.theme_extras[0].borrow();
+            let text = extra.as_any().downcast_ref::<TextComponent>().unwrap();
+            text.text().to_owned()
+        };
+        // the first game without moving the cursor
+        v.on_show();
+        assert_eq!(label(&v), "Alpha");
+        let theme = v.get_theme();
+        v.set_theme(&theme);
+        assert_eq!(label(&v), "Alpha");
+    }
+
+    #[test]
+    fn folders_show_the_grid_of_images() {
         let env = setup();
         crate::app::file_data::use_es_folder_display_for_tests();
         let names: Vec<String> = (0..8).map(|i| format!("sub/g{i}.nes")).collect();
@@ -1808,7 +1842,7 @@ mod tests {
         {
             let g = grid.borrow();
             assert!(g.is_visible());
-            // six of the eight thumbnails, column by column
+            // six of the eight images, column by column
             let shown: Vec<_> = g
                 .images()
                 .iter()

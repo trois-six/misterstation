@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
+use super::batocera_details::{BatoceraPanel, FolderGrid, md_media_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
     FolderPreviewHosts, MetaDataPanel, fade_components, info_panel_game, list_place, panel_artwork,
     register_fade, show_folder_preview,
@@ -378,6 +378,8 @@ impl IGameListView for GridGameListView {
 
         use theme_flags::*;
         let name = self.get_name();
+        // Batocera: `ALL ^ PATH` with its themes (the pictures' effects)
+        let media = md_media_flags(theme, POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE);
 
         self.grid
             .borrow_mut()
@@ -386,24 +388,17 @@ impl IGameListView for GridGameListView {
             .name
             .borrow_mut()
             .apply_theme(theme, name, "md_name", ALL);
-        self.marquee.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_marquee",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.image.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_image",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        // Batocera: `ALL ^ PATH` with its themes (the picture's effects)
+        self.marquee
+            .borrow_mut()
+            .apply_theme(theme, name, "md_marquee", media);
+        self.image
+            .borrow_mut()
+            .apply_theme(theme, name, "md_image", media);
         self.video.borrow_mut().apply_theme(
             theme,
             name,
             "md_video",
-            md_video_flags(
+            md_media_flags(
                 theme,
                 POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
             ),

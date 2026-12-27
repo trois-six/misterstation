@@ -19,7 +19,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
+use super::batocera_details::{BatoceraPanel, FolderGrid, md_media_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
     FolderPreviewHosts, MetaDataPanel, apply_media_themes, fade_components, info_panel_game,
     list_place, panel_artwork, register_fade, show_folder_preview,
@@ -305,7 +305,7 @@ impl CarouselGameListView {
                 theme,
                 name,
                 "md_video",
-                md_video_flags(theme, panel | DELAY),
+                md_media_flags(theme, panel | DELAY),
             );
             add_child(&mut self.simple.base, video.clone());
             if !self.fades_video_registered(&video) {
