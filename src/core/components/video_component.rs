@@ -23,12 +23,12 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use crate::core::components::image_component::ImageComponent;
+use crate::core::components::image_component::{ImageComponent, outset_of};
 use crate::core::components::theme_ext::{self, ThemeExt};
 use crate::core::components::video_vlc_component::video_vertices;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::math::{Transform, Vec2};
+use crate::core::math::{Transform, Vec2, Vec4};
 use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::renderer::Vertex;
@@ -552,7 +552,7 @@ impl VideoBase {
             _ => self.saturation,
         };
         if saturation == 1.0
-            && self.round_corners <= 0.0
+            && self.round_corners == 0.0
             && self.tint == ImageTint::None
             && self.pixelate <= 0.0
         {
@@ -562,15 +562,27 @@ impl VideoBase {
         // quad (smaller with a `shadow` or `border` shader)
         let box_size = self.base.size();
         let size = self.drawn_picture_size();
-        let radius = if self.round_corners < 1.0 {
-            box_size.x.max(box_size.y) * self.round_corners
+        // (negative: the corners of the box the video is fitted in)
+        let outset = if self.round_corners < 0.0 {
+            outset_of(self.target_size, box_size, self.base.origin)
         } else {
-            self.round_corners
+            Vec4::ZERO
+        };
+        let radius = self.round_corners.abs();
+        let radius = if radius < 1.0 {
+            (box_size.x + outset.x + outset.z).max(box_size.y + outset.y + outset.w) * radius
+        } else {
+            radius
         };
         let corner = if radius > 0.0 && size.x > 0.0 && size.y > 0.0 {
             Vec2::new(radius / size.x, radius / size.y)
         } else {
             Vec2::ZERO
+        };
+        let corner_outset = if corner == Vec2::ZERO {
+            Vec4::ZERO
+        } else {
+            outset / Vec4::new(size.x, size.y, size.x, size.y)
         };
         let pixelate = if self.pixelate > 0.0 && size.x > 0.0 && size.y > 0.0 {
             Vec2::new(self.pixelate / size.x, self.pixelate / size.y)
@@ -580,6 +592,7 @@ impl VideoBase {
         Some(PictureEffects {
             saturation,
             corner,
+            corner_outset,
             tint: self.tint,
             crop: self.picture_crop(),
             pixelate,
@@ -589,7 +602,7 @@ impl VideoBase {
     /// `setRoundCorners`: the static image gets them too.
     pub fn set_round_corners(&mut self, value: f32) {
         self.round_corners = value;
-        if value > 0.0 || self.static_image.has_batocera_properties() {
+        if value != 0.0 || self.static_image.has_batocera_properties() {
             self.static_image.set_round_corners(value);
         }
     }
@@ -2381,6 +2394,15 @@ pub(crate) mod tests {
         c.v.base.set_size_raw(Vec2::new(320.0, 160.0));
         let fx = c.video().picture_effects().unwrap();
         assert_eq!(fx.corner, Vec2::new(16.0 / 320.0, 16.0 / 160.0));
+        assert_eq!(fx.corner_outset, Vec4::ZERO);
+
+        // negative: the corners of the box the video is centered in
+        c.v.round_corners = -16.0;
+        c.v.base.origin = Vec2::new(0.5, 0.0);
+        c.v.target_size = Vec2::new(400.0, 160.0);
+        let fx = c.video().picture_effects().unwrap();
+        assert_eq!(fx.corner, Vec2::new(16.0 / 320.0, 16.0 / 160.0));
+        assert_eq!(fx.corner_outset, Vec4::new(0.125, 0.0, 0.125, 0.0));
     }
 
     #[test]

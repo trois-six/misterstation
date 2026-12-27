@@ -8,6 +8,7 @@ sources:
   - { id: es-themes, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/THEMES.md", title: "EmulationStation THEMES.md (the base format)" }
   - { id: es-theme-data, resource: "https://github.com/RetroPie/EmulationStation/blob/3ab8be6c59258bb6f58aabe99ff7f8dc3c5721c7/es-core/src/ThemeData.cpp", title: "EmulationStation ThemeData.cpp" }
   - { id: bato-themes, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/THEMES.md", title: "Batocera THEMES.md" }
+  - { id: bato-templates, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/01b525d3/es-core/src/ThemeData.cpp", title: "Batocera ThemeData.cpp: templates and imports" }
   - { id: bato-bindings, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/THEMES_BINDINGS.md", title: "Batocera THEMES_BINDINGS.md" }
   - { id: bato-theme-data, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp", title: "Batocera ThemeData.cpp" }
   - { id: bato-math-expr, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/MathExpr.cpp", title: "Batocera MathExpr.cpp" }
@@ -62,7 +63,8 @@ wants no guessing writes `<formatVersion>7</formatVersion>`.
 3. The default entry of each subset.
 4. Every `<variables>` block of the file.
 5. Version 6 or less: includes, then views, custom views and features.
-   Version 7 or more: the root's children in document order.
+   Version 7 or more: the [templates](#templates), then the root's
+   children in document order.
 
 An included file uses the version of the root file and goes through steps
 4 and 5 itself. Because variables come first, a value cannot depend on
@@ -76,6 +78,7 @@ skipped with a warning (a debug message when its path contains `${`).
 | Includes in one load | 2,000 |
 | Length of a variable | 64 KiB |
 | Nested elements | 32 |
+| Nodes made by imports in one load | 100,000 |
 | Expression | 1,024 tokens, 128 nested parentheses |
 
 ## Variables
@@ -371,6 +374,7 @@ of the table above.
 | `image` | `minSize` | fill this size and crop |
 | | `horizontalAlignment`, `verticalAlignment` | place of the picture in its box |
 | | `roundCorners`, `saturation`, `flipX`, `flipY`, `linearSmooth`, `autoFade` | |
+| | negative `roundCorners` | round the corners of the box a `maxSize` picture is fitted in, not the picture's; also for `video` |
 | | `reflexion`, `reflexionOnFrame` | opacity at the top and bottom of the reflection |
 | | `shared` | extras of several systems share one animated picture |
 | `text` | `verticalAlignment` | `top`, `center`, `bottom` |
@@ -386,12 +390,13 @@ of the table above.
 | `textlist` | `lines` | number of rows |
 | | `rotation`, `rotationOrigin`, `glow*` | |
 | | `extraTextColor`, `extraTextSelectedColor` | |
+| | `groupBy`, `groupHeight`, `groupSpacing`, `groupsAtStart`, `groupsAtEnd`, `sortBy`, `sortDescending` | [groups](#groups) |
 | | `scrollbar*` | see below |
 | `imagegrid` | `centerSelection` | `true`, `false`, `partial` |
 | | `cellProportion` | 1; used when one axis of `autoLayout` is 0 |
 | | `showVideoAtDelay` | ms; negative: no video |
 | | `scrollbar*` | see below |
-| | `groupBy`, `groupHeight`, `groupSpacing`, `groupBands`, `groupsAtStart`, `groupsAtEnd`, `sortBy`, `sortDescending` | [groups](#grid-groups) |
+| | `groupBy`, `groupHeight`, `groupSpacing`, `groupBands`, `groupsAtStart`, `groupsAtEnd`, `sortBy`, `sortDescending` | [groups](#groups) |
 | `gridtile` | `selectionMode` | `image`: the selector frames the picture, else the tile |
 | | `imageSizeMode` | `maxSize`, `minSize`, `size` |
 | | `reflexion` | |
@@ -500,7 +505,7 @@ and without a current game the values are empty.
 * `{global:cheevos}` is always false and `{global:cheevosUser}` empty in
   extras. `{system:random}` and `{system:ascollection}` do not exist here.
 
-## Item templates and grid groups
+## Item templates and groups
 
 An `<itemTemplate>` in an `imagegrid`, `carousel`, `gamecarousel` or
 `textlist` replaces the drawing of each entry by its own elements, bound
@@ -515,13 +520,63 @@ to that entry:
 </imagegrid>
 ```
 
-### Grid groups
+### Groups
 
-A vertical `imagegrid` without `centerSelection` can split its entries.
-`groupBy` and `sortBy` are bindings or expressions. `groupHeight` and
-`groupSpacing` are parts of the screen's height. `groupsAtStart` and
-`groupsAtEnd` list group names separated by `;`. The heading is the text
-`gridgroup`, or the grid's `<groupTemplate>`.
+A `textlist`, or a vertical `imagegrid` without `centerSelection`, can
+split its entries:
+
+```xml
+<textlist name="gamelist">
+  <groupBy>genre</groupBy>
+  <sortBy>name</sortBy>
+  <groupsAtEnd>Sports;Other</groupsAtEnd>
+  <groupTemplate>
+    <text name="title"><text>{group:name} ({group:count})</text></text>
+  </groupTemplate>
+</textlist>
+```
+
+* `groupBy` is a property (`genre`), a binding (`{game:system:name}`) or an
+  expression. `sortBy` is a property.
+* `groupHeight` and `groupSpacing` are parts of the screen's height, or
+  pixels from 1 up. In a text list a heading is a row tall by default.
+* `groupsAtStart` and `groupsAtEnd` list group names separated by `;`.
+* The heading is the text element `gridgroup` (grids) or `listgroup` (text
+  lists), or the `<groupTemplate>`.
+* A text list with a single group shows no heading.
+
+## Templates
+
+A template is a piece of a theme written once and used in several
+places[^bato-templates] (format version 7 or more):
+
+```xml
+<template name="badge" type="image">
+  <size>0.04 0.04</size>
+  <origin>0.5 0.5</origin>
+</template>
+
+<view name="detailed">
+  <import template="badge" name="favorite" extra="true">
+    <path>./favorite.svg</path>
+  </import>
+</view>
+```
+
+* An `<import>` stands for one element, in a view or inside another
+  element, an `<itemTemplate>` or a `<groupTemplate>` included. Its type is
+  the template's `type`, `container` without one; its name is the import's,
+  else the template's.
+* The import's attributes replace the template's, and its children come
+  after the template's: a property given again wins.
+* A template may import others. An import that would contain itself is
+  skipped with a warning, as is an unknown template.
+* Every template of a file is known before its views are read. A file
+  included later replaces the templates of the same name.
+* `template="..."` may hold `${variables}`. The filter attributes (`if`,
+  `ifSubset`...) work on both.
+* Relative paths start from the file that imports, not from the one that
+  holds the template.
 
 ## Storyboards
 
@@ -635,6 +690,7 @@ fit this project's MIT license.
 [^es-themes]: EmulationStation THEMES.md (the base format)
 [^es-theme-data]: EmulationStation ThemeData.cpp
 [^bato-themes]: Batocera THEMES.md
+[^bato-templates]: Batocera ThemeData.cpp: templates and imports
 [^bato-bindings]: Batocera THEMES_BINDINGS.md
 [^bato-theme-data]: Batocera ThemeData.cpp
 [^bato-math-expr]: Batocera MathExpr.cpp

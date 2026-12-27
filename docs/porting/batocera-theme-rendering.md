@@ -26,6 +26,7 @@ sources:
   - { id: batocera-gridtile, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp", title: "Batocera GridTileComponent.cpp" }
   - { id: batocera43-imagegrid, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageGridComponent.h", title: "Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)" }
   - { id: upstream-imagegrid, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-core/src/components/ImageGridComponent.h", title: "Batocera ImageGridComponent.h (master)" }
+  - { id: upstream-list-grouping, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/01b525d3/es-core/src/components/ListGrouping.h", title: "Batocera ListGrouping.h (master)" }
   - { id: batocera-video, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoVlcComponent.cpp", title: "Batocera VideoVlcComponent.cpp" }
   - { id: batocera43-shaders, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/resources/shaders", title: "Batocera 43.1 resources/shaders (shadow, scanlines, border, crt, blur)" }
   - { id: batocera43-gles20, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp", title: "Batocera 43.1 Renderer_GLES20.cpp (drawTriangleStrips: outputSize, inverted rendering)" }
@@ -83,7 +84,7 @@ videos keep ES's quad, and the renderer keeps ES's rounding and filters.
 | `container_component.rs`, `stack_panel_component.rs`, `rectangle_component.rs`, `clock_component.rs`, `battery_text_component.rs`, `battery_icon_component.rs`, `network_icon_component.rs`, `screen_shader_component.rs` | the new elements |
 | `image_component.rs`, `text_component.rs`, `nine_patch_component.rs`, `date_time_component.rs`, `web_image_component.rs` | Batocera's properties on ES's elements |
 | `image_playlist.rs`, `src/core/resources/animated_image.rs` | `.m3u` lists; `.gif` and `.apng` animations |
-| `image_grid_component.rs`, `image_grid_component/groups.rs`, `order.rs`, `grid_tile_component/batocera.rs` | item templates, groups, the parts of a tile |
+| `image_grid_component.rs`, `image_grid_component/groups.rs`, `list_grouping.rs`, `grid_tile_component/batocera.rs` | item templates, groups, the parts of a tile |
 | `src/app/components/text_list_component.rs` | text lists |
 | `video_component.rs`, `video_component/batocera.rs`, `picture_shader.rs`, `src/app/system_random_playlist.rs` | video effects, extras and playlists |
 | `menu_theme.rs`, `menu_component.rs` | the menu theme given to the controls; the `menuShader` layer |
@@ -352,27 +353,33 @@ Each has a `:selected` variant, mixed in with the selection zoom. The
 * `imageSource` `marquee` falls back on the thumbnail. The sources other
   than `image`, `marquee` and `thumbnail` are read as `thumbnail`.
 
-### Grid groups
+### Groups
 
 `groupBy`, `sortBy`, `groupBands` and their
-kin[^upstream-imagegrid], `batocera` themes only
-(`image_grid_component::groups`, `order`):
+kin[^upstream-imagegrid][^upstream-list-grouping], `batocera` themes only
+(`list_grouping`, `image_grid_component::groups`,
+`text_list_component::groups`):
 
 * **Order**: entries with the same value go together, `groupsAtStart`
   first, `groupsAtEnd` last, the others alphabetically. `sortBy` orders
   within a group, or the whole grid: numbers as numbers, text naturally
   (`Game 2` before `Game 10`), missing values last. The cursor follows its
   entry; letters and random game keep the list's order.
-* **Groups** need a vertical grid without `centerSelection`; otherwise only
+* **In a grid**, groups need a vertical one without `centerSelection`; otherwise only
   `sortBy` applies. Each starts a new row under a header (the text
   `gridgroup`, or a `<groupTemplate>`).
 * **Bands**: one row per group, scrolled sideways by itself. A mouse drag
   moves a band after 8 px; the wheel moves by rows or bands.
-* **The system view's** grid has them too
+* **In a text list**, each group starts with a header a row tall by default
+  (the text `listgroup`, or a `<groupTemplate>`). The camera, the mouse and
+  the scrollbar count the headers. A single group has none.
+* **The system view's** grid and text list have them too
   ([views](batocera-views.md), "The system view as a grid or a text list").
 * **Cost**: one or two properties read per game when the list is filled.
   Tiles are a ring of the rows in view and two on each side; a frame whose
-  window stays allocates nothing.
+  window stays allocates nothing. A text list finds its first row and
+  headers by two binary searches a frame, and keeps the headers in view and
+  a box away. Without `groupBy` and `sortBy` a list pays one test.
 
 ## Video pictures
 
@@ -380,6 +387,8 @@ The player applies these to each picture where it converts it: FFmpeg on
 the decoder thread, libVLC before the upload[^batocera-video]. The
 snapshot gets the same effects as an image.
 
+* **A negative `roundCorners`** rounds the corners of the box the picture is
+  fitted in: only what reaches them is cut. Images do the same.
 * **`saturation`, `roundCorners`** and the shaders `grayscale`, `negative`,
   `pixelate`: about 1 ms for a 320x240 picture.
 * **`minSize`**: the video covers the box and its overflow is cut equally.
@@ -681,6 +690,7 @@ costs nothing.
 [^batocera-gridtile]: Batocera GridTileComponent.cpp
 [^batocera43-imagegrid]: Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)
 [^upstream-imagegrid]: Batocera ImageGridComponent.h (master)
+[^upstream-list-grouping]: Batocera ListGrouping.h (master)
 [^batocera-video]: Batocera VideoVlcComponent.cpp
 [^batocera43-shaders]: Batocera 43.1 resources/shaders (shadow, scanlines, border, crt, blur)
 [^batocera43-gles20]: Batocera 43.1 Renderer_GLES20.cpp (drawTriangleStrips: outputSize, inverted rendering)

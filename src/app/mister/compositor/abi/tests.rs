@@ -535,6 +535,7 @@ fn a_saturated_matrix_mixes_the_color_like_the_software_path() {
             let fx = PictureEffects {
                 saturation,
                 corner: Vec2::ZERO,
+                corner_outset: crate::core::math::Vec4::ZERO,
                 tint: ImageTint::None,
                 crop: Vec2::ZERO,
                 pixelate: Vec2::ZERO,

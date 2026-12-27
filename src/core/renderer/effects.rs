@@ -34,7 +34,7 @@
 //! empty list of screen effects once per frame.
 
 use super::{Rect, TextureRef};
-use crate::core::math::Vec2;
+use crate::core::math::{Vec2, Vec4};
 
 // Shader files -------------------------------------------------------------
 
@@ -259,6 +259,10 @@ pub struct ImageEffects {
     pub tint: ImageTint,
     /// `roundCorners` radius in display pixels (0 = none).
     pub corner_radius: f32,
+    /// How far the rounded rectangle goes beyond the image on the left,
+    /// top, right and bottom, in display pixels (a negative
+    /// `roundCorners`: the corners of the box the image is fitted in).
+    pub corner_outset: Vec4,
     pub shadow: Option<ImageShadow>,
     /// `pixelate.glsl`'s `pixelSize` in display pixels (0 = none).
     pub pixelate: f32,
@@ -270,11 +274,15 @@ impl Default for ImageEffects {
             saturation: 1.0,
             tint: ImageTint::None,
             corner_radius: 0.0,
+            corner_outset: Vec4::ZERO,
             shadow: None,
             pixelate: 0.0,
         }
     }
 }
+
+/// See [`ImageEffects::key`].
+pub type EffectsKey = [u32; 12];
 
 impl ImageEffects {
     /// No effect: the image is drawn from its own texture.
@@ -324,7 +332,8 @@ impl ImageEffects {
 
     /// A hashable key (floats by bits). `pixelate` shares the tint's slots:
     /// an image has one `<shader>`, so it never has both.
-    pub fn key(&self, display: Vec2) -> [u32; 8] {
+    #[must_use]
+    pub fn key(&self, display: Vec2) -> EffectsKey {
         let (tint_kind, tint_value) = match self.tint {
             _ if self.pixelate > 0.0 => (3, self.pixelate.to_bits()),
             ImageTint::None => (0, 0),
@@ -348,6 +357,10 @@ impl ImageEffects {
             shadow_offset,
             dw,
             dh,
+            self.corner_outset.x.to_bits(),
+            self.corner_outset.y.to_bits(),
+            self.corner_outset.z.to_bits(),
+            self.corner_outset.w.to_bits(),
         ]
     }
 }
@@ -455,7 +468,7 @@ pub fn bake_image(src: &[u32], w: usize, h: usize, display: Vec2, fx: &ImageEffe
         img = bake_shadow(&img, display, shadow);
     }
     if fx.corner_radius > 0.0 {
-        round_corners(&mut img, display, fx.corner_radius);
+        round_corners(&mut img, display, fx.corner_radius, fx.corner_outset);
     }
     img
 }
@@ -579,58 +592,57 @@ fn bake_shadow(img: &ArgbImage, display: Vec2, shadow: ImageShadow) -> ArgbImage
 
 /// Multiplies the alpha of the corner areas by the coverage of a rounded
 /// rectangle of radius `radius` display pixels (elliptical in texels when
-/// the image is stretched), antialiased over about one pixel.
-fn round_corners(img: &mut ArgbImage, display: Vec2, radius: f32) {
+/// the image is stretched), antialiased over about one pixel. The rectangle
+/// goes `outset` display pixels beyond the image.
+fn round_corners(img: &mut ArgbImage, display: Vec2, radius: f32, outset: Vec4) {
     let (w, h) = (img.width, img.height);
-    let sx = if display.x > 0.0 {
-        w as f32 / display.x
-    } else {
-        1.0
-    };
-    let sy = if display.y > 0.0 {
-        h as f32 / display.y
-    } else {
-        1.0
-    };
-    let rx = (radius * sx).min(w as f32 / 2.0);
-    let ry = (radius * sy).min(h as f32 / 2.0);
+    let size = Vec2::new(w as f32, h as f32);
+    let scale = |size: f32, display: f32| if display > 0.0 { size / display } else { 1.0 };
+    let scale = Vec2::new(scale(size.x, display.x), scale(size.y, display.y));
+    let outset = outset * Vec4::new(scale.x, scale.y, scale.x, scale.y);
+    outer_corners((w, h), scale * radius, outset, |x, y, c| {
+        let p = &mut img.pixels[y * w + x];
+        let a = ((*p >> 24) * c) >> 8;
+        *p = a << 24 | (*p & 0x00FF_FFFF);
+    });
+}
+
+/// Calls `visit` with the position and the coverage (0 to 255, over 256) of
+/// each pixel of a `w` x `h` picture cut by the corners (of `radius`) of a
+/// rectangle going `outset` pixels beyond it on the left, top, right and
+/// bottom.
+fn outer_corners(
+    (w, h): (usize, usize),
+    radius: Vec2,
+    outset: Vec4,
+    mut visit: impl FnMut(usize, usize, u32),
+) {
+    let size = Vec2::new(w as f32, h as f32);
+    let rx = radius.x.min((size.x + outset.x + outset.z) / 2.0);
+    let ry = radius.y.min((size.y + outset.y + outset.w) / 2.0);
     if rx <= 0.0 || ry <= 0.0 {
         return;
     }
-    let cw = rx.ceil() as usize;
-    let ch = ry.ceil() as usize;
-    // coverage of the corner box, computed once for the four corners
     let soft = rx.min(ry).max(1.0);
-    let mut cov = vec![0u32; cw * ch];
-    for y in 0..ch {
-        for x in 0..cw {
-            // distance from the corner's circle center (at (rx, ry))
-            let dx = (rx - (x as f32 + 0.5)) / rx;
-            let dy = (ry - (y as f32 + 0.5)) / ry;
-            let d = (dx * dx + dy * dy).sqrt();
-            let c = if dx <= 0.0 || dy <= 0.0 {
-                1.0
-            } else {
-                ((1.0 - d) * soft + 0.5).clamp(0.0, 1.0)
-            };
-            cov[y * cw + x] = (c * 256.0) as u32;
-        }
-    }
-    for y in 0..ch.min(h) {
-        for x in 0..cw.min(w) {
-            let c = cov[y * cw + x];
-            if c >= 256 {
-                continue;
-            }
-            for (px, py) in [
-                (x, y),
-                (w - 1 - x, y),
-                (x, h - 1 - y),
-                (w - 1 - x, h - 1 - y),
-            ] {
-                let p = &mut img.pixels[py * w + px];
-                let a = ((*p >> 24) * c) >> 8;
-                *p = a << 24 | (*p & 0x00FF_FFFF);
+    for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
+        let left = if right { outset.z } else { outset.x };
+        let top = if bottom { outset.w } else { outset.y };
+        // (nothing when the corner is beyond the picture)
+        let reach = |radius: f32, size: usize| (radius.ceil().max(0.0) as usize).min(size);
+        for y in 0..reach(ry - top, h) {
+            let dy = (ry - (y as f32 + 0.5 + top)) / ry;
+            for x in 0..reach(rx - left, w) {
+                let dx = (rx - (x as f32 + 0.5 + left)) / rx;
+                if dx <= 0.0 || dy <= 0.0 {
+                    continue;
+                }
+                let dist = (dx * dx + dy * dy).sqrt();
+                let cover = (((1.0 - dist) * soft + 0.5).clamp(0.0, 1.0) * 256.0) as u32;
+                if cover < 256 {
+                    let x = if right { w - 1 - x } else { x };
+                    let y = if bottom { h - 1 - y } else { y };
+                    visit(x, y, cover);
+                }
             }
         }
     }
@@ -647,6 +659,10 @@ pub struct PictureEffects {
     pub saturation: f32,
     /// The corner radius over the drawn width and height (0: square).
     pub corner: Vec2,
+    /// How far the rounded rectangle goes beyond the picture on the left,
+    /// top, right and bottom, over the drawn width and height (a negative
+    /// `roundCorners`).
+    pub corner_outset: Vec4,
     /// The `grayscale` / `negative` `<shader>` of the video (as baked into
     /// images).
     pub tint: ImageTint,
@@ -781,6 +797,14 @@ impl PictureEffects {
         let x0 = ((self.crop.x * w as f32).round() as usize).min(w / 2);
         let y0 = ((self.crop.y * h as f32).round() as usize).min(h / 2);
         let (sw, sh) = (w - 2 * x0, h - 2 * y0);
+        if self.corner_outset != Vec4::ZERO {
+            let size = Vec2::new(sw as f32, sh as f32);
+            let outset = self.corner_outset * Vec4::new(size.x, size.y, size.x, size.y);
+            outer_corners((sw, sh), self.corner * size, outset, |x, y, c| {
+                visit((y0 + y) * w + x0 + x, c);
+            });
+            return;
+        }
         let rx = (self.corner.x * sw as f32).min(sw as f32 / 2.0);
         let ry = (self.corner.y * sh as f32).min(sh as f32 / 2.0);
         if rx <= 0.0 || ry <= 0.0 {
@@ -1678,6 +1702,7 @@ mod tests {
         let pfx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::ZERO,
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::ZERO,
             pixelate: cell,
@@ -1711,6 +1736,43 @@ mod tests {
         let src = vec![0xFFFFFFFFu32; 40 * 40];
         let out2 = bake_image(&src, 40, 40, Vec2::new(40.0, 40.0), &fx);
         assert_eq!(out2.pixels[2 * 40 + 2] >> 24, a(2, 2));
+    }
+
+    #[test]
+    fn outer_corners_cut_only_what_reaches_the_box() {
+        let src = vec![0xFFFF_FFFFu32; 20 * 20];
+        let bake = |outset: Vec4| {
+            let fx = ImageEffects {
+                corner_radius: 6.0,
+                corner_outset: outset,
+                ..ImageEffects::default()
+            };
+            bake_image(&src, 20, 20, Vec2::new(20.0, 20.0), &fx).pixels
+        };
+        // almost no outset: the image's own corners
+        assert_eq!(bake(Vec4::new(1e-6, 0.0, 0.0, 0.0)), bake(Vec4::ZERO));
+        // the box is wider on the right: its corners there are too far
+        let pixels = bake(Vec4::new(0.0, 0.0, 10.0, 0.0));
+        let a = |x: usize, y: usize| pixels[y * 20 + x] >> 24;
+        assert_eq!((a(0, 0), a(0, 19), a(19, 0), a(19, 19)), (0, 0, 255, 255));
+        // 3 pixels on each side: a smaller cut
+        let near = bake(Vec4::new(3.0, 0.0, 3.0, 0.0));
+        let cut = |p: &[u32]| p.iter().filter(|p| **p >> 24 < 255).count();
+        assert!(cut(&near) > 0 && cut(&near) < cut(&bake(Vec4::ZERO)));
+
+        // the same for a video's picture
+        let mut rgba = vec![255u8; 20 * 20 * 4];
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::new(0.3, 0.3),
+            corner_outset: Vec4::new(0.0, 0.0, 0.5, 0.0),
+            tint: ImageTint::None,
+            crop: Vec2::ZERO,
+            pixelate: Vec2::ZERO,
+        };
+        fx.apply(&mut rgba, 20, 20);
+        let alpha = |x: usize, y: usize| rgba[(y * 20 + x) * 4 + 3];
+        assert_eq!((alpha(0, 0), alpha(19, 0)), (0, 255));
     }
 
     #[test]
@@ -2126,6 +2188,7 @@ mod tests {
             let fx = PictureEffects {
                 saturation: 0.75,
                 corner,
+                corner_outset: Vec4::ZERO,
                 tint: ImageTint::None,
                 crop,
                 pixelate: Vec2::ZERO,
@@ -2139,6 +2202,7 @@ mod tests {
         let square = PictureEffects {
             saturation: 0.75,
             corner: Vec2::ZERO,
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::ZERO,
             pixelate: Vec2::ZERO,
@@ -2160,6 +2224,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::new(0.2, 0.3),
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::new(0.05, 0.0),
             pixelate: Vec2::ZERO,
@@ -2220,6 +2285,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 0.0,
             corner: Vec2::ZERO,
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::ZERO,
             pixelate: Vec2::ZERO,
@@ -2237,6 +2303,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::new(0.25, 0.25),
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::ZERO,
             pixelate: Vec2::ZERO,
@@ -2261,6 +2328,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::ZERO,
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::Negative { saturation: 1.0 },
             crop: Vec2::ZERO,
             pixelate: Vec2::ZERO,
@@ -2286,6 +2354,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::new(0.5, 0.25),
+            corner_outset: Vec4::ZERO,
             tint: ImageTint::None,
             crop: Vec2::new(0.25, 0.0),
             pixelate: Vec2::ZERO,

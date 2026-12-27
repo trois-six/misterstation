@@ -197,6 +197,8 @@ struct ImageBatocera {
     horizontal_alignment: ImageAlign,
     vertical_alignment: ImageAlign,
     /// `roundCorners`: < 1 a fraction of the largest side, else pixels.
+    /// Negative: the corners of the box the image is fitted in (upstream
+    /// d81af2da).
     round_corners: f32,
     /// `saturation` (above 1 over-saturates).
     saturation: f32,
@@ -207,8 +209,8 @@ struct ImageBatocera {
     /// `autoFade`.
     allow_fading: bool,
     /// The baked variant drawn instead of the texture, and what it was
-    /// baked for (texture, size).
-    baked: Option<(Rc<BakedTexture>, usize, Vec2)>,
+    /// baked for (texture, size, corner outset).
+    baked: Option<(Rc<BakedTexture>, usize, Vec2, Vec4)>,
     /// `mPlaylist`: the animation or `.m3u` list the image shows.
     playlist: Option<Playlist>,
     /// `shared` false: the share id of the image's textures (0: shared
@@ -241,16 +243,27 @@ impl Default for ImageBatocera {
     }
 }
 
+/// How far a box of `target` pixels goes beyond what is drawn in `size`
+/// pixels in it at `origin`: left, top, right, bottom.
+pub(super) fn outset_of(target: Vec2, size: Vec2, origin: Vec2) -> Vec4 {
+    let margin = Vec2::new((target.x - size.x).max(0.0), (target.y - size.y).max(0.0));
+    let (left, top) = (margin.x * origin.x, margin.y * origin.y);
+    Vec4::new(left, top, margin.x - left, margin.y - top)
+}
+
 impl ImageBatocera {
     /// The effects baked into the drawn texture.
-    fn effects(&self, size: Vec2) -> ImageEffects {
+    fn effects(&self, size: Vec2, corner_outset: Vec4) -> ImageEffects {
+        let (radius, outset) = (self.round_corners.abs(), corner_outset);
+        let rounded = size + Vec2::new(outset.x + outset.z, outset.y + outset.w);
         let mut fx = ImageEffects {
             saturation: self.saturation,
-            corner_radius: if self.round_corners < 1.0 {
-                size.x.max(size.y) * self.round_corners
+            corner_radius: if radius < 1.0 {
+                rounded.x.max(rounded.y) * radius
             } else {
-                self.round_corners
+                radius
             },
+            corner_outset,
             ..ImageEffects::default()
         };
         if self.shader_enabled
@@ -1962,27 +1975,44 @@ impl ImageComponent {
         }
     }
 
+    /// How far the box the image is fitted in goes beyond it (left, top,
+    /// right, bottom), for a negative `roundCorners`.
+    fn corner_outset(&self) -> Vec4 {
+        if self.bato.as_ref().is_none_or(|b| b.round_corners >= 0.0) {
+            return Vec4::ZERO;
+        }
+        let padding = self.ext.as_ref().map_or(Vec4::ZERO, |e| e.padding);
+        let padding = Vec2::new(padding.x + padding.z, padding.y + padding.w);
+        outset_of(
+            self.target_size - padding,
+            self.base.size(),
+            self.base.origin,
+        )
+    }
+
     /// The baked variant to draw, baked once per texture, size and
     /// effects (`None`: draw the texture itself).
     fn baked_texture(&mut self, texture: &Rc<TextureResource>) -> Option<Rc<BakedTexture>> {
         let size = self.base.size();
+        let outset = self.corner_outset();
         let b = self.bato.as_mut()?;
         if texture.is_tiled() {
             return None;
         }
         let id = Rc::as_ptr(texture) as usize;
-        if let Some((baked, for_id, for_size)) = &b.baked
+        if let Some((baked, for_id, for_size, for_outset)) = &b.baked
             && *for_id == id
             && *for_size == size
+            && *for_outset == outset
         {
             return Some(baked.clone());
         }
-        let fx = b.effects(size);
+        let fx = b.effects(size, outset);
         if fx.is_identity() {
             return None;
         }
         let baked = texture.baked(&fx, size)?;
-        b.baked = Some((baked.clone(), id, size));
+        b.baked = Some((baked.clone(), id, size, outset));
         // binding the variant replaced the texture's binding
         Some(baked)
     }

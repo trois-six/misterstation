@@ -1157,6 +1157,7 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: crate::core::math::Vec2::new(0.25, 0.25),
+            corner_outset: crate::core::math::Vec4::ZERO,
             tint: crate::core::renderer::effects::ImageTint::None,
             crop: crate::core::math::Vec2::ZERO,
             pixelate: crate::core::math::Vec2::ZERO,

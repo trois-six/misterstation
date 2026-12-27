@@ -53,7 +53,7 @@ static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
 
 /// The cache key of a baked variant: the source texture, its size and the
 /// effects (with the display size when they depend on it).
-type BakedKey = (TextureKey, (i32, i32), [u32; 8]);
+type BakedKey = (TextureKey, (i32, i32), effects::EffectsKey);
 
 thread_local! {
     /// Baked effect variants (batocera themes), shared by the components
