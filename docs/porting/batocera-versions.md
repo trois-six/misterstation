@@ -82,5 +82,14 @@ pass over its games, and again after a game was added, removed or given
 another parent. The arcade database is read (4.6 MB, not kept) only for a
 system with ROM sets; a MiSTer's arcade folder needs only its file names.
 
+Measured on the DE10-Nano with an arcade folder of 2,330 games, as the CPU
+time of a whole start (two runs each, which differ by up to 0.25 s between
+themselves):
+
+| Arcade folder | Setting off | Setting on | Memory added |
+|---|---|---|---|
+| MRA files | 1.74 and 1.87 s | 1.95 and 1.78 s | 130 KB |
+| ROM sets, with the database read | 1.74 and 1.84 s | 1.76 and 2.00 s | 220 KB |
+
 [^b-versions]: Batocera EmulationStation
 [^distribution]: MiSTer distribution
