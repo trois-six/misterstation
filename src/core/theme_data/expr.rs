@@ -1179,6 +1179,10 @@ mod tests {
         assert_eq!(ev(""), Value::Undefined);
         // a string condition is false
         assert_eq!(ev("'x' ? 1 : 2"), n(2.0));
+        // several conditions in one expression (upstream eee2346b)
+        assert_eq!(ev("(1 ? 10 : 20) + (0 ? 1 : 2)"), Value::Number(12.0));
+        assert_eq!(ev("0 ? 1 : 0 ? 2 : 1 ? 3 : 4"), Value::Number(3.0));
+        assert_eq!(ev("1 ? (0 ? 1 : 2) : 3"), Value::Number(2.0));
         // an invalid condition is false
         assert_eq!(ev("nope ? 1 : 2"), n(2.0));
     }

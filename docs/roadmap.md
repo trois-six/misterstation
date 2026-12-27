@@ -21,11 +21,6 @@ sources:
 What we would like to do next. The order is not fixed and there are no
 dates.
 
-# For every machine
-
-* **Theme templates.** Pieces of a theme written once and reused, so that a
-  theme is shorter to write and to maintain.
-
 # On a MiSTer
 
 * **The FPGA's drawing on an analog CRT.** The menu core that lets the FPGA

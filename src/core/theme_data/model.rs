@@ -12,6 +12,7 @@ use super::binding::Binding;
 use super::environment::ThemeEnvironment;
 use super::storyboard::Storyboard;
 use super::{Property, ThemeElement};
+use crate::core::utils::pugixml::XmlNodeRef;
 
 /// Batocera's `ThemeElement::extra` values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -172,6 +173,11 @@ pub(crate) struct ThemeExt {
     /// The child elements open around the one being parsed (bounded, see
     /// `batocera::MAX_ELEMENT_DEPTH`).
     pub(crate) element_depth: usize,
+    /// `mTemplates`: the `<template>`s by name.
+    pub(crate) templates: Vec<(String, XmlNodeRef)>,
+    /// The nodes made by the imports of this load (bounded, see
+    /// `batocera::templates::MAX_IMPORTED_NODES`).
+    pub(crate) imported_nodes: usize,
 }
 
 impl ThemeExt {
@@ -187,6 +193,8 @@ impl ThemeExt {
             per_game_override: false,
             setting_cache: RefCell::new(Vec::new()),
             element_depth: 0,
+            templates: Vec::new(),
+            imported_nodes: 0,
         }
     }
 

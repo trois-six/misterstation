@@ -326,7 +326,8 @@ impl ThemeElement {
         self.template("itemTemplate")
     }
 
-    /// The `<groupTemplate>` of an `imagegrid` (a group's header).
+    /// The `<groupTemplate>` of an `imagegrid` or a `textlist` (a group's
+    /// header).
     #[must_use]
     pub fn group_template(&self) -> Option<&ThemeElement> {
         self.template("groupTemplate")

@@ -51,12 +51,13 @@ const TEMPLATES: &[&str] = &["itemTemplate", "groupTemplate"];
 
 /// The template `child` of an element of type `type_name`: an
 /// `<itemTemplate>` of the types above, a `<groupTemplate>` (upstream
-/// c61a936c: a group's header) of an `imagegrid`.
+/// c61a936c, 01b525d3: a group's header) of an `imagegrid` or a
+/// `textlist`.
 #[must_use]
 pub fn find_template(type_name: &str, child: &str) -> Option<&'static str> {
     let supported = match child {
         "itemTemplate" => SUPPORTED_ITEM_TEMPLATE.contains(&type_name),
-        "groupTemplate" => type_name == "imagegrid",
+        "groupTemplate" => matches!(type_name, "imagegrid" | "textlist"),
         _ => false,
     };
     TEMPLATES.iter().copied().find(|t| supported && *t == child)
@@ -396,6 +397,14 @@ pub const ELEMENT_MAP: &[(&str, PropertyTypeMap)] = &[
             ("glowOffset", NORMALIZED_PAIR),
             ("extraTextColor", COLOR),
             ("extraTextSelectedColor", COLOR),
+            // Batocera's groups (upstream 01b525d3)
+            ("groupBy", STRING),
+            ("groupHeight", FLOAT),
+            ("groupSpacing", FLOAT),
+            ("groupsAtStart", STRING),
+            ("groupsAtEnd", STRING),
+            ("sortBy", STRING),
+            ("sortDescending", BOOLEAN),
         ],
     ),
     (

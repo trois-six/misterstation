@@ -264,6 +264,10 @@ impl fmt::Display for XmlParseResult {
     }
 }
 
+mod builder;
+
+pub use builder::{NodeId, XmlBuilder, XmlNodeRef};
+
 /// No node / no string.
 const NONE: u32 = u32::MAX;
 

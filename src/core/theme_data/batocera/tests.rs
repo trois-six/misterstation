@@ -1196,7 +1196,8 @@ fn extra_import_control_and_children() {
             <textlist name="list"><itemTemplate><text name="label"><text>{grid:label}</text></text><opacity>0.5</opacity></itemTemplate></textlist>
             <imagegrid name="grid"><groupBy>genre</groupBy><groupHeight>0.05</groupHeight><groupBands>true</groupBands>
                 <groupTemplate><text name="title"><text>{group:name}</text></text></groupTemplate></imagegrid>
-            <textlist name="other"><groupTemplate><text name="title"/></groupTemplate></textlist>
+            <textlist name="other"><groupBy>{game:genre}</groupBy><groupTemplate><text name="title"/></groupTemplate></textlist>
+            <carousel name="none"><groupTemplate><text name="title"/></groupTemplate></carousel>
         </view>"#,
     );
     let t = bato(&p);
@@ -1263,7 +1264,11 @@ fn extra_import_control_and_children() {
     let title = &template.children()[0].1;
     assert_eq!(title.binding("text").unwrap().source(), "{group:name}");
     let other = t.get_element("system", "other", "textlist").unwrap();
-    assert!(other.group_template().is_none());
+    assert!(other.group_template().is_some());
+    assert_eq!(other.binding("groupBy").unwrap().source(), "{game:genre}");
+    // the other lists have no groups
+    let none = t.get_element("system", "none", "carousel").unwrap();
+    assert!(none.group_template().is_none());
 }
 
 #[test]
@@ -1908,4 +1913,143 @@ fn shared_elements_are_copied_before_a_change() {
     assert_eq!(t(&a).get_string("text"), "base");
     assert_eq!(t(&b).get_string("text"), "base");
     assert!(t(&a).shares_properties(&t(&b)));
+}
+
+// Templates and imports -----------------------------------------------------------
+
+#[test]
+fn an_import_is_the_template_with_its_own_changes() {
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    dir.theme(
+        "parts/badge.xml",
+        7,
+        r#"<template name="badge" type="image" extra="true" opacity="0.5"><size>0.1 0.1</size><path>./b.png</path></template>
+        <template name="label" type="text"><text>from a file</text></template>"#,
+    );
+    let p = dir.theme(
+        "t.xml",
+        7,
+        r#"<include>./parts/badge.xml</include>
+        <variables><which>badge</which></variables>
+        <view name="detailed">
+            <import template="${which}" name="fav" opacity="0.25"><size>0.2 0.3</size></import>
+            <import template="label"/>
+            <import template="block"/>
+        </view>
+        <template name="label" type="text"><text>from the theme</text></template>
+        <template name="block"><import template="label" name="inner"/><padding>0.1 0.1</padding></template>"#,
+    );
+    let t = bato(&p);
+
+    let fav = t.get_element("detailed", "fav", "image").unwrap();
+    assert_eq!(fav.get_vec2("size"), Vec2::new(0.2, 0.3));
+    assert_eq!(fav.get_float("opacity"), 0.25);
+    assert_eq!(fav.extra_mode(), ExtraMode::Normal);
+
+    // without a name, the template's; a file included later defines it again
+    assert_eq!(text(&t, "detailed", "label"), "from a file");
+
+    // without a type, a container; an import inside a template
+    let block = t.get_element("detailed", "block", "container").unwrap();
+    let (name, inner) = &block.children()[0];
+    assert_eq!(
+        (name.as_str(), inner.get_string("text")),
+        ("inner", "from a file")
+    );
+}
+
+#[test]
+fn imports_inside_elements_and_item_templates() {
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let p = dir.theme(
+        "t.xml",
+        7,
+        r#"<template name="row" type="text"><text>{grid:label}</text></template>
+        <view name="basic">
+            <container name="box"><import template="row" name="a"/><import template="row" name="b"/></container>
+            <textlist name="gamelist"><itemTemplate><import template="row"/></itemTemplate></textlist>
+        </view>"#,
+    );
+    let t = bato(&p);
+    let names =
+        |e: &ThemeElement| -> Vec<String> { e.children().iter().map(|(n, _)| n.clone()).collect() };
+    let container = t.get_element("basic", "box", "container").unwrap();
+    assert_eq!(names(container), ["a", "b"]);
+    let list = t.get_element("basic", "gamelist", "textlist").unwrap();
+    assert_eq!(names(list.item_template().unwrap()), ["row"]);
+}
+
+#[test]
+fn filters_apply_to_templates_and_imports() {
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let p = dir.theme(
+        "t.xml",
+        7,
+        r#"<template name="x" type="text"><text>kept</text></template>
+        <template name="x" type="text" if="1 == 2"><text>filtered</text></template>
+        <view name="basic">
+            <import template="x" name="yes" if="1 == 1"/>
+            <import template="x" name="no" if="1 == 2"/>
+        </view>"#,
+    );
+    let t = bato(&p);
+    assert_eq!(text(&t, "basic", "yes"), "kept");
+    assert!(t.get_element("basic", "no", "").is_none());
+}
+
+#[test]
+fn bad_imports_are_skipped_and_bounded() {
+    use std::fmt::Write as _;
+
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let mut body = String::from(
+        r#"<template name="self"><import template="self"/><text name="t"><text>x</text></text></template>
+        <template><text name="t"/></template>
+        <template name="d0" type="container"><text name="t"><text>x</text></text></template>"#,
+    );
+    // each template imports the previous one twice: 2^30 elements
+    for i in 1..=30 {
+        let p = i - 1;
+        write!(
+            body,
+            r#"<template name="d{i}"><import template="d{p}"/><import template="d{p}"/></template>"#
+        )
+        .unwrap();
+    }
+    body.push_str(
+        r#"<view name="basic"><import template="nope" name="n"/><import template="self"/>
+        <import template="d30"/><text name="last"><text>read</text></text></view>"#,
+    );
+    let p = dir.theme("t.xml", 7, &body);
+    let t = bato(&p);
+    assert!(t.get_element("basic", "n", "").is_none());
+    assert_eq!(
+        t.get_element("basic", "self", "").unwrap().children().len(),
+        1
+    );
+    assert!(t.get_element("basic", "d30", "").is_some());
+    assert_eq!(text(&t, "basic", "last"), "read");
+}
+
+#[test]
+fn a_per_game_file_uses_the_templates_of_the_theme() {
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let p = dir.theme(
+        "t.xml",
+        7,
+        r#"<template name="x" type="text"><text>shared</text></template><view name="detailed"/>"#,
+    );
+    let game = dir.theme(
+        "game.xml",
+        7,
+        r#"<view name="detailed"><import template="x" name="t" extra="true"/></view>"#,
+    );
+    let mut t = bato(&p).clone_view("detailed");
+    assert!(t.append_file(&game, true));
+    assert_eq!(text(&t, "detailed", "t"), "shared");
 }

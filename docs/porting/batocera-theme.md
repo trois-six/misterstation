@@ -216,6 +216,15 @@ answer (at most 4,096 of each). With 32 systems, carbon's load makes 41,000
 system calls instead of 404,000. The caches assume that the theme's folders
 do not change meanwhile.
 
+## Templates
+
+`<template>` and `<import>` (`batocera/templates.rs`) are expanded while the
+theme is read: an import is built as a small document, parsed like the
+theme's own elements, then dropped. A template is a reference into its
+parsed file, which then stays loaded for the per-game themes that may
+import it; a theme without templates keeps and costs nothing. All the
+systems of a loading pass share those files.
+
 ## Batocera bugs fixed
 
 | Batocera | Here |
@@ -233,12 +242,15 @@ do not change meanwhile.
 | nested double includes multiply without end | at most 2,000 includes per load |
 | `${v}${v}` doubles a variable up to gigabytes | 64 KiB per variable |
 | deep nesting of elements overflows the stack | at most 32 levels |
+| templates each importing the next one twice multiply without end | at most 100,000 nodes made by imports per load |
 | long or deep expressions overflow the stack | at most 1,024 tokens and 128 parentheses (carbon's longest has about 20 tokens) |
 
 Each limit is logged when it cuts something.
 
 ## Batocera quirks kept
 
+* An import given as a child to a template may not name that same template,
+  though the result would be finite.
 * `region` filters register `region` subset entries.
 * A text variable containing `${` is an expression: `${a}-${b}` with text
   values gives `0.000000`, a copied boolean `1.000000`.

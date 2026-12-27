@@ -26,7 +26,7 @@ use super::{
 use crate::core::math::{Vec2, Vec4};
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util as fs;
-use crate::core::utils::pugixml::{self, XmlNode};
+use crate::core::utils::pugixml::{self, XmlDocument, XmlNode};
 
 /// The deepest nesting of child elements (and item templates) below a
 /// view's element (not in Batocera): real themes nest a few levels.
@@ -335,7 +335,7 @@ impl ThemeData {
 
         self.parse_subsets_defaults(root);
         self.parse_variables_b(root);
-        self.parse_theme_b(root);
+        self.parse_theme_b(&doc, root);
 
         // Batocera's theme name rule: these themes' system carousels
         // default to the "fade & slide" transition
@@ -362,9 +362,9 @@ impl ThemeData {
     }
 
     /// `parseTheme`: the `<theme>` attributes, then the includes, views,
-    /// custom views and features (format version 6 or less), or every
-    /// child in document order (version 7 or more).
-    fn parse_theme_b(&mut self, root: XmlNode<'_>) {
+    /// custom views and features (format version 6 or less), or the
+    /// templates and every child in document order (version 7 or more).
+    fn parse_theme_b(&mut self, doc: &Arc<XmlDocument>, root: XmlNode<'_>) {
         if let Some(a) = root.attribute("defaultView") {
             self.bext_mut().default_view = a.value().to_owned();
         }
@@ -387,6 +387,7 @@ impl ThemeData {
             }
         } else {
             self.parse_subsets_defaults(root);
+            self.parse_templates(doc, root);
 
             for node in root.children() {
                 if !self.parse_filter_attributes(node) {
@@ -933,7 +934,7 @@ impl ThemeData {
         self.paths.push(path.to_owned());
         let previous = std::mem::replace(&mut self.bext_mut().per_game_override, per_game_override);
         self.parse_variables_b(theme);
-        self.parse_theme_b(theme);
+        self.parse_theme_b(&doc, theme);
         self.bext_mut().per_game_override = previous;
         self.paths.pop();
         true
@@ -1133,26 +1134,39 @@ impl ThemeData {
         }
 
         for node in root.children() {
-            let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
-                log::warn!(
-                    "Element of type \"{}\" missing \"name\" attribute!",
-                    node.name()
-                );
-                continue;
-            };
-            let Some((elem_type, type_map)) = element_map::find_element_type(node.name()) else {
-                log::warn!("Unknown element of type \"{}\"!", node.name());
-                continue;
-            };
-            if !self.parse_filter_attributes(node) {
+            if node.name() == "import" {
+                if let Some(imported) = self.import_template(node)
+                    && let Some(element) = imported.first_child()
+                {
+                    self.parse_view_child(element, view);
+                }
                 continue;
             }
-            for elem_key in split_names(name_attr) {
-                let index = view.insert(elem_key);
-                let mut element = std::mem::take(&mut view.elements[index].1);
-                self.parse_element_b(node, elem_type, type_map, &mut element, view);
-                view.elements[index].1 = element;
-            }
+            self.parse_view_child(node, view);
+        }
+    }
+
+    /// One element of a view.
+    fn parse_view_child(&mut self, node: XmlNode<'_>, view: &mut ThemeView) {
+        let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
+            log::warn!(
+                "Element of type \"{}\" missing \"name\" attribute!",
+                node.name()
+            );
+            return;
+        };
+        let Some((elem_type, type_map)) = element_map::find_element_type(node.name()) else {
+            log::warn!("Unknown element of type \"{}\"!", node.name());
+            return;
+        };
+        if !self.parse_filter_attributes(node) {
+            return;
+        }
+        for elem_key in split_names(name_attr) {
+            let index = view.insert(elem_key);
+            let mut element = std::mem::take(&mut view.elements[index].1);
+            self.parse_element_b(node, elem_type, type_map, &mut element, view);
+            view.elements[index].1 = element;
         }
     }
 
@@ -1236,135 +1250,153 @@ impl ThemeData {
         }
 
         for node in root.children() {
-            if !self.parse_filter_attributes(node) {
-                continue;
-            }
-            let name = node.name();
-
-            let mut found = element_map::find_property(type_map, name);
-            if found.is_none()
-                && root_name == "control"
-                && element.r#type != "control"
-                && let Some((_, map)) = element_map::find_element_type(element.r#type)
-            {
-                found = element_map::find_property(map, name);
-            }
-
-            // <text><text>...</text></text>: a property without element
-            // children, a child text element with them
-            if element.r#type == "text"
-                && name == "text"
-                && found.is_some()
-                && node.first_child().is_some_and(|c| !c.name().is_empty())
-            {
-                found = None;
-            }
-
-            if let Some((name, ty)) = found {
-                self.process_element(root, element, PropName::Static(name), node.text().get(), ty);
-                continue;
-            }
-
-            if name == "storyboard" {
-                self.parse_storyboard(node, type_map, element);
-                continue;
-            }
-
-            if element.r#type == "menuIcons" {
-                // menu icons are free-form paths
-                self.process_element(
-                    root,
-                    element,
-                    PropName::Dyn(name),
-                    node.text().get(),
-                    ElementPropertyType::Path,
-                );
-                continue;
-            }
-
-            if element_map::SHADER_TYPES.contains(&element.r#type) {
-                // shader uniforms are free-form strings, except the path
-                let (prop, ty) = if name == "path" {
-                    (PropName::Static("path"), ElementPropertyType::Path)
-                } else {
-                    (PropName::Dyn(name), ElementPropertyType::String)
-                };
-                self.process_element(root, element, prop, node.text().get(), ty);
-                continue;
-            }
-
-            if let Some(template) = element_map::find_template(root_name, name) {
-                if self.too_deep(node) {
-                    continue;
+            if node.name() == "import" {
+                if let Some(imported) = self.import_template(node)
+                    && let Some(child) = imported.first_child()
+                {
+                    self.parse_element_child(root, child, root_name, type_map, element, view);
                 }
-                let mut item = ThemeElement::default();
-                item.set_extra_mode(ExtraMode::Template);
-                if let Some((_, control)) = element_map::find_element_type("control") {
-                    self.parse_child_element(node, template, control, &mut item, view);
-                }
-                super::model::push_exact(
-                    &mut element.ext_mut().children,
-                    (template.to_owned(), item),
-                );
                 continue;
             }
+            self.parse_element_child(root, node, root_name, type_map, element, view);
+        }
+    }
 
-            if name == "shader"
-                || ((name == "menuShader" || name == "fadeShader") && root_name == "menuBackground")
-            {
-                let shader_type = element_map::static_type_name(name).unwrap_or("shader");
-                let text = node.text().get();
-                if text.is_empty() && self.too_deep(node) {
-                    continue;
-                }
-                let mut item = ThemeElement::default();
-                item.set_extra_mode(ExtraMode::Normal);
-                if text.is_empty() {
-                    self.parse_child_element(node, shader_type, &[], &mut item, view);
-                } else {
-                    item.r#type = shader_type;
-                    self.process_element(
-                        root,
-                        &mut item,
-                        PropName::Static("path"),
-                        text,
-                        ElementPropertyType::Path,
-                    );
-                }
-                super::model::push_exact(&mut element.ext_mut().children, (name.to_owned(), item));
-                continue;
-            }
+    /// One child of the element `root`: a property, a storyboard, a
+    /// template of items or a child element.
+    fn parse_element_child(
+        &mut self,
+        root: XmlNode<'_>,
+        node: XmlNode<'_>,
+        root_name: &'static str,
+        type_map: PropertyTypeMap,
+        element: &mut ThemeElement,
+        view: &ThemeView,
+    ) {
+        if !self.parse_filter_attributes(node) {
+            return;
+        }
+        let name = node.name();
 
-            if let Some((name, ty)) = element_map::find_property_from_base_class(root.name(), name)
-            {
-                self.process_element(root, element, PropName::Static(name), node.text().get(), ty);
-                continue;
-            }
+        let mut found = element_map::find_property(type_map, name);
+        if found.is_none()
+            && root_name == "control"
+            && element.r#type != "control"
+            && let Some((_, map)) = element_map::find_element_type(element.r#type)
+        {
+            found = element_map::find_property(map, name);
+        }
 
-            // a child element
-            let Some((child_type, child_map)) = element_map::find_element_type(name) else {
-                log::warn!("Unknown property : {}.{name}", root.name());
-                continue;
-            };
-            if !self.parse_filter_attributes(node) {
-                continue;
-            }
-            log::debug!(
-                "Processing child element \"{name}\" found in element {}",
-                root.name()
+        // <text><text>...</text></text>: a property without element
+        // children, a child text element with them
+        if element.r#type == "text"
+            && name == "text"
+            && found.is_some()
+            && node.first_child().is_some_and(|c| !c.name().is_empty())
+        {
+            found = None;
+        }
+
+        if let Some((name, ty)) = found {
+            self.process_element(root, element, PropName::Static(name), node.text().get(), ty);
+            return;
+        }
+
+        if name == "storyboard" {
+            self.parse_storyboard(node, type_map, element);
+            return;
+        }
+
+        if element.r#type == "menuIcons" {
+            // menu icons are free-form paths
+            self.process_element(
+                root,
+                element,
+                PropName::Dyn(name),
+                node.text().get(),
+                ElementPropertyType::Path,
             );
+            return;
+        }
+
+        if element_map::SHADER_TYPES.contains(&element.r#type) {
+            // shader uniforms are free-form strings, except the path
+            let (prop, ty) = if name == "path" {
+                (PropName::Static("path"), ElementPropertyType::Path)
+            } else {
+                (PropName::Dyn(name), ElementPropertyType::String)
+            };
+            self.process_element(root, element, prop, node.text().get(), ty);
+            return;
+        }
+
+        if let Some(template) = element_map::find_template(root_name, name) {
             if self.too_deep(node) {
-                continue;
+                return;
             }
-            let key = node
-                .attribute("name")
-                .map_or(name, |a| a.value())
-                .to_owned();
+            let mut item = ThemeElement::default();
+            item.set_extra_mode(ExtraMode::Template);
+            if let Some((_, control)) = element_map::find_element_type("control") {
+                self.parse_child_element(node, template, control, &mut item, view);
+            }
+            super::model::push_exact(&mut element.ext_mut().children, (template.to_owned(), item));
+            return;
+        }
+
+        if name == "shader"
+            || ((name == "menuShader" || name == "fadeShader") && root_name == "menuBackground")
+        {
+            let shader_type = element_map::static_type_name(name).unwrap_or("shader");
+            let text = node.text().get();
+            if text.is_empty() && self.too_deep(node) {
+                return;
+            }
             let mut item = ThemeElement::default();
             item.set_extra_mode(ExtraMode::Normal);
-            self.parse_child_element(node, child_type, child_map, &mut item, view);
-            super::model::push_exact(&mut element.ext_mut().children, (key, item));
+            if text.is_empty() {
+                self.parse_child_element(node, shader_type, &[], &mut item, view);
+            } else {
+                item.r#type = shader_type;
+                self.process_element(
+                    root,
+                    &mut item,
+                    PropName::Static("path"),
+                    text,
+                    ElementPropertyType::Path,
+                );
+            }
+            super::model::push_exact(&mut element.ext_mut().children, (name.to_owned(), item));
+            return;
         }
+
+        if let Some((name, ty)) = element_map::find_property_from_base_class(root.name(), name) {
+            self.process_element(root, element, PropName::Static(name), node.text().get(), ty);
+            return;
+        }
+
+        // a child element
+        let Some((child_type, child_map)) = element_map::find_element_type(name) else {
+            log::warn!("Unknown property : {}.{name}", root.name());
+            return;
+        };
+        if !self.parse_filter_attributes(node) {
+            return;
+        }
+        log::debug!(
+            "Processing child element \"{name}\" found in element {}",
+            root.name()
+        );
+        if self.too_deep(node) {
+            return;
+        }
+        let key = node
+            .attribute("name")
+            .map_or(name, |a| a.value())
+            .to_owned();
+        let mut item = ThemeElement::default();
+        item.set_extra_mode(ExtraMode::Normal);
+        self.parse_child_element(node, child_type, child_map, &mut item, view);
+        super::model::push_exact(&mut element.ext_mut().children, (key, item));
     }
 
     /// Whether the child element `node` is nested deeper than
@@ -1699,6 +1731,7 @@ impl ThemeData {
         theme.ext = self.ext.as_ref().map(|e| {
             let mut e = e.as_ref().clone();
             e.per_game_override = false;
+            e.imported_nodes = 0;
             Box::new(e)
         });
         if view.is_empty() {
@@ -1721,6 +1754,8 @@ impl ThemeElement {
         }
     }
 }
+
+mod templates;
 
 #[cfg(test)]
 mod tests;
