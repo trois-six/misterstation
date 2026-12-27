@@ -145,9 +145,10 @@ subject's own page, under "Deliberate differences". The plans are in the
 
 # On a MiSTer
 
-* An update of MiSTerStation itself is announced, not downloaded. The
-  release is installed from files, or with START LOCAL MEDIA UPDATE. Files
-  that a new release no longer has stay in `resources/`.
+* An update of MiSTerStation itself is announced. It is downloaded only on a
+  card that holds `downloader_misterstation.ini`; otherwise the release is
+  installed from files, or with START LOCAL MEDIA UPDATE, and files that it
+  no longer has stay in `resources/`.
 * There is no backup of the user's data, no support file and no check of the
   BIOS files; Batocera installations have them.
 * There is no plane mode. The network screen shows the addresses, not whether
