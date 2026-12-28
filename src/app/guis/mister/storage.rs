@@ -8,6 +8,7 @@
 //!   backend's `DriveMonitor`, a worker sleeping in `poll` on
 //!   `/proc/self/mounts`, running only while this screen is open), and
 //!   EJECT for USB drives and shares.
+//! * BACKUP USER DATA ([`backup`](super::backup)).
 //! * PHYSICAL DISCS (OPTICAL DRIVE): what a game disc in a USB optical
 //!   drive does ([`physical_discs`]).
 //! * NETWORK SHARES: `cifs_mount.ini` edited in place (the keys
@@ -364,6 +365,8 @@ fn build_storage(
             system_screen::add_info(s, &label, &text, "");
         }
     }
+
+    s.add_sub_menu(tr("BACKUP USER DATA"), super::backup::open);
 
     s.add_group(tr("OPTICAL DRIVE"));
     add_physical_discs_row(s);
@@ -1096,6 +1099,7 @@ mod tests {
                 "SWITCH TO USB",
                 "SD CARD",
                 "USB 0",
+                "BACKUP USER DATA",
                 "PHYSICAL DISCS",
                 "NETWORK SHARES"
             ]
@@ -1109,13 +1113,14 @@ mod tests {
 
         // the drive is pulled out: the list follows, and so does the switch
         f.mount_event(vec![drive(StorageKind::Sd, "/media/fat", "exfat", true)]);
-        pump_until(|| labels(&gui).len() == 5);
+        pump_until(|| labels(&gui).len() == 6);
         assert_eq!(
             labels(&gui),
             [
                 "STORAGE",
                 "SWITCH TO USB",
                 "SD CARD",
+                "BACKUP USER DATA",
                 "PHYSICAL DISCS",
                 "NETWORK SHARES"
             ]

@@ -52,6 +52,7 @@
 //!   SCRIPTS), nothing opened until a script runs.
 //! * [`support`]: the support file, one archive for a bug report, without
 //!   the user's secrets.
+//! * [`backup`]: the user's data copied to a drive or a network share.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
@@ -63,6 +64,7 @@
 //! `/proc`, `/sys` and `/media/fat` trees.
 
 pub mod atomic;
+pub mod backup;
 pub mod bluetooth;
 pub mod cifs;
 pub mod crt;

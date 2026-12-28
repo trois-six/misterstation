@@ -7,6 +7,7 @@
 //! mode; nor is [`physical_discs`] (a game disc in an optical drive).
 
 pub mod artwork_databases;
+pub mod backup;
 pub mod bluetooth;
 pub mod controllers;
 pub mod core_updates;
