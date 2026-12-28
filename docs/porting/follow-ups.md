@@ -149,6 +149,9 @@ subject's own page, under "Deliberate differences". The plans are in the
   card that holds `downloader_misterstation.ini`; otherwise the release is
   installed from files, or with START LOCAL MEDIA UPDATE, and files that it
   no longer has stay in `resources/`.
+* The BIOS check does not know the cores that only keep a file chosen in their
+  own menu (Super Game Boy, PCXT, Tandy 1000, MSX...), nor whether a file is the
+  right one ([notes](mister-bios.md#left-out)).
 * A backup of the user's data is restored by hand, with a computer.
 * There is no plane mode. The network screen shows the addresses, not whether
   the internet answers. The information screen has no warning when space is

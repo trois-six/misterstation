@@ -30,8 +30,6 @@ dates.
   DreamSTer[^dreamster] (Dreamcast). MiSTerStation would launch them like
   any game, wait for them to end and take the screen back, and they would
   install without a network like everything else.
-* **A BIOS check.** Which files a system's core needs, which are missing,
-  and a warning before a game that cannot start.
 
 [^nds4mister]: NDS4MiSTer: an experimental hybrid Nintendo DS core for MiSTer
 [^dreamster]: DreamSTer: a hybrid Dreamcast core for MiSTer

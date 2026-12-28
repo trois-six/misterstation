@@ -287,6 +287,10 @@ place.
   settings carried over); INSTALL LINUX is there only when all are met,
   and asks once more.
 
+# MISSING BIOS CHECK
+
+In GAME SETTINGS, where Batocera has it: [the BIOS check](mister-bios.md).
+
 # INFORMATION (`info.rs`)
 
 Versions (MiSTerStation, Main_MiSTer, Linux, kernel), CPU, load, memory,

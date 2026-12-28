@@ -136,6 +136,7 @@ The settings and updates of the MiSTer itself, without scripts.
 * [Shared parts](mister-system.md) - What MiSTerStation's system menus on a MiSTer are built on: worker threads, safe file writes, the MiSTer.ini reader, network status, and how MiSTer Linux boots and keeps its settings.
 * [Wi-Fi and network](mister-system-network.md) - How MiSTerStation joins Wi-Fi networks and sets a static address, DNS servers and the host name on a MiSTer, without scripts.
 * [Bluetooth](mister-system-bluetooth.md) - How MiSTerStation pairs and manages Bluetooth controllers on a MiSTer by talking to BlueZ directly, and how it shares Bluetooth with Main_MiSTer.
+* [BIOS check on MiSTer](mister-bios.md) - Which BIOS files the MiSTer's cores cannot start without, where they are looked for, and what the check leaves out.
 * [Support file and backup on MiSTer](mister-user-data.md) - What the support file and the backup of the user's data hold on a MiSTer, how secrets stay out of the first, and how to restore the second.
 * [Services, security and network shares](mister-system-services.md) - How MiSTerStation turns SSH, FTP and Samba on or off, changes passwords and keys, mounts network shares, and keeps these settings across Linux updates.
 * [MiSTer.ini, time zone, storage and clock](mister-system-settings.md) - How MiSTerStation edits MiSTer.ini without disturbing it, and sets the time zone, the MAC address, the storage and the clock of a MiSTer.

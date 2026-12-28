@@ -161,6 +161,8 @@ Details are in [MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
   core.
 * Your saves, settings and game lists backed up to a USB drive or a network
   share.
+* The BIOS files your systems miss, and a warning before a game that cannot
+  start without one.
 * A support file with the logs and the settings, without your passwords, to
   attach to a bug report.
 * Installing, configuring and playing work without any network.

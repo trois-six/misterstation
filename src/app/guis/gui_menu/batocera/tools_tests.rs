@@ -144,6 +144,41 @@ fn is_group(menu: &Rc<RefCell<MenuComponent>>, i: usize) -> bool {
 }
 
 #[test]
+fn a_mister_lists_the_files_its_cores_miss() {
+    use crate::app::mister::{framebuffer, game_drives};
+    let _env = Env::new();
+    let dir = tempfile::tempdir().unwrap();
+    let lynx = dir.path().join("media/fat/games/AtariLynx");
+    std::fs::create_dir_all(&lynx).unwrap();
+    std::fs::write(lynx.join("boot.rom"), "x").unwrap();
+    game_drives::set_test_layout(Some(game_drives::Layout::under(dir.path())));
+
+    let layout = game_drives::Layout::current();
+    let all = bios::mister_missing(&layout, &bios::mister_queries());
+    let file = |system: &str| {
+        let s = all.iter().find(|s| s.name == system)?;
+        Some(s.bios[0].path.clone())
+    };
+    assert_eq!(file("atarilynx"), None);
+    let psx = file("psx").unwrap();
+    assert!(psx.ends_with("/games/PSX/boot.rom / boot0.rom"), "{psx}");
+    // only its disks need one: not said without a disk
+    assert_eq!(file("nes"), None);
+    game_drives::set_test_layout(None);
+
+    // GAME SETTINGS has the check, on a MiSTer only
+    for mister in [true, false] {
+        framebuffer::set_test_is_mister(Some(mister));
+        crate::app::guis::menu_stubs::game_settings().unwrap()();
+        framebuffer::set_test_is_mister(None);
+        let labels = top_settings_labels();
+        assert_eq!(has(&labels, "MISSING BIOS CHECK"), mister);
+        clear_stack();
+    }
+    cleanup();
+}
+
+#[test]
 fn missing_bios_check_lists_the_files_by_system() {
     let env = Env::new();
     batocera_in(&env, &[], &["batocera-systems"]);

@@ -51,6 +51,7 @@
 //! * UPDATE GAMELISTS ([`reload_all_games`]).
 
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::{Rc, Weak};
 
 use super::hold_shortcuts::{self, HoldStep, PendingHold, Shortcut};
@@ -402,6 +403,49 @@ fn missing_bios_at_launch(game: &FileDataRef) -> bool {
     }
     let system = game.get_source_file_data().get_system();
     api_system::has_missing_bios(system.get_name())
+}
+
+/// MiSTer: Batocera's BIOS warning, when the core `game` is launched on
+/// misses a file it cannot start without (`mister::bios`), with the files;
+/// `None` otherwise, or without CHECK BIOS FILES BEFORE RUNNING A GAME.
+fn mister_missing_bios_warning(game: &FileDataRef) -> Option<String> {
+    let source = game.get_source_file_data();
+    if !source.is_mister_launch() || !settings::get_bool("CheckBiosesAtLaunch") {
+        return None;
+    }
+    let system = source.get_system();
+    let spec = system.get_system_env_data().mister.as_ref()?;
+    if !mister::bios::knows(&spec.system) {
+        return None;
+    }
+    // what cannot be planned fails at the launch, with its own message
+    let mister::spec::LaunchPlan::Mgl(mgl) = source.plan_mister_launch()?.ok()? else {
+        return None;
+    };
+    let rom = Path::new(source.get_path());
+    let query = mister::bios::Query::launch(spec, &mgl, rom)?;
+    let missing = mister::bios::missing(&mister::game_drives::Layout::current(), &query);
+    if missing.is_empty() {
+        return None;
+    }
+    let files: Vec<&str> = missing.iter().map(|m| m.path.as_str()).collect();
+    log::warn!(
+        "MiSTer: \"{}\" misses {}",
+        system.get_name(),
+        files.join(", ")
+    );
+    Some(missing_bios_text(&files))
+}
+
+/// Batocera's text of the BIOS warning, with the files it speaks of.
+fn missing_bios_text(files: &[&str]) -> String {
+    format!(
+        "{}\n\n{}",
+        tr(
+            "WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\nDO YOU WANT TO LAUNCH IT ANYWAY?"
+        ),
+        files.join("\n")
+    )
 }
 
 /// MiSTer: the warning shown before launching `game` when its system sets
@@ -1457,10 +1501,14 @@ impl ViewController {
             return;
         }
 
-        // MiSTer, as Batocera's checkLaunchOptions warns: the system sets
+        // MiSTer, as Batocera's checkLaunchOptions warns: the core misses a
+        // BIOS file it cannot start without, or the system sets
         // core options (the Neo Geo's AES or MVS mode) that the installed
         // Main_MiSTer is too old to apply
-        if check_launch_options && let Some(text) = mister_ignored_options_warning(game) {
+        if check_launch_options
+            && let Some(text) =
+                mister_missing_bios_warning(game).or_else(|| mister_ignored_options_warning(game))
+        {
             let game = game.clone();
             window::push_gui(gui_component::make(GuiMsgBox::yes_no(&text, move || {
                 let game = game.clone();

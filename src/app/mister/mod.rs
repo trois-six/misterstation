@@ -41,6 +41,7 @@
 
 pub mod arcade_roms;
 pub mod arcade_versions;
+pub mod bios;
 #[cfg(any(feature = "mister-system", test))]
 pub mod catalogue;
 pub mod command;

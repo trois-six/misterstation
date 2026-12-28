@@ -244,6 +244,25 @@ fn has_global_feature(name: &str) -> bool {
 // GAME SETTINGS
 // ---------------------------------------------------------------------------
 
+/// BIOS SETTINGS of GAME SETTINGS: the check, and the one before a launch.
+pub(in super::super) fn add_bios_rows(s: &mut GuiSettings) {
+    s.add_group(tr("BIOS SETTINGS"));
+    s.add_entry(
+        tr("MISSING BIOS CHECK"),
+        true,
+        Some(Rc::new(bios::show)),
+        false,
+        false,
+    );
+    s.add_switch(
+        tr("CHECK BIOS FILES BEFORE RUNNING A GAME"),
+        "",
+        "CheckBiosesAtLaunch",
+        true,
+        None,
+    );
+}
+
 /// `openGamesSettings`.
 fn open_games_settings() {
     let mut s = GuiSettings::new(tr("GAME SETTINGS"));
@@ -302,22 +321,7 @@ fn open_games_settings() {
 
     // Missing Bios
     if api_system::is_scripting_supported(ScriptId::BiosInformation) {
-        s.add_group(tr("BIOS SETTINGS"));
-        s.add_entry(
-            tr("MISSING BIOS CHECK"),
-            true,
-            Some(Rc::new(bios::show)),
-            false,
-            false,
-        );
-
-        s.add_switch(
-            tr("CHECK BIOS FILES BEFORE RUNNING A GAME"),
-            "",
-            "CheckBiosesAtLaunch",
-            true,
-            None,
-        );
+        add_bios_rows(&mut s);
     }
 
     // Custom config for systems
