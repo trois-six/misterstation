@@ -9,6 +9,7 @@
 //! Cost: nothing until opened, then the drives' list, and the backup's own.
 
 use std::cell::Cell;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -181,7 +182,7 @@ fn result_text(result: &Result<Outcome, BackupError>) -> String {
             tr("FILES NOT COPIED: {}. THE FIRST ONE:"),
             &[&outcome.failed.len()],
         ));
-        text.push_str(&format!("\n{}: {why}", path.display()));
+        let _ = write!(text, "\n{}: {why}", path.display());
     }
     text
 }

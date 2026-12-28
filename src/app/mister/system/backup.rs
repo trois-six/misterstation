@@ -46,7 +46,7 @@ const PARTIAL: &str = ".misterstation-partial";
 const BUFFER: usize = 128 * 1024;
 /// 2020-01-01: a file dated before was written by a MiSTer whose clock was
 /// not set, and its date says nothing.
-const CLOCK_SET: Duration = Duration::from_secs(1_577_836_800);
+const CLOCK_SET: Duration = Duration::from_hours(438_288);
 
 /// The folders of Main's storage copied whole.
 const MAIN_FOLDERS: [&str; 4] = ["saves", "savestates", "config", "_@Favorites"];
@@ -82,6 +82,7 @@ pub enum BackupError {
 
 /// The drives that can take a backup: not Main's storage, which holds what
 /// is copied, nor a share whose server does not answer.
+#[must_use]
 pub fn targets(roots: &Roots) -> Vec<Drive> {
     let mut drives = storage::drives(roots);
     drives.retain(|d| {
@@ -92,18 +93,26 @@ pub fn targets(roots: &Roots) -> Vec<Drive> {
     drives
 }
 
+/// Whether `name`, at Main's root, is an INI file of the user: Main's own,
+/// its alternatives or Downloader's.
+pub(super) fn is_main_ini(name: &str) -> bool {
+    name.to_ascii_lowercase()
+        .strip_suffix(".ini")
+        .is_some_and(|stem| {
+            stem != "mister_example"
+                && (stem.starts_with("mister") || stem.starts_with("downloader"))
+        })
+}
+
 /// The files and folders to copy that exist. `user_es` is MiSTerStation's
 /// folder, `gamelists` the systems' (wherever their games are).
+#[must_use]
 pub fn sources(roots: &Roots, user_es: &Path, gamelists: Vec<PathBuf>) -> Vec<PathBuf> {
     let root = main_root_dir(roots);
     let mut out: Vec<PathBuf> = MAIN_FOLDERS.iter().map(|d| root.join(d)).collect();
     out.push(roots.media_fat.join("linux/user-startup.sh"));
     for entry in entries(&root) {
-        let name = entry.to_ascii_lowercase();
-        if name.ends_with(".ini")
-            && name != "mister_example.ini"
-            && (name.starts_with("mister") || name.starts_with("downloader"))
-        {
+        if is_main_ini(&entry) {
             out.push(root.join(entry));
         }
     }

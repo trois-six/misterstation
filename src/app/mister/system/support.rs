@@ -137,6 +137,7 @@ pub struct Scrubber {
 }
 
 impl Scrubber {
+    #[must_use]
     pub fn new(mut secrets: Vec<String>) -> Self {
         secrets.retain(|s| s.len() >= MIN_SECRET && !is_plain_choice(s) && s != REDACTED);
         secrets.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
@@ -144,6 +145,7 @@ impl Scrubber {
         Self { secrets }
     }
 
+    #[must_use]
     pub fn scrub(&self, text: &str) -> String {
         let mut text = text.to_owned();
         for secret in &self.secrets {
@@ -235,12 +237,7 @@ fn names(dir: &Path) -> Vec<String> {
 /// The INI files of Main's root worth sharing.
 fn ini_files(root: &Path) -> Vec<String> {
     let mut files = names(root);
-    files.retain(|n| {
-        let n = n.to_ascii_lowercase();
-        n.ends_with(".ini")
-            && n != "mister_example.ini"
-            && (n.starts_with("mister") || n.starts_with("downloader"))
-    });
+    files.retain(|n| super::backup::is_main_ini(n));
     files
 }
 
@@ -265,8 +262,8 @@ fn report(info: &SystemInfo, root: &Path) -> String {
             m.total_kib / 1024
         );
     }
-    if let Some(l) = info.load {
-        let _ = writeln!(s, "Load: {:.2} {:.2} {:.2}", l[0], l[1], l[2]);
+    if let Some([one, five, fifteen]) = info.load {
+        let _ = writeln!(s, "Load: {one:.2} {five:.2} {fifteen:.2}");
     }
     if let Some(t) = info.uptime {
         let _ = writeln!(s, "Up for {} minutes", t.as_secs() / 60);

@@ -189,11 +189,13 @@ fn needs(system: &str) -> impl Iterator<Item = &'static Need> {
 }
 
 /// Whether the table has `system`.
+#[must_use]
 pub fn knows(system: &str) -> bool {
     needs(system).next().is_some()
 }
 
 /// The systems of the table, once each.
+#[must_use]
 pub fn systems() -> Vec<&'static str> {
     let mut all: Vec<&str> = NEEDS.iter().map(|n| n.0).collect();
     all.dedup();

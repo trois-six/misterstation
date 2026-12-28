@@ -400,7 +400,7 @@ pub fn get_led_brightness() -> Option<i32> {
                 .map(|line| line.trim().to_owned())
         };
         let default = Some(system_conf::get("led.brightness"))
-            .filter(|value| value.is_empty())
+            .filter(String::is_empty)
             .and_then(|_| master())
             .filter(|value| !value.is_empty());
         return Some(default.map_or_else(brightness_from_conf, |value| stoi(&value)));
