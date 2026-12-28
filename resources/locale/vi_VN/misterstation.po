@@ -3100,6 +3100,10 @@ msgstr "BẬT WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "TẠO MỘT FILE HỖ TRỢ?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Tải điểm lưu mới nhất khi khởi chạy trò chơi và lưu trạng thái khi thoát khỏi trò chơi."

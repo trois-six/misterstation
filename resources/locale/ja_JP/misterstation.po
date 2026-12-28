@@ -6024,6 +6024,10 @@ msgstr ""
 "ネットワーク共有をアンマウントできませんでした:\n"
 "{}"
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "サポートファイルを作成?"
+
 msgid "UP TO DATE"
 msgstr "最新"
 

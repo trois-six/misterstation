@@ -6312,3 +6312,59 @@ msgstr "CHOISIR LA VERSION"
 # machine translation, to review
 msgid "DEFAULT VERSION"
 msgstr "VERSION PAR DÉFAUT"
+
+# machine translation, to review
+msgid "NO DEVICE FOUND: CONNECT A USB DRIVE OR A NETWORK SHARE"
+msgstr "AUCUN PÉRIPHÉRIQUE : BRANCHEZ UN DISQUE USB OU CONNECTEZ UN PARTAGE RÉSEAU"
+
+# machine translation, to review
+msgid "SAVES, SAVE STATES, SETTINGS AND GAMELISTS, NOT THE GAMES"
+msgstr "SAUVEGARDES, ÉTATS, RÉGLAGES ET LISTES DE JEUX, PAS LES JEUX"
+
+# machine translation, to review
+msgid "COPYING THE FILES: {} OF {}"
+msgstr "COPIE DES FICHIERS : {} SUR {}"
+
+# machine translation, to review
+msgid "NOT ENOUGH ROOM ON THE DRIVE: {} NEEDED, {} FREE."
+msgstr "PAS ASSEZ DE PLACE SUR LE DISQUE : {} NÉCESSAIRES, {} LIBRES."
+
+# machine translation, to review
+msgid "THE BACKUP FAILED:\n{}"
+msgstr "LA SAUVEGARDE A ÉCHOUÉ :\n{}"
+
+# machine translation, to review
+msgid "THE BACKUP WAS CANCELLED."
+msgstr "LA SAUVEGARDE A ÉTÉ ANNULÉE."
+
+# machine translation, to review
+msgid "THE BACKUP IS DONE."
+msgstr "LA SAUVEGARDE EST TERMINÉE."
+
+# machine translation, to review
+msgid "THE BACKUP IS NOT COMPLETE."
+msgstr "LA SAUVEGARDE EST INCOMPLÈTE."
+
+# machine translation, to review
+msgid "FILES COPIED: {}, UNCHANGED: {}"
+msgstr "FICHIERS COPIÉS : {}, INCHANGÉS : {}"
+
+# machine translation, to review
+msgid "FILES NOT COPIED: {}. THE FIRST ONE:"
+msgstr "FICHIERS NON COPIÉS : {}. LE PREMIER :"
+
+# machine translation, to review
+msgid "THE LOGS AND THE SETTINGS, WITHOUT YOUR PASSWORDS, FOR A BUG REPORT"
+msgstr "LES JOURNAUX ET LES RÉGLAGES, SANS VOS MOTS DE PASSE, POUR SIGNALER UN BUG"
+
+# machine translation, to review
+msgid "CREATE A SUPPORT FILE?"
+msgstr "CRÉER UN FICHIER DE SUPPORT ?"
+
+# machine translation, to review
+msgid "SUPPORT FILE CREATED:\n{}"
+msgstr "FICHIER DE SUPPORT CRÉÉ :\n{}"
+
+# machine translation, to review
+msgid "SUPPORT FILE CREATION FAILED:\n{}"
+msgstr "LE FICHIER DE SUPPORT N’A PAS PU ÊTRE CRÉÉ :\n{}"

@@ -50,6 +50,8 @@
 //!   `MiSTer.ini`, before a light gun launch.
 //! * [`scripts`]: MiSTer scripts listed and run on tty2 (SYSTEM SETTINGS >
 //!   SCRIPTS), nothing opened until a script runs.
+//! * [`support`]: the support file, one archive for a bug report, without
+//!   the user's secrets.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
@@ -83,6 +85,7 @@ pub mod security;
 pub mod services;
 pub mod sinden_provision;
 pub mod storage;
+pub mod support;
 pub mod time;
 pub mod timezone;
 pub mod uboot;

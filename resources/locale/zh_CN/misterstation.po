@@ -5994,6 +5994,10 @@ msgstr ""
 "无法取消挂载网络共享：\n"
 "{}"
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "创建支持文件?"
+
 msgid "UP TO DATE"
 msgstr "已是最新"
 

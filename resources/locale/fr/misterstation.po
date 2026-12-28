@@ -906,6 +906,21 @@ msgstr "AFFICHER LES SYSTÈMES SANS JEU"
 msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
 msgstr "NE PAS AFFICHER LES GROUPES QUI N'ONT QU'UN SEUL SYSTÈME"
 
+msgid "GROUP GAME CLONES/VERSIONS"
+msgstr "GROUPER LES CLONES/VERSIONS D'UN JEU"
+
+msgid "Show single entry for games with clones / multiple versions"
+msgstr ""
+"Afficher une seule entrée pour les jeux ayant des clones ou plusieurs versions"
+
+msgid "ASK WHICH VERSION TO LAUNCH"
+msgstr "DEMANDER QUELLE VERSION LANCER"
+
+msgid ""
+"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
+msgstr ""
+"Afficher la liste des versions au lancement d'un jeu groupé. Sinon, la version par défaut choisie dans les options du jeu est lancée."
+
 msgid "UPDATE GAMELISTS"
 msgstr "METTRE À JOUR LES LISTES DE JEUX"
 
@@ -3706,6 +3721,9 @@ msgstr "AFFICHER LE DRAPEAU SAUV. INSTANTANÉE DANS LES LISTES"
 msgid "SHOW MANUAL ICON"
 msgstr "AFFICHER L’ICÔNE MANUEL DANS LES LISTES"
 
+msgid "SHOW MULTIPLE VERSIONS ICON"
+msgstr "AFFICHER L'ICÔNE DES VERSIONS MULTIPLES"
+
 msgid "SHOW RETROACHIEVEMENTS ICON"
 msgstr "AFFICHER L’ICÔNE RETROACHIEVEMENTS"
 
@@ -3983,21 +4001,6 @@ msgstr "OUI, FORMATER & FUSIONNER"
 msgid "NO, IGNORE"
 msgstr "NON, IGNORER"
 
-msgid "GROUP GAME CLONES/VERSIONS"
-msgstr "GROUPER LES CLONES/VERSIONS D'UN JEU"
-
-msgid "Show single entry for games with clones / multiple versions"
-msgstr ""
-"Afficher une seule entrée pour les jeux ayant des clones ou plusieurs versions"
-
-msgid "ASK WHICH VERSION TO LAUNCH"
-msgstr "DEMANDER QUELLE VERSION LANCER"
-
-msgid ""
-"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
-msgstr ""
-"Afficher la liste des versions au lancement d'un jeu groupé. Sinon, la version par défaut choisie dans les options du jeu est lancée."
-
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLLECTIONS AUTOMATIQUES"
 
@@ -4245,9 +4248,6 @@ msgstr "MASQUER LES JEUX ARCADE SANS ROMS"
 
 msgid "Hides the arcade games whose ROM zips are missing."
 msgstr "Masque les jeux arcade dont les zips de ROMs sont absents."
-
-msgid "SHOW MULTIPLE VERSIONS ICON"
-msgstr "AFFICHER L'ICÔNE DES VERSIONS MULTIPLES"
 
 msgid "VOLUME"
 msgstr "VOLUME"
@@ -5001,6 +5001,41 @@ msgstr "DOWNLOADER.INI"
 
 msgid "STYLE"
 msgstr "STYLE"
+
+msgid "NO DEVICE FOUND: CONNECT A USB DRIVE OR A NETWORK SHARE"
+msgstr ""
+"AUCUN PÉRIPHÉRIQUE : BRANCHEZ UN DISQUE USB OU CONNECTEZ UN PARTAGE RÉSEAU"
+
+msgid "SAVES, SAVE STATES, SETTINGS AND GAMELISTS, NOT THE GAMES"
+msgstr "SAUVEGARDES, ÉTATS, RÉGLAGES ET LISTES DE JEUX, PAS LES JEUX"
+
+msgid "COPYING THE FILES: {} OF {}"
+msgstr "COPIE DES FICHIERS : {} SUR {}"
+
+msgid "NOT ENOUGH ROOM ON THE DRIVE: {} NEEDED, {} FREE."
+msgstr "PAS ASSEZ DE PLACE SUR LE DISQUE : {} NÉCESSAIRES, {} LIBRES."
+
+msgid ""
+"THE BACKUP FAILED:\n"
+"{}"
+msgstr ""
+"LA SAUVEGARDE A ÉCHOUÉ :\n"
+"{}"
+
+msgid "THE BACKUP WAS CANCELLED."
+msgstr "LA SAUVEGARDE A ÉTÉ ANNULÉE."
+
+msgid "THE BACKUP IS DONE."
+msgstr "LA SAUVEGARDE EST TERMINÉE."
+
+msgid "THE BACKUP IS NOT COMPLETE."
+msgstr "LA SAUVEGARDE EST INCOMPLÈTE."
+
+msgid "FILES COPIED: {}, UNCHANGED: {}"
+msgstr "FICHIERS COPIÉS : {}, INCHANGÉS : {}"
+
+msgid "FILES NOT COPIED: {}. THE FIRST ONE:"
+msgstr "FICHIERS NON COPIÉS : {}. LE PREMIER :"
 
 msgid "DISPLAY AND YES/NO (DEFAULT)"
 msgstr "ÉCRAN ET OUI/NON (PAR DÉFAUT)"
@@ -7645,6 +7680,28 @@ msgid ""
 "{}"
 msgstr ""
 "IMPOSSIBLE DE DÉMONTER LES PARTAGES RÉSEAU :\n"
+"{}"
+
+msgid "THE LOGS AND THE SETTINGS, WITHOUT YOUR PASSWORDS, FOR A BUG REPORT"
+msgstr ""
+"LES JOURNAUX ET LES RÉGLAGES, SANS VOS MOTS DE PASSE, POUR SIGNALER UN BUG"
+
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "CRÉER UN FICHIER DE SUPPORT?"
+
+msgid ""
+"SUPPORT FILE CREATED:\n"
+"{}"
+msgstr ""
+"FICHIER DE SUPPORT CRÉÉ :\n"
+"{}"
+
+msgid ""
+"SUPPORT FILE CREATION FAILED:\n"
+"{}"
+msgstr ""
+"LE FICHIER DE SUPPORT N’A PAS PU ÊTRE CRÉÉ :\n"
 "{}"
 
 msgid "SYSTEMS CATALOGUE"

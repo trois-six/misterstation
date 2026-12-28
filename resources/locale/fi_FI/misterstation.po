@@ -2357,6 +2357,10 @@ msgstr "OTA WI-FI KÄYTTÖÖN"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ETSITÄÄN WI-FI VERKKOJA..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "LUO TUKITIEDOSTO?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Lataa viimeisin tilatallennus käynnistyksessä ja tallenna tilatallennus poistuttaessa pelistä."

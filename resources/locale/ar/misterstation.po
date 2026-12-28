@@ -3545,6 +3545,10 @@ msgstr "دولة الواي فاي"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "جارِ البحث عن شبكة WIFI..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "أنشئ ملف دعم?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."
 

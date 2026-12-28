@@ -5991,6 +5991,10 @@ msgstr ""
 "네트워크 공유의 마운트를 해제할 수 없음:\n"
 "{}"
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "지원 파일 만들기?"
+
 msgid "UP TO DATE"
 msgstr "최신 상태"
 

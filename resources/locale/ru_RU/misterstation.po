@@ -6026,6 +6026,10 @@ msgstr ""
 "НЕ УДАЛОСЬ РАЗМОНТИРОВАТЬ СЕТЕВЫЕ ПАПКИ:\n"
 "{}"
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "СОЗДАТЬ ФАЙЛ ПОДДЕРЖКИ?"
+
 msgid "UP TO DATE"
 msgstr "АКТУАЛЬНО"
 

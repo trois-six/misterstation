@@ -2,7 +2,8 @@
 //! modes): Batocera's system information screen on MiSTer. Versions (MiSTerStation,
 //! Main_MiSTer, the Linux image, the kernel), CPU, load, temperature,
 //! memory, uptime, display, drives, network and Bluetooth adapters, read
-//! once when the screen opens (`info::collect`, on the background worker).
+//! once when the screen opens (`info::collect`, on the background worker), then
+//! CREATE A SUPPORT FILE ([`support`](super::support)).
 //!
 //! Cost: nothing until opened; then about 15 procfs/sysfs reads, one
 //! `statvfs` per drive and, the first time only, a scan of Main's
@@ -185,6 +186,9 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
         to_upper(&info.bluetooth_adapters.join(", "))
     };
     add(s, tr("ADAPTERS"), "", &adapters);
+
+    s.add_group(tr("TOOLS"));
+    super::support::add_row(s);
 }
 
 #[cfg(test)]
@@ -288,6 +292,7 @@ mod tests {
                 "ETH0",
                 "GATEWAY",
                 "ADAPTERS",
+                "CREATE A SUPPORT FILE",
             ]
         );
         assert_eq!(value(&gui, "MAIN_MISTER"), "261010");

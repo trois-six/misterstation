@@ -822,6 +822,19 @@ msgstr ""
 msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
 msgstr ""
 
+msgid "GROUP GAME CLONES/VERSIONS"
+msgstr ""
+
+msgid "Show single entry for games with clones / multiple versions"
+msgstr ""
+
+msgid "ASK WHICH VERSION TO LAUNCH"
+msgstr ""
+
+msgid ""
+"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
+msgstr ""
+
 msgid "UPDATE GAMELISTS"
 msgstr ""
 
@@ -3495,6 +3508,9 @@ msgstr ""
 msgid "SHOW MANUAL ICON"
 msgstr ""
 
+msgid "SHOW MULTIPLE VERSIONS ICON"
+msgstr ""
+
 msgid "SHOW RETROACHIEVEMENTS ICON"
 msgstr ""
 
@@ -3765,19 +3781,6 @@ msgstr ""
 msgid "NO, IGNORE"
 msgstr ""
 
-msgid "GROUP GAME CLONES/VERSIONS"
-msgstr ""
-
-msgid "Show single entry for games with clones / multiple versions"
-msgstr ""
-
-msgid "ASK WHICH VERSION TO LAUNCH"
-msgstr ""
-
-msgid ""
-"Show the list of versions when launching a grouped game. When off, the default version chosen in the game options is launched."
-msgstr ""
-
 msgid "AUTOMATIC COLLECTIONS"
 msgstr ""
 
@@ -4017,9 +4020,6 @@ msgid "HIDE ARCADE GAMES WITHOUT ROMS"
 msgstr ""
 
 msgid "Hides the arcade games whose ROM zips are missing."
-msgstr ""
-
-msgid "SHOW MULTIPLE VERSIONS ICON"
 msgstr ""
 
 msgid "VOLUME"
@@ -4760,6 +4760,38 @@ msgid "DOWNLOADER.INI"
 msgstr ""
 
 msgid "STYLE"
+msgstr ""
+
+msgid "NO DEVICE FOUND: CONNECT A USB DRIVE OR A NETWORK SHARE"
+msgstr ""
+
+msgid "SAVES, SAVE STATES, SETTINGS AND GAMELISTS, NOT THE GAMES"
+msgstr ""
+
+msgid "COPYING THE FILES: {} OF {}"
+msgstr ""
+
+msgid "NOT ENOUGH ROOM ON THE DRIVE: {} NEEDED, {} FREE."
+msgstr ""
+
+msgid ""
+"THE BACKUP FAILED:\n"
+"{}"
+msgstr ""
+
+msgid "THE BACKUP WAS CANCELLED."
+msgstr ""
+
+msgid "THE BACKUP IS DONE."
+msgstr ""
+
+msgid "THE BACKUP IS NOT COMPLETE."
+msgstr ""
+
+msgid "FILES COPIED: {}, UNCHANGED: {}"
+msgstr ""
+
+msgid "FILES NOT COPIED: {}. THE FIRST ONE:"
 msgstr ""
 
 msgid "DISPLAY AND YES/NO (DEFAULT)"
@@ -7244,6 +7276,22 @@ msgstr ""
 
 msgid ""
 "COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+
+msgid "THE LOGS AND THE SETTINGS, WITHOUT YOUR PASSWORDS, FOR A BUG REPORT"
+msgstr ""
+
+msgid "CREATE A SUPPORT FILE?"
+msgstr ""
+
+msgid ""
+"SUPPORT FILE CREATED:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"SUPPORT FILE CREATION FAILED:\n"
 "{}"
 msgstr ""
 

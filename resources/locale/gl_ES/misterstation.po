@@ -3533,6 +3533,10 @@ msgstr "PAÍS DA WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANDO REDES WIFI..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "CREAR FICHEIRO DE ASISTENCIA?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carga a partida máis recente ao iniciar o xogo e gárdaa ao saír do xogo."

@@ -3557,6 +3557,10 @@ msgstr "WIFI HERRIALDEA"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "HARI GABEKO SAREAK BILATZEN..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "SORTU EUSKARRI FITXATEGIA?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Kargatu azken gordetako egoera jokoa abiaraztean, eta gorde egoera jokotik irtetean."

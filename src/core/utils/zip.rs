@@ -1,4 +1,4 @@
-//! The zip reader of MiSTerStation (not part of ES): the central
+//! The zip reader of MiSTerStation, and its small [`writer`] (not part of ES): the central
 //! directory, and the streamed content of one member (stored or deflated),
 //! checked against its CRC-32 and size. Shared by the ROM hasher
 //! (Batocera's `Utils::Zip::ZipFile` on miniz), the image viewer's CBZ
@@ -24,6 +24,9 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+#[cfg(any(feature = "mister-system", test))]
+pub mod writer;
 
 /// `End of central directory record` signature.
 const EOCD_SIGNATURE: u32 = 0x0605_4b50;

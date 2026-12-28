@@ -3527,6 +3527,10 @@ msgstr "NEGARA WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "MENCARI JARINGAN WI-FI..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "BUAT FILE PENDUKUNG?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Muat status terbaru di awal game dan simpan status di akhir game."
 

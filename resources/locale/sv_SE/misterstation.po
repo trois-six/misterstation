@@ -3556,6 +3556,10 @@ msgstr "WI-FI LAND"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SÖKNING AV WI-FI-NÄTVERK..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "SKAPA EN SUPPORTFIL?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Ladda senaste sparläget vid spelstart och spara läget när du avslutar spelet."

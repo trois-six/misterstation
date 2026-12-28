@@ -26,6 +26,7 @@ pub mod security;
 pub mod services;
 pub mod sinden_cores;
 pub mod storage;
+pub mod support;
 pub mod system_screen;
 pub mod systems_catalogue;
 pub mod updates;

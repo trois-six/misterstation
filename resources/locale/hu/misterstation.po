@@ -3481,6 +3481,10 @@ msgstr "WI-FI ORSZÁG"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WIFI HÁLÓZAT KERESÉSE..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "TÁMOGATÁSI FILE LÉTREHOZÁSA?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Töltse be a legújabb mentési állapotot a játék indításakor, és mentse az állapotot a játékból való kilépéskor."

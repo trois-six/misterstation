@@ -2119,6 +2119,10 @@ msgstr "УВІМКНУТИ WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОШУК МЕРЕЖІ WIFI..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "СТВОРИТИ ФАЙЛ ПІДТРИМКИ?"
+
 msgid "GAME OPTIONS"
 msgstr "ОПЦІЇ ГРИ"
 

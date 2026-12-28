@@ -3565,6 +3565,10 @@ msgstr "PAÍS DE LA RED INALAMBRICA"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANDO REDES INALÁMBRICAS..."
 
+#. Batocera 43.1: CREATE A SUPPORT FILE
+msgid "CREATE A SUPPORT FILE?"
+msgstr "CREAR UN ARCHIVO DE SOPORTE?"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Cargar la última partida guardada al iniciar el juego y guardar el estado al salir."
