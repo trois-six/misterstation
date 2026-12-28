@@ -39,13 +39,13 @@ nothing; each screen loads when it opens.
 | `bluetooth.rs` | BLUETOOTH, DEVICE OPTIONS, the pairing dialogs |
 | `controllers.rs`, `controllers/remap.rs` | CONTROLLERS, a pad's menu, the remaps |
 | `services.rs`, `security.rs` | SERVICES, SECURITY |
-| `storage.rs` | STORAGE, NETWORK SHARES |
+| `storage.rs`, `backup.rs` | STORAGE, NETWORK SHARES, BACKUP USER DATA |
 | `ini_settings.rs` | VIDEO & AUDIO (`MiSTer.ini`) |
 | `display.rs` | DISPLAY |
 | `date_time.rs` | DATE & TIME, MAC ADDRESS |
 | `updates.rs`, `optional_databases.rs`, `core_updates.rs` | UPDATES, UPDATES & DOWNLOADS, LINUX UPDATE, OPTIONAL DATABASES, CORE UPDATES |
 | `scripts.rs` | [SCRIPTS](#scripts-scriptsrs) |
-| `info.rs` | INFORMATION |
+| `info.rs`, `support.rs` | INFORMATION, CREATE A SUPPORT FILE |
 
 # How the screens work
 
@@ -200,6 +200,8 @@ SECURITY states facts and offers the fix, without warnings:
 * **DRIVES**: the card, drives and shares with their file system and free
   space, and EJECT. The list follows drives being plugged and unplugged: a
   worker sleeps on `/proc/self/mounts` while the screen is open.
+* **BACKUP USER DATA** copies the saves, settings and gamelists to a drive
+  or a share ([notes](mister-user-data.md#backup)).
 * **OPTICAL DRIVE > PHYSICAL DISCS**: OFF, ASK or AUTO-LAUNCH
   ([physical discs](mister-physical-discs.md)).
 * **NETWORK SHARES** edits `cifs_mount.ini` (server, share, user,
@@ -290,6 +292,8 @@ place.
 Versions (MiSTerStation, Main_MiSTer, Linux, kernel), CPU, load, memory,
 uptime and display, free space of each drive, network and Bluetooth, read
 once when the screen opens. Also in the main menu in Kid and Kiosk modes.
+CREATE A SUPPORT FILE makes the archive to attach to a bug report
+([notes](mister-user-data.md#support-file)).
 
 # SCRIPTS (`scripts.rs`)
 

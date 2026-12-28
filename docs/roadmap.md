@@ -30,10 +30,6 @@ dates.
   DreamSTer[^dreamster] (Dreamcast). MiSTerStation would launch them like
   any game, wait for them to end and take the screen back, and they would
   install without a network like everything else.
-* **Backup of your data.** Settings, gamelists, saves and save states copied
-  to a drive or a network share from the menu.
-* **A support file.** One archive with the log, the settings and the system's
-  messages, to attach to a bug report.
 * **A BIOS check.** Which files a system's core needs, which are missing,
   and a warning before a game that cannot start.
 

@@ -149,8 +149,7 @@ subject's own page, under "Deliberate differences". The plans are in the
   card that holds `downloader_misterstation.ini`; otherwise the release is
   installed from files, or with START LOCAL MEDIA UPDATE, and files that it
   no longer has stay in `resources/`.
-* There is no backup of the user's data, no support file and no check of the
-  BIOS files; Batocera installations have them.
+* A backup of the user's data is restored by hand, with a computer.
 * There is no plane mode. The network screen shows the addresses, not whether
   the internet answers. The information screen has no warning when space is
   low.

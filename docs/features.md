@@ -159,6 +159,10 @@ Details are in [MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
 * Updates of the cores, of Main_MiSTer and of the Linux system, from the
   network or from files copied to the card, and what changed in each
   core.
+* Your saves, settings and game lists backed up to a USB drive or a network
+  share.
+* A support file with the logs and the settings, without your passwords, to
+  attach to a bug report.
 * Installing, configuring and playing work without any network.
 
 # On a Batocera installation
