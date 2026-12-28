@@ -123,7 +123,7 @@ fn only_the_changes_are_copied_and_the_replaced_version_is_kept() {
         .write(true)
         .open(&a)
         .unwrap()
-        .set_modified(SystemTime::now() + Duration::from_secs(60))
+        .set_modified(SystemTime::now() + Duration::from_mins(1))
         .unwrap();
     std::fs::remove_file(f.path("media/fat/saves/NES/b.sav")).unwrap();
     let third = f.run(saves);
