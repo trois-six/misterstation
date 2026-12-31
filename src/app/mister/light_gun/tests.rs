@@ -436,12 +436,13 @@ fn settings_names_of_the_light_gun_cores() {
 
 #[test]
 fn the_peripheral_follows_the_game() {
-    let names = |core: &str, kind: Option<&str>| -> Vec<(String, String)> {
-        mgl_options(find(core).unwrap(), kind)
+    let named = |core: &str, kind: Option<&str>, guns: usize| -> Vec<(String, String)> {
+        mgl_options(find(core).unwrap(), kind, guns)
             .into_iter()
             .map(|o| (o.name, o.value))
             .collect()
     };
+    let names = |core: &str, kind: Option<&str>| named(core, kind, 2);
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
     assert_eq!(
         names("PSX", None),
@@ -462,13 +463,23 @@ fn the_peripheral_follows_the_game() {
     assert_eq!(names("MegaCD", None), [pair("Gun Type", "Justifier")]);
     assert!(names("NES", Some("justifier")).is_empty());
     assert!(names("Genesis", Some("justifier")).is_empty());
+    assert_eq!(names("Saturn", None), [pair("Pad 2", "Virt LGun")]);
+    // a single gun: the second port is a pad, no idle crosshair
+    for (kind, gun) in [(None, "GunCon"), (Some("justifier"), "Justifier")] {
+        assert_eq!(
+            named("PSX", kind, 1),
+            [pair("Pad1", gun), pair("Pad2", "Dualshock")]
+        );
+    }
+    assert_eq!(named("Saturn_DS", None, 1), [pair("Pad 2", "Digital")]);
+    assert_eq!(named("SNES", None, 1), [pair("Gun Type", "Super Scope")]);
 }
 
 #[test]
 fn the_mgl_gets_the_settings_name_and_the_peripheral() {
     let mut mgl = Mgl::new("_LightGun/PSX-Sinden");
     assert_eq!(
-        prepare_mgl(&mut mgl, Some("justifier")).as_deref(),
+        prepare_mgl(&mut mgl, Some("justifier"), 2).as_deref(),
         Some("PSX-Sinden")
     );
     assert_eq!(
@@ -482,17 +493,20 @@ fn the_mgl_gets_the_settings_name_and_the_peripheral() {
     );
     // an official gun core: its `-Gun` settings
     let mut official = Mgl::new("_Console/PSX");
-    assert_eq!(prepare_mgl(&mut official, None).as_deref(), Some("PSX-Gun"));
+    assert_eq!(
+        prepare_mgl(&mut official, None, 2).as_deref(),
+        Some("PSX-Gun")
+    );
     assert_eq!(official.setname.as_deref(), Some("PSX-Gun"));
     assert!(official.setname_same_dir);
     assert_eq!(official.options.len(), 2);
     // a core without a gun option: unchanged
     let mut plain = Mgl::new("_Console/Gameboy");
-    assert_eq!(prepare_mgl(&mut plain, None), None);
+    assert_eq!(prepare_mgl(&mut plain, None, 2), None);
     assert_eq!(plain, Mgl::new("_Console/Gameboy"));
     // a Sinden build without gun data: its own settings name only
     let mut test = Mgl::new("_LightGun/InputTest-Sinden");
-    prepare_mgl(&mut test, None);
+    prepare_mgl(&mut test, None, 2);
     assert_eq!(test.setname.as_deref(), Some("InputTest-Sinden"));
     assert!(test.options.is_empty());
 }

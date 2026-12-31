@@ -370,6 +370,10 @@ pub struct Peripheral {
     pub default: &'static str,
     /// The choice for a `<gun type="justifier"/>` game.
     pub justifier: &'static str,
+    /// The second player's port: its choice with a single gun plugged in
+    /// (a pad). A gun nobody holds would leave its crosshair in the middle
+    /// of the screen.
+    pub one_gun: Option<&'static str>,
 }
 
 /// What a core needs for a light gun game.
@@ -450,6 +454,7 @@ const SNES: GunCore = GunCore {
         option: "Gun Type",
         default: "Super Scope",
         justifier: "Justifier",
+        one_gun: None,
     }],
 };
 
@@ -515,6 +520,7 @@ const MEGACD: GunCore = GunCore {
         option: "Gun Type",
         default: "Justifier",
         justifier: "Justifier",
+        one_gun: None,
     }],
 };
 
@@ -587,11 +593,13 @@ const PSX_PERIPHERAL: &[Peripheral] = &[
         option: "Pad1",
         default: "GunCon",
         justifier: "Justifier",
+        one_gun: None,
     },
     Peripheral {
         option: "Pad2",
         default: "GunCon",
         justifier: "Justifier",
+        one_gun: Some("Dualshock"),
     },
 ];
 
@@ -620,6 +628,14 @@ const SATURN_BUTTONS: &[(usize, Role)] = &[
     (7, Role::Start),
 ];
 
+/// Saturn.sv:194 "Pad 2,Digital,Virt LGun,...".
+const SATURN_PERIPHERAL: &[Peripheral] = &[Peripheral {
+    option: "Pad 2",
+    default: "Virt LGun",
+    justifier: "Virt LGun",
+    one_gun: Some("Digital"),
+}];
+
 /// Every core with a light gun option (of the Sinden cores database, and
 /// of the light gun systems of `es_systems.cfg`; `InputTest`, a Sinden
 /// build without a gun option, only gets the menu map).
@@ -647,13 +663,13 @@ pub const CORES: &[GunCore] = &[
         core: "Saturn",
         status: SATURN_STATUS,
         buttons: SATURN_BUTTONS,
-        peripheral: &[],
+        peripheral: SATURN_PERIPHERAL,
     },
     GunCore {
         core: "Saturn_DS",
         status: SATURN_STATUS,
         buttons: SATURN_BUTTONS,
-        peripheral: &[],
+        peripheral: SATURN_PERIPHERAL,
     },
 ];
 
@@ -700,15 +716,21 @@ pub fn core_of(name: &str) -> &str {
 }
 
 /// The MGL options choosing the peripheral of a game whose gun
-/// `gamesdb.xml` describes as `gun_type` (`justifier`), for `core`.
+/// `gamesdb.xml` describes as `gun_type` (`justifier`), for `core` and the
+/// number of guns plugged in.
 #[must_use]
-pub fn mgl_options(core: &GunCore, gun_type: Option<&str>) -> Vec<MglOption> {
+pub fn mgl_options(core: &GunCore, gun_type: Option<&str>, guns: usize) -> Vec<MglOption> {
     let justifier = gun_type.is_some_and(|t| t.eq_ignore_ascii_case("justifier"));
     core.peripheral
         .iter()
         .map(|p| MglOption {
             name: p.option.to_owned(),
-            value: if justifier { p.justifier } else { p.default }.to_owned(),
+            value: match p.one_gun {
+                Some(pad) if guns < 2 => pad,
+                _ if justifier => p.justifier,
+                _ => p.default,
+            }
+            .to_owned(),
             page: None,
             default: false,
         })
@@ -718,12 +740,12 @@ pub fn mgl_options(core: &GunCore, gun_type: Option<&str>) -> Vec<MglOption> {
 /// Makes `mgl` use its core's light gun settings name ([`gun_setname`]:
 /// a Sinden build's, or `<Core>-Gun` for an official core with a gun
 /// option; `same_dir`: the official core's games folder) and the game's
-/// peripheral. Returns the setname; `None` (nothing changed) for a core
-/// without one.
-pub fn prepare_mgl(mgl: &mut Mgl, gun_type: Option<&str>) -> Option<String> {
+/// peripheral for `guns` guns plugged in. Returns the setname; `None`
+/// (nothing changed) for a core without one.
+pub fn prepare_mgl(mgl: &mut Mgl, gun_type: Option<&str>, guns: usize) -> Option<String> {
     let set = gun_setname(&mgl.rbf)?;
     if let Some(core) = find(core_of(&set)) {
-        for option in mgl_options(core, gun_type) {
+        for option in mgl_options(core, gun_type, guns) {
             mgl.set_option(option);
         }
     }

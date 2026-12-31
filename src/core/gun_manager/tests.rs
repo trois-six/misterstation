@@ -604,6 +604,14 @@ fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
     let list: Vec<String> = guns().into_iter().map(|g| g.devnode).collect();
     assert_eq!(list, ["/dev/input/event4", "/dev/input/event7"]);
     assert_eq!(main_ids(), [(0x16c0, 0x0f38), (0x16d0, 0x0f39)]);
+
+    // a third of the first one's model: still a gun of its own
+    raw_sinden(root, "usb1/1-3", (0x16c0, 0x0f38), &[(10, true)]);
+    rescan();
+    assert_eq!(
+        main_ids(),
+        [(0x16c0, 0x0f38), (0x16d0, 0x0f39), (0x16c0, 0x0f38)]
+    );
     drop(input_manager::deinit());
 
     set_test_opener(None);

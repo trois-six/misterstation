@@ -563,21 +563,19 @@ pub fn has_sinden() -> bool {
 }
 
 /// The guns Main_MiSTer sets up as light guns
-/// (`sysfs::main_gun`: its quirks), in gun order, each USB id once: what
-/// it is and the ids Main names a gun's input maps after (a Sinden is in
+/// (`sysfs::main_gun`: its quirks), in gun order, two guns of one model
+/// both listed (their number decides the second player's port): what
+/// each is and the ids Main names a gun's input maps after (a Sinden is in
 /// joystick mode, the only mode MiSTerStation supports: its driver forces
 /// it). Read at the call (one small read per gun), only for a light gun
 /// game launched on a MiSTer; nothing is kept.
 #[must_use]
 pub fn main_guns() -> Vec<sysfs::MainGun> {
     let nodes: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
-    let mut guns: Vec<sysfs::MainGun> = Vec::with_capacity(nodes.len());
-    for gun in nodes.iter().filter_map(|node| sysfs::main_gun(node)) {
-        if !guns.iter().any(|g| g.ids == gun.ids) {
-            guns.push(gun);
-        }
-    }
-    guns
+    nodes
+        .iter()
+        .filter_map(|node| sysfs::main_gun(node))
+        .collect()
 }
 
 /// The USB ports (`1-1.2`) of the guns Main_MiSTer sets up as light guns,

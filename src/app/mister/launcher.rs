@@ -828,14 +828,14 @@ fn prepare_light_gun(mgl: &mut Mgl, choice: &GameChoice, fat: &Path) {
             Some(reference) => {
                 log::info!("MiSTer: light gun game, Sinden core {reference}");
                 mgl.rbf = reference;
-                super::light_gun::prepare_mgl(mgl, choice.gun_type);
+                super::light_gun::prepare_mgl(mgl, choice.gun_type, choice.guns.len());
                 return;
             }
             None => log::info!("MiSTer: no Sinden build of {} installed", mgl.rbf),
         }
     }
     if others {
-        match super::light_gun::prepare_mgl(mgl, choice.gun_type) {
+        match super::light_gun::prepare_mgl(mgl, choice.gun_type, choice.guns.len()) {
             Some(set) => log::info!("MiSTer: light gun game, {} as {set}", mgl.rbf),
             None => log::info!("MiSTer: {} has no light gun option", mgl.rbf),
         }
@@ -1587,6 +1587,31 @@ mod tests {
         // Main names the core by its setname: its save-state keys are PSX's
         assert_eq!(state_load_keys("PSX-Sinden"), state_load_keys("PSX"));
         assert!(state_load_keys("PSX-Sinden").is_some());
+    }
+
+    #[test]
+    fn the_second_port_is_a_gun_only_with_two_guns() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        let fat = l.cfg.storage.fat.clone();
+        let s = spec(
+            r#"<system><name>psx</name><mister rbf="_Console/PSX" type="s" index="1" delay="1"/></system>"#,
+        );
+        let rom = Path::new("/media/fat/games/PSX/Time Crisis.chd");
+        fs::create_dir_all(fat.join("_LightGun")).unwrap();
+        fs::write(fat.join("_LightGun/PSX-Sinden_20261121.rbf"), b"").unwrap();
+        // two guns of one model are two guns, with one map
+        for (guns, pad2) in [(1, "Dualshock"), (2, "GunCon")] {
+            let choice = GameChoice {
+                guns: vec![main_gun(GunKind::Sinden, SINDEN_IDS); guns],
+                ..GameChoice::default()
+            };
+            let mgl = l.prepare_with(&s, rom, &choice).unwrap();
+            let xml = fs::read_to_string(&mgl).unwrap();
+            assert!(xml.contains("<option name=\"Pad1\" value=\"GunCon\"/>"));
+            assert!(xml.contains(&format!("<option name=\"Pad2\" value=\"{pad2}\"/>")));
+        }
+        assert_eq!(fs::read_dir(fat.join("config/inputs")).unwrap().count(), 2);
     }
 
     #[test]
