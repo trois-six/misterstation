@@ -606,7 +606,9 @@ impl SystemView {
             l.set_image(user_logo, false);
             l.set_rotate_by_target_size(true);
             logo = Some(gui_component::make(l));
-        } else if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
+        } else if !it.borrows_theme()
+            && let Some(logo_elem) = theme.get_element("system", "logo", "image")
+        {
             // ES bug fixed: ES reads `path` unchecked (an exception,
             // so a crash, when the element has none: Batocera's
             // dialect leaves it out when the file is missing); no

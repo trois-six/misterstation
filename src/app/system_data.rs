@@ -191,6 +191,9 @@ enum SystemKind {
     Group,
 }
 
+/// The theme folders MiSTerStation's own systems may borrow, in order.
+const BORROWED_THEMES: [&str; 2] = ["arcade", "mame"];
+
 /// `class SystemData`.
 pub struct SystemData {
     is_collection_system: bool,
@@ -200,6 +203,9 @@ pub struct SystemData {
     env_data: Rc<SystemEnvironmentData>,
     theme_folder: String,
     theme: RefCell<Rc<ThemeData>>,
+    /// The theme shown is another system's: see
+    /// [`SystemData::borrowed_theme_folder`].
+    borrows_theme: Cell<bool>,
     filter_index: ChangeCell<FileFilterIndex>,
     root_folder: OnceCell<FileDataRef>,
     // for getRandomGame()
@@ -478,6 +484,7 @@ impl SystemData {
             env_data,
             theme_folder: theme_folder.to_owned(),
             theme: RefCell::new(Rc::new(ThemeData::new())),
+            borrows_theme: Cell::new(false),
             filter_index: ChangeCell::new(FileFilterIndex::new()),
             root_folder: OnceCell::new(),
             games_shuffled: RefCell::new(Vec::new()),
@@ -2351,6 +2358,24 @@ impl SystemData {
             + "/theme.xml"
     }
 
+    /// Not in ES: the theme folder MiSTerStation's own systems
+    /// (`user_logos::shipped`) borrow when the theme set has nothing for
+    /// them: no folder of theirs and no default theme. `None` for every
+    /// other system, which stays without a theme as in ES.
+    fn borrowed_theme_folder(&self) -> Option<&'static str> {
+        crate::app::user_logos::shipped(self.get_name())?;
+        BORROWED_THEMES.into_iter().find(|folder| {
+            let path = ThemeData::get_theme_from_current_set(folder);
+            !path.is_empty() && file_system_util::exists(&path)
+        })
+    }
+
+    /// Whether the theme shown is another system's: its logo is not this
+    /// system's.
+    pub fn borrows_theme(&self) -> bool {
+        self.borrows_theme.get()
+    }
+
     /// `getGameCount()`.
     pub fn get_game_count(&self) -> u32 {
         self.get_root_folder()
@@ -2424,20 +2449,26 @@ impl SystemData {
     pub fn load_theme(&self) {
         *self.theme.borrow_mut() = Rc::new(ThemeData::new());
 
-        let path = self.get_theme_path();
+        self.borrows_theme.set(false);
+
+        let mut path = self.get_theme_path();
+        let mut theme_folder = self.get_theme_folder();
 
         if !file_system_util::exists(&path) {
-            // no theme available for this platform
-            return;
+            let Some(folder) = self.borrowed_theme_folder() else {
+                // no theme available for this platform
+                return;
+            };
+            path = ThemeData::get_theme_from_current_set(folder);
+            // (themes name their pictures after `${system.theme}`)
+            theme_folder = folder;
+            self.borrows_theme.set(true);
         }
 
         // build map with system variables for theme to use,
         let mut sys_data = BTreeMap::new();
         sys_data.insert("system.name".to_owned(), self.get_name().to_owned());
-        sys_data.insert(
-            "system.theme".to_owned(),
-            self.get_theme_folder().to_owned(),
-        );
+        sys_data.insert("system.theme".to_owned(), theme_folder.to_owned());
         sys_data.insert(
             "system.fullName".to_owned(),
             self.get_full_name().to_owned(),
@@ -2455,7 +2486,12 @@ impl SystemData {
         );
 
         match result {
-            Ok(()) => *self.theme.borrow_mut() = Rc::new(theme),
+            Ok(()) => {
+                if self.borrows_theme() {
+                    theme.rename_borrowed(theme_folder, self.get_full_name());
+                }
+                *self.theme.borrow_mut() = Rc::new(theme);
+            }
             Err(e) => {
                 log::error!("{}", e.what());
                 // reset to empty

@@ -129,13 +129,15 @@ impl SystemControl {
         let name = system.get_name();
         match &self.kind {
             Kind::Grid(grid) => {
-                let mut image = crate::app::user_logos::find(name)
-                    .unwrap_or_else(|| ImageGridObject::property(system, "image"));
-                if image.is_empty()
-                    && let Some(shipped) = crate::app::user_logos::shipped(name)
-                {
-                    shipped.clone_into(&mut image);
-                }
+                let image = crate::app::user_logos::find(name).unwrap_or_else(|| {
+                    let image = ImageGridObject::property(system, "image");
+                    match crate::app::user_logos::shipped(name) {
+                        Some(shipped) if image.is_empty() || system.borrows_theme() => {
+                            shipped.to_owned()
+                        }
+                        _ => image,
+                    }
+                });
                 grid.borrow_mut().add(name, &image, system.clone());
             }
             Kind::TextList(list) => {

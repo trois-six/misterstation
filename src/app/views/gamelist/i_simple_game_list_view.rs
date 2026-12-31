@@ -446,17 +446,16 @@ pub trait SimpleGameListView: IGameListView {
             .apply_theme(theme, name, "logo", ALL);
         // Degauss: the user's picture of the system (`logos` folder), in
         // the place of the logo the theme shows
-        if s.header_image.borrow().has_image()
-            && let Some(user_logo) = crate::app::user_logos::find(s.root.get_system().get_name())
-        {
+        let system = s.root.get_system();
+        let has_image = s.header_image.borrow().has_image();
+        if has_image && let Some(user_logo) = crate::app::user_logos::find(system.get_name()) {
             s.header_image.borrow_mut().set_image(&user_logo, false);
-        }
-        // MiSTerStation's own systems: the shipped logo, where the theme
-        // places one and has no picture for them
-        if !s.header_image.borrow().has_image()
+        } else if (!has_image || system.borrows_theme())
             && theme.get_element(name, "logo", "image").is_some()
-            && let Some(shipped) = crate::app::user_logos::shipped(s.root.get_system().get_name())
+            && let Some(shipped) = crate::app::user_logos::shipped(system.get_name())
         {
+            // MiSTerStation's own systems: the shipped logo, where the
+            // theme places one and has no picture for them
             s.header_image.borrow_mut().set_image(shipped, false);
         }
         s.header_text

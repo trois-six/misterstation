@@ -172,6 +172,15 @@ logo: in the carousel, in a theme's grid of systems, and in the lists'
 header where the theme places a logo. Where only text can be shown, it is
 their full name rather than the system's name.
 
+A theme set with neither a folder for them nor a default theme would leave
+their list bare, in ES's default colors. They then borrow the set's
+`arcade` theme, else its `mame` one (`SystemData::borrowed_theme_folder`),
+with their own logo and name: a text that is only the borrowed system's name
+(`ARCADE`) becomes theirs (`ThemeData::rename_borrowed`).
+`${system.theme}` is the borrowed folder's name, since themes name their
+pictures after it. No other system borrows a
+theme.
+
 Not reproduced: Degauss's Change Image (a picture of the folder chosen
 from a list and copied), and its random system logo for a category
 without picture.

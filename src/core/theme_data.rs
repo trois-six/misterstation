@@ -1491,6 +1491,17 @@ impl ThemeData {
         }
     }
 
+    /// Not in ES: writes `name` where a text is only `folder`, the name of
+    /// the system whose theme a system borrows (`<text>ARCADE</text>`).
+    pub fn rename_borrowed(&mut self, folder: &str, name: &str) {
+        self.for_each_element_mut(&mut |e| {
+            let named = |p: &Property| p.s.trim().eq_ignore_ascii_case(folder);
+            if e.r#type == "text" && e.get_property("text").is_some_and(named) {
+                e.set("text", PropertyValue::String(name.to_owned()));
+            }
+        });
+    }
+
     /// Shares the identical data of the loaded elements (see
     /// `theme_data/shared.rs`): their properties, storyboards and bindings
     /// with the identical ones of the themes loaded before in the same

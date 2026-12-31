@@ -1319,6 +1319,52 @@ fn load_config_writes_the_example_when_missing() {
     );
 }
 
+/// MiSTerStation's own systems borrow the arcade theme of a set that has
+/// nothing for them; the others stay without a theme, as in ES.
+#[test]
+fn own_systems_borrow_a_theme() {
+    let env = setup();
+    env.touch("a.nes");
+    let write = |rel: &str| {
+        let path = format!("{}/.emulationstation/themes/{rel}/theme.xml", env.home);
+        fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+        fs::write(
+            path,
+            "<theme><formatVersion>6</formatVersion><view name=\"system\">\
+             <text name=\"t\"><text>${system.fullName}/${system.theme}</text></text>\
+             <text name=\"title\" extra=\"true\"><text>ARCADE</text></text>\
+             </view></theme>",
+        )
+        .unwrap();
+    };
+    // three theme sets
+    for theme in ["a/mame", "b/arcade", "b/mame", "c/arcade", "c/mistercores"] {
+        write(theme);
+    }
+    let text = |sys: &SystemData, set: &str, name: &str| {
+        settings::set_string("ThemeSet", set);
+        sys.load_theme();
+        let theme = sys.get_theme();
+        let element = theme.get_element("system", name, "text");
+        element.map(|e| e.get_string("text").to_owned())
+    };
+    let cores = SystemData::load_system(&node("mistercores", &env.root, ".nes")).unwrap();
+    let nes = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let some = |text: &str| Some(text.to_owned());
+    assert_eq!(text(&cores, "a", "t"), some("mistercores full/mame"));
+    assert_eq!(text(&cores, "b", "t"), some("mistercores full/arcade"));
+    assert!(cores.borrows_theme());
+    // the borrowed system's name gives way to the system's own
+    assert_eq!(text(&cores, "b", "title"), some("mistercores full"));
+    // the set's own theme comes first
+    assert_eq!(text(&cores, "c", "t"), some("mistercores full/mistercores"));
+    assert_eq!(text(&cores, "c", "title"), some("ARCADE"));
+    assert!(!cores.borrows_theme());
+    // the other systems borrow nothing
+    assert_eq!(text(&nes, "b", "t"), None);
+    assert!(!nes.borrows_theme());
+}
+
 #[test]
 fn local_theme_with_system_variables() {
     let env = setup();
