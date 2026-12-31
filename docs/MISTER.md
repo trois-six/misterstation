@@ -78,6 +78,9 @@ checks `MiSTer.ini` but never edits it. `--autostart` adds
 * At boot: `misterstation.sh --boot`, from `user-startup.sh`.
 * `misterstation.sh --stop` sends `SIGTERM`. MiSTerStation then gives the
   console back and presses F12 to show Main's menu.
+* `kill -HUP` reloads the game lists without quitting, after copying games
+  over the network for example: the same as UPDATE GAMELISTS in GAME
+  SETTINGS. During a game, it waits for its end.
 
 The quit menu's **Restart system** and **Shutdown system** signal BusyBox
 init (`SIGTERM` reboots, `SIGUSR2` powers off, which halts the

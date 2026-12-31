@@ -1809,6 +1809,51 @@ fn term_signal_is_a_quit_request_that_wakes_the_wait() {
     assert!(!take_term_request());
 }
 
+/// A `SIGHUP` reloads the game lists once, without quitting nor ending
+/// the wait for a game's end; when the terminal closed, it quits.
+#[cfg(target_os = "linux")]
+#[test]
+fn hangup_signal_reloads_or_quits_when_the_terminal_closed() {
+    let _lock = crate::core::test_lock::lock();
+    settings::set_string("PowerSaverMode", "disabled");
+    power_saver::init();
+    power_saver::enable_refresh_events();
+    let fd = power_saver::refresh_eventfd().unwrap();
+    let readable = || crate::core::sys::poll_in(fd, 0).unwrap();
+    while power_saver::take_refresh_event() {}
+    while power_saver::take_refresh_wake() {}
+    install_hangup_signal_handler();
+    let _ = mister::framebuffer::take_reclaim_request();
+    let _ = take_term_request();
+
+    // not started from a terminal, as from MiSTer's Scripts menu
+    STARTED_IN_TERMINAL.store(false, Ordering::SeqCst);
+    assert!(!take_reload_request());
+    crate::core::sys::signal::simulate(libc::SIGHUP);
+    assert!(readable(), "the wait for events ends");
+    assert!(reload_requested(), "the wait for a game goes on");
+    assert!(!term_requested() && !take_term_request());
+    // MiSTerStation asked for meanwhile: the wait for the game ends
+    mister::framebuffer::request_reclaim();
+    assert!(!reload_requested());
+    assert!(mister::framebuffer::take_reclaim_request());
+    assert!(take_reload_request());
+    assert!(!readable(), "the wake-up is drained");
+    assert!(!take_reload_request() && !reload_requested());
+
+    // started from a terminal: still there it reloads, gone it quits
+    STARTED_IN_TERMINAL.store(true, Ordering::SeqCst);
+    crate::core::sys::signal::simulate(libc::SIGHUP);
+    if has_terminal() {
+        assert!(!take_term_request() && take_reload_request());
+    } else {
+        assert!(!reload_requested() && !take_reload_request());
+        assert!(term_requested() && take_term_request());
+        assert!(!take_term_request());
+    }
+    STARTED_IN_TERMINAL.store(false, Ordering::SeqCst);
+}
+
 #[test]
 fn startup_language_follows_the_installation() {
     let home = crate::test_support::TempHome::new();

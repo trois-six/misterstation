@@ -1277,7 +1277,80 @@ static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// outside the main loop (a MiSTer script's session) ends on it, and the
 /// main loop then quits.
 pub fn term_requested() -> bool {
-    TERM_REQUESTED.load(Ordering::SeqCst)
+    TERM_REQUESTED.load(Ordering::SeqCst) || hung_up()
+}
+
+/// A `SIGHUP` came. As in a daemon it reloads: UPDATE GAMELISTS, at the
+/// main loop's next turn, so after the game when one runs. When it says
+/// that the terminal MiSTerStation was started from is gone, it quits like
+/// `SIGTERM` instead. (ES has no handler: the signal ends it, and the
+/// gamelist changes saved at exit are lost.)
+static HANGUP: AtomicBool = AtomicBool::new(false);
+
+/// Whether the program had a controlling terminal when it installed the
+/// `SIGHUP` handler.
+static STARTED_IN_TERMINAL: AtomicBool = AtomicBool::new(false);
+
+/// Whether there is a controlling terminal: the kernel takes it away from
+/// the whole session when it hangs up, before it sends `SIGHUP`.
+fn has_terminal() -> bool {
+    std::fs::File::open("/dev/tty").is_ok()
+}
+
+/// Whether the pending `SIGHUP`, if any, comes from the terminal closing.
+fn hung_up() -> bool {
+    HANGUP.load(Ordering::SeqCst) && STARTED_IN_TERMINAL.load(Ordering::SeqCst) && !has_terminal()
+}
+
+/// Whether the only signal pending is a `SIGHUP` that reloads the game
+/// lists: a wait for the end of a game goes on.
+pub fn reload_requested() -> bool {
+    HANGUP.load(Ordering::SeqCst) && !term_requested() && !mister::framebuffer::reclaim_requested()
+}
+
+/// Takes the `SIGHUP` that reloads the game lists, if one came, and drains
+/// its wake-up as [`take_term_request`] does.
+fn take_reload_request() -> bool {
+    if hung_up() || !HANGUP.swap(false, Ordering::SeqCst) {
+        return false;
+    }
+    drain_signal_wake();
+    true
+}
+
+/// Installs the `SIGHUP` handler, with every backend (SDL and the console
+/// keyboard's emergency cleanup leave a signal that has one alone). A
+/// `SIGHUP` ignored by `nohup` stays ignored.
+fn install_hangup_signal_handler() {
+    if crate::core::sys::signal::is_ignored(libc::SIGHUP) {
+        return;
+    }
+    STARTED_IN_TERMINAL.store(has_terminal(), Ordering::SeqCst);
+    let catch = crate::core::sys::signal::Catch {
+        flag: &HANGUP,
+        wake: signal_wake(),
+        thread: None,
+    };
+    if let Err(e) = crate::core::sys::signal::catch(libc::SIGHUP, catch) {
+        log::error!("sigaction SIGHUP: {e}");
+    }
+}
+
+/// The descriptor a signal handler writes to so that the main loop's wait
+/// ends (none with SDL, which waits on its own events: the signal is seen
+/// when the wait ends).
+fn signal_wake() -> Option<&'static crate::core::sys::EventFd> {
+    #[cfg(target_os = "linux")]
+    return power_saver::refresh_eventfd();
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
+/// Drains the wake-up of a signal handler.
+fn drain_signal_wake() {
+    if let Some(fd) = signal_wake() {
+        let _ = fd.take();
+    }
 }
 
 /// Takes the `SIGTERM` request, if one came, and drains the wake-up the
@@ -1285,13 +1358,15 @@ pub fn term_requested() -> bool {
 /// still taken by `power_saver::take_refresh_event`, which its flag
 /// drives).
 fn take_term_request() -> bool {
-    if !TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+    // the terminal closed: the same, once
+    let closed = hung_up();
+    if closed {
+        HANGUP.store(false, Ordering::SeqCst);
+    }
+    if !TERM_REQUESTED.swap(false, Ordering::SeqCst) && !closed {
         return false;
     }
-    #[cfg(target_os = "linux")]
-    if let Some(fd) = power_saver::refresh_eventfd() {
-        let _ = fd.take();
-    }
+    drain_signal_wake();
     true
 }
 
@@ -1301,13 +1376,9 @@ fn take_term_request() -> bool {
 /// the flag, so that whoever sees the flag drains it.
 fn install_term_signal_handler() {
     power_saver::enable_refresh_events();
-    #[cfg(target_os = "linux")]
-    let wake = power_saver::refresh_eventfd();
-    #[cfg(not(target_os = "linux"))]
-    let wake = None;
     let catch = crate::core::sys::signal::Catch {
         flag: &TERM_REQUESTED,
-        wake,
+        wake: signal_wake(),
         thread: None,
     };
     if let Err(e) = crate::core::sys::signal::catch(libc::SIGTERM, catch) {
@@ -1340,6 +1411,7 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
     if config.driver != VideoDriver::Sdl {
         install_term_signal_handler();
     }
+    install_hangup_signal_handler();
     let mut screen: Option<Box<dyn ScreenOwner>> = None;
     if on_mister && config.driver == VideoDriver::Fbdev {
         let fb_config = mister::framebuffer::FbConfig {
@@ -2087,6 +2159,9 @@ impl MainLoopHooks for EsLoop {
     }
 
     fn platform_step(&mut self) -> PlatformStep {
+        if take_reload_request() {
+            crate::app::guis::gui_menu::update_game_lists_on_signal();
+        }
         // the screen came back at another size (MiSTer's SCREEN ROTATION
         // or CRT OUTPUT): the menus laid out for the old size closed, the
         // views rebuilt for the new one

@@ -885,6 +885,11 @@ pub fn request_reclaim() {
     RECLAIM_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// Whether a reclaim request is pending, without taking it.
+pub fn reclaim_requested() -> bool {
+    RECLAIM_REQUESTED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Returns and clears the pending `SIGUSR1` reclaim request; when true,
 /// call [`FbOwner::acquire`] (it dismisses a finished Scripts session).
 pub fn take_reclaim_request() -> bool {

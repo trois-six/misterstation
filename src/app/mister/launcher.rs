@@ -158,6 +158,11 @@ impl CoreNameWatcher {
                 Ok(false) => continue,
                 Ok(true) => {}
                 Err(e) if e.raw_os_error() == Some(libc::EINTR) => {
+                    // a SIGHUP reloads the game lists once the game is
+                    // over: it does not take the screen from the core
+                    if crate::app::es_main::reload_requested() {
+                        continue;
+                    }
                     return Ok(WaitResult::Interrupted);
                 }
                 Err(e) => return Err(MisterError::io("poll inotify", e)),

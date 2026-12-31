@@ -70,6 +70,21 @@ event that ends a standby resets the clock, so that nothing jumps.
 SDL this is SDL's own handler; the framebuffer and desktop backends
 install theirs, which also ends a wait for input.
 
+`SIGHUP` reloads, as in many daemons: the same as UPDATE GAMELISTS without
+the question, so the pending gamelist changes are saved, and the folders
+and gamelists read again. The settings are not read again: MiSTerStation
+holds them and writes them itself. ES has no handler, and the signal ends
+it without saving.
+
+* During a game, the reload waits for its end.
+* While the scraper or the game hashing runs, it is left out and logged.
+* Started from a terminal that closed, MiSTerStation quits as with
+  `SIGTERM`.
+* Started by `nohup`, it ignores the signal.
+* With SDL, the signal does not end a standby by itself: with the INSTANT
+  and ENHANCED power saver modes, the reload waits for the next input or
+  for the screensaver.
+
 ## Frame pacing
 
 ES's loop is paced by its swap, which waits for the vertical blank and
@@ -154,6 +169,7 @@ uinput, the framebuffer is used without owning it.
 At each turn of the loop:
 
 * `SIGTERM` (`misterstation.sh --stop`) quits and brings Main's menu back;
+* `SIGHUP` reloads the game lists ([above](#main-loop));
 * `SIGUSR1` takes the screen again and creates the display again;
 * once a second, `FbOwner::poll()` looks at the screen. When the user goes
   to Main's menu, nothing is updated or drawn. When they start a core

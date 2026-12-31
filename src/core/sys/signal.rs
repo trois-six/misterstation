@@ -290,6 +290,13 @@ fn restore_interrupts(old: &[libc::sigaction; 2]) {
     }
 }
 
+/// Whether `sig` is ignored (`nohup` starts a program so for `SIGHUP`).
+#[must_use]
+pub fn is_ignored(sig: libc::c_int) -> bool {
+    let mut action = empty_action();
+    set_action(sig, None, Some(&mut action)).is_ok() && action.sa_sigaction == libc::SIG_IGN
+}
+
 /// Runs what the handler does for `sig` on this thread, as if it had
 /// arrived (tests of the code that catches a signal).
 #[cfg(test)]

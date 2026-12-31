@@ -1979,6 +1979,19 @@ pub fn update_game_lists(confirm_first: bool) {
     });
 }
 
+/// UPDATE GAMELISTS asked for by a `SIGHUP`: without the question, and
+/// left out (logged) while the scraper or the hashing runs, since nobody
+/// may be there to answer.
+pub fn update_game_lists_on_signal() {
+    if menu_stubs::scraper_is_running() || hasher::is_running() {
+        log::warn!("SIGHUP: the scraper or the game hashing runs, game lists not reloaded");
+        return;
+    }
+    log::info!("SIGHUP: reloading the game lists");
+    scripting::fire_event("update-gamelists", &[]);
+    ext::reload_all_games_with_triggers(true);
+}
+
 /// The game systems the gamelist tools work on (collections and non-game
 /// systems have no gamelist of their own).
 fn game_systems() -> Vec<system_data::SystemDataRef> {
