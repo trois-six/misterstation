@@ -79,7 +79,9 @@ fn the_psx_core_map_is_the_one_checked_on_the_board() {
     let status = status_bytes(psx);
     assert_eq!(status[5], 0x80);
     assert_eq!(status[6], 0x08);
-    assert_eq!(status.iter().filter(|&&b| b != 0).count(), 2);
+    // Show Crosshair O[9] = 1 (On)
+    assert_eq!(status[1], 0x02);
+    assert_eq!(status.iter().filter(|&&b| b != 0).count(), 3);
 }
 
 #[test]
@@ -228,8 +230,9 @@ const EXPECTED_STATUS: &[(&str, &[(usize, u8)])] = &[
     ("NES", &[(2, 0x20), (4, 0x02)]),
     // Super Scope O[26:25] = 1
     ("SNES", &[(3, 0x02)]),
-    ("PSX", &[(5, 0x80), (6, 0x08)]),
-    ("PSX_DualSDRAM", &[(5, 0x80), (6, 0x08)]),
+    // Show Crosshair O[9] = 1, Pad1 O[48:45] and Pad2 O[52:49] = 4
+    ("PSX", &[(1, 0x02), (5, 0x80), (6, 0x08)]),
+    ("PSX_DualSDRAM", &[(1, 0x02), (5, 0x80), (6, 0x08)]),
     // Pad 1 O[18:15] = 1, Pad 2 O[45:42] = 1
     ("Saturn", &[(1, 0x80), (5, 0x04)]),
     ("Saturn_DS", &[(1, 0x80), (5, 0x04)]),

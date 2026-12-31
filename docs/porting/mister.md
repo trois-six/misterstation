@@ -213,7 +213,7 @@ front left, Select rear right, Start front right.
 | MegaCD | as Genesis, Gun Type = Justifier | as Genesis | Justifier / Menacer |
 | SMS | Gun Control = Joy1, Gun Fire = Joy, Gun Port = Port1 | 4 Fire 1: fire, 5 Fire 2: front left, 6 Pause: front right | |
 | Atari7800 | Port1 Input = Lightgun, Gun Control = Joy1, Gun Fire = Joy | 4 Fire1: fire, 6 Pause: rear left, 7 Select: rear right, 8 Start: front right | |
-| PSX, PSX_DualSDRAM | Pad1 and Pad2 = GunCon | 4 Triangle: front right, 5 O (Gun Fire): fire, 6 X (Gun B): rear left, 8 Select: rear right, 9 Start (Gun A): front left | GunCon / Justifier |
+| PSX, PSX_DualSDRAM | Pad1 and Pad2 = GunCon, Show Crosshair = On | 4 Triangle: front right, 5 O (Gun Fire): fire, 6 X (Gun B): rear left, 8 Select: rear right, 9 Start (Gun A): front left | GunCon / Justifier |
 | Saturn, Saturn_DS | Pad 1 and Pad 2 = Virt LGun, XY Ctrl and Buttons = Joy | 4 A: fire, 5 B (reload): front left, 6 C: rear left, 7 Start: front right | |
 
 The options follow MrLightgun's README[^sinden-driver], and the bits come
@@ -222,6 +222,10 @@ is on for the three Sega cores, so that the gun's buttons do not also act
 as the pad of port 1; the MegaCD uses the Justifier, which works better
 than the Menacer; the second port is a gun on PSX and Saturn, for a second
 gun. InputTest has no gun option and gets the menu map only.
+
+The crosshair is shown in every core that can draw one. Only the PSX core
+has it off by default, so only its option is written; turned off in the
+core's menu and saved there, it stays off.
 
 Two options of `MiSTer.ini` change the names of Main's maps and are not
 handled: the `_m` maps of controllers with a mode switch, and

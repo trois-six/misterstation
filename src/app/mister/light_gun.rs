@@ -564,6 +564,9 @@ const ATARI7800: GunCore = GunCore {
 /// PSX's options and buttons (PSX and `PSX_DualSDRAM`, one `PSX.sv`):
 /// checked with Time Crisis on the board.
 const PSX_STATUS: &[StatusField] = &[
+    // PSX.sv:229 "D8h2O[9],Show Crosshair,Off,On;": the only gun core whose
+    // crosshair is off by default
+    field("Show Crosshair", 9, 9, 1),
     // PSX.sv:225 "D8O[48:45],Pad1,Dualshock,Off,Digital,Analog,GunCon,..."
     field("Pad1", 45, 48, 4),
     // PSX.sv:226 "D8O[52:49],Pad2,Dualshock,Off,Digital,Analog,GunCon,..."
