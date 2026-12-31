@@ -20,10 +20,15 @@
 //!   system view makes, then kept until the views are reloaded (a theme
 //!   change, F5); the pictures load like the theme's logos, when shown.
 //!   Without the folder: one failed `open` per reload, no memory.
+//!
+//! MiSTerStation's own systems (`mistercores`, `misterfavorites`) are in no
+//! theme: [`shipped`] gives their logo when neither the user nor the theme
+//! has one.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use crate::app::system_data::SystemData;
 use crate::core::paths;
 
 /// The folder's name, in the configuration folder.
@@ -92,6 +97,34 @@ pub fn find(name: &str) -> Option<String> {
     })
 }
 
+/// MiSTerStation's own systems, which no theme knows: their logos ship in
+/// `resources/logos/`.
+const SHIPPED: [(&str, &str); 2] = [
+    ("mistercores", ":/logos/mistercores.svg"),
+    ("misterfavorites", ":/logos/misterfavorites.svg"),
+];
+
+/// The shipped logo of the system `name`, for a theme without one: only
+/// MiSTerStation's own systems have one.
+#[must_use]
+pub fn shipped(name: &str) -> Option<&'static str> {
+    SHIPPED
+        .iter()
+        .find(|(system, _)| *system == name)
+        .map(|(_, path)| *path)
+}
+
+/// The text standing for the logo of `system`: its name as in ES, the full
+/// name for MiSTerStation's own systems.
+#[must_use]
+pub fn label(system: &SystemData) -> &str {
+    if shipped(system.get_name()).is_some() {
+        system.get_full_name()
+    } else {
+        system.get_name()
+    }
+}
+
 /// Forgets the listing: the next [`find`] reads the folder again (the
 /// views are being reloaded).
 pub fn reset() {
@@ -102,6 +135,16 @@ pub fn reset() {
 mod tests {
     use super::*;
     use crate::test_support::TempHome;
+
+    #[test]
+    fn the_shipped_logos_exist() {
+        let _home = TempHome::new();
+        for (name, path) in SHIPPED {
+            assert_eq!(shipped(name), Some(path));
+            assert!(crate::core::resources::resource_manager::file_exists(path));
+        }
+        assert_eq!(shipped("snes"), None);
+    }
 
     #[test]
     fn pictures_named_after_the_systems() {

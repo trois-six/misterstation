@@ -451,6 +451,14 @@ pub trait SimpleGameListView: IGameListView {
         {
             s.header_image.borrow_mut().set_image(&user_logo, false);
         }
+        // MiSTerStation's own systems: the shipped logo, where the theme
+        // places one and has no picture for them
+        if !s.header_image.borrow().has_image()
+            && theme.get_element(name, "logo", "image").is_some()
+            && let Some(shipped) = crate::app::user_logos::shipped(s.root.get_system().get_name())
+        {
+            s.header_image.borrow_mut().set_image(shipped, false);
+        }
         s.header_text
             .borrow_mut()
             .apply_theme(theme, name, "logoText", ALL);

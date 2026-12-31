@@ -165,6 +165,13 @@ configuration folder (`user_logos::folder()`):
   absent) at the first logo made, and again when the views reload (theme
   change, F5); the pictures load like the theme's logos, when shown.
 
+MiSTer Cores (`mistercores`) and MiSTer Favorites (`misterfavorites`) exist
+only in MiSTerStation, so no theme has a logo for them. Theirs ship in
+`resources/logos/` and are used after the user's picture and the theme's
+logo: in the carousel, in a theme's grid of systems, and in the lists'
+header where the theme places a logo. Where only text can be shown, it is
+their full name rather than the system's name.
+
 Not reproduced: Degauss's Change Image (a picture of the folder chosen
 from a list and copied), and its random system logo for a category
 without picture.

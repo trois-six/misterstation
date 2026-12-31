@@ -129,11 +129,19 @@ impl SystemControl {
         let name = system.get_name();
         match &self.kind {
             Kind::Grid(grid) => {
-                let image = crate::app::user_logos::find(name)
+                let mut image = crate::app::user_logos::find(name)
                     .unwrap_or_else(|| ImageGridObject::property(system, "image"));
+                if image.is_empty()
+                    && let Some(shipped) = crate::app::user_logos::shipped(name)
+                {
+                    shipped.clone_into(&mut image);
+                }
                 grid.borrow_mut().add(name, &image, system.clone());
             }
-            Kind::TextList(list) => list.borrow_mut().add(name, system.clone(), 0),
+            Kind::TextList(list) => {
+                let label = crate::app::user_logos::label(system);
+                list.borrow_mut().add(label, system.clone(), 0);
+            }
         }
     }
 

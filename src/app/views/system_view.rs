@@ -642,6 +642,19 @@ impl SystemView {
                 logo = Some(gui_component::make(l));
             }
         }
+        // Not in ES: MiSTerStation's own systems, which no theme knows
+        // (in their own colors: the theme's tint is for its logos)
+        if logo.is_none()
+            && let Some(path) = crate::app::user_logos::shipped(it.get_name())
+        {
+            let mut l = ImageComponent::new_ex(false, false);
+            l.set_deferred();
+            l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+            l.set_is_linear(true);
+            l.set_image(path, false);
+            l.set_rotate_by_target_size(true);
+            logo = Some(gui_component::make(l));
+        }
         let logo = match logo {
             Some(logo) => logo,
             None => {
@@ -654,7 +667,7 @@ impl SystemView {
                     font_size_large()
                 };
                 let mut text = TextComponent::with_text(
-                    it.get_name(),
+                    crate::app::user_logos::label(it),
                     Font::get(font_size as i32, Font::get_default_path()),
                     0x000000FF,
                     Alignment::Center,
@@ -4378,6 +4391,30 @@ mod tests {
         assert_eq!(text.text(), "snes");
         drop((logo, other));
         crate::app::user_logos::reset();
+    }
+
+    /// MiSTerStation's own systems, which no theme knows, show the shipped
+    /// logo; the theme's comes first when it has one.
+    #[test]
+    fn the_shipped_logos_stand_in_for_the_themes() {
+        let env = setup();
+        env.write("misterfavorites/logo.png", "x");
+        env.write(
+            "misterfavorites/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"logo\"><path>./logo.png</path></image>\
+             </view></theme>",
+        );
+        add_system(&env, "mistercores", &["a.nes"]);
+        add_system(&env, "misterfavorites", &["a.nes"]);
+        let v = SystemView::new();
+        let path = |i: usize| {
+            let logo = v.entries()[i].data.logo.as_ref().unwrap().borrow();
+            let image = logo.as_any().downcast_ref::<ImageComponent>().unwrap();
+            image.get_texture().and_then(|t| t.file_path()).unwrap()
+        };
+        assert!(path(0).ends_with("logos/mistercores.svg"), "{}", path(0));
+        assert!(path(1).ends_with("misterfavorites/logo.png"), "{}", path(1));
     }
 
     #[test]
