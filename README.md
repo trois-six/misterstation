@@ -10,6 +10,13 @@
   and brings Batocera's experience to the MiSTer FPGA.
 </p>
 
+<p align="center">
+  <a href="docs/screenshots.md"><img src="assets/screenshots/readme-carousel.webp" alt="A tour of MiSTerStation: system and game views of six RetroPie and Batocera themes, main menu, game menu, choice of a version, system settings, MiSTer.ini settings, controller mappings, light gun games, Sinden settings and the web page" width="900"></a>
+</p>
+
+<sub>Click for all the screenshots. The game artwork, the logos and the
+themes shown belong to their owners.</sub>
+
 MiSTerStation is EmulationStation rebuilt in Rust for small machines. It
 starts from RetroPie's EmulationStation and keeps every screen, setting
 and file it has. On top of that it adds everything Batocera's

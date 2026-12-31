@@ -5,6 +5,7 @@ okf_version: "0.2"
 # Product
 
 * [Features](features.md) - Everything MiSTerStation does, by subject, and what is specific to a MiSTer, to a Batocera installation or to a PC and a Raspberry Pi.
+* [Screenshots](screenshots.md) - MiSTerStation in pictures - themes, menus, MiSTer settings, controllers, Sinden light guns and the web page.
 * [Installing MiSTerStation on a MiSTer](install-mister.md) - Step by step, how to install a MiSTerStation release on a MiSTer from its SD card without SSH, a network or a compiler, then update it, start it with the MiSTer, stop it and remove it.
 * [Quickstart](quickstart.md) - How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 * [Roadmap](roadmap.md) - What is planned next for MiSTerStation, in the user's terms, without dates.
