@@ -436,13 +436,13 @@ fn settings_names_of_the_light_gun_cores() {
 
 #[test]
 fn the_peripheral_follows_the_game() {
-    let named = |core: &str, kind: Option<&str>, guns: usize| -> Vec<(String, String)> {
+    let options_with = |core: &str, kind: Option<&str>, guns: usize| -> Vec<(String, String)> {
         mgl_options(find(core).unwrap(), kind, guns)
             .into_iter()
             .map(|o| (o.name, o.value))
             .collect()
     };
-    let names = |core: &str, kind: Option<&str>| named(core, kind, 2);
+    let names = |core: &str, kind: Option<&str>| options_with(core, kind, 2);
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
     assert_eq!(
         names("PSX", None),
@@ -467,12 +467,18 @@ fn the_peripheral_follows_the_game() {
     // a single gun: the second port is a pad, no idle crosshair
     for (kind, gun) in [(None, "GunCon"), (Some("justifier"), "Justifier")] {
         assert_eq!(
-            named("PSX", kind, 1),
+            options_with("PSX", kind, 1),
             [pair("Pad1", gun), pair("Pad2", "Dualshock")]
         );
     }
-    assert_eq!(named("Saturn_DS", None, 1), [pair("Pad 2", "Digital")]);
-    assert_eq!(named("SNES", None, 1), [pair("Gun Type", "Super Scope")]);
+    assert_eq!(
+        options_with("Saturn_DS", None, 1),
+        [pair("Pad 2", "Digital")]
+    );
+    assert_eq!(
+        options_with("SNES", None, 1),
+        [pair("Gun Type", "Super Scope")]
+    );
 }
 
 #[test]

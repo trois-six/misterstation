@@ -628,7 +628,7 @@ const SATURN_BUTTONS: &[(usize, Role)] = &[
     (7, Role::Start),
 ];
 
-/// Saturn.sv:194 "Pad 2,Digital,Virt LGun,...".
+/// `Saturn.sv:194`: `Pad 2,Digital,Virt LGun,...`.
 const SATURN_PERIPHERAL: &[Peripheral] = &[Peripheral {
     option: "Pad 2",
     default: "Virt LGun",
